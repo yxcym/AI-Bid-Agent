@@ -200,6 +200,62 @@ body {
   border-color: var(--gray-3);
 }
 
+/* 顶栏三个标签可点：点开就是「更多状态」面板。只加可点性的视觉暗示，不改配色 */
+.tag-click {
+  cursor: pointer;
+  user-select: none;
+}
+
+.tag-click:hover {
+  filter: brightness(0.97);
+}
+
+/* ---------------- 首跑配置引导条 ------------- */
+/* 中性信息条，不是报错：用灰阶底 + 左侧主色竖线，避免被当成故障告警 */
+
+.setup {
+  margin-bottom: var(--s-2);
+  padding: var(--s-2);
+  border-radius: var(--r-md);
+  border: 1px solid var(--gray-2);
+  border-left: 3px solid var(--accent);
+  background: var(--gray-1);
+  font-size: var(--fs-sm);
+  color: var(--gray-5);
+}
+
+.setup-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--s-1);
+}
+
+.setup-head b {
+  font-size: var(--fs-md);
+}
+
+.setup-sub {
+  color: var(--gray-4);
+  font-size: var(--fs-xs);
+}
+
+.setup-head .btn {
+  margin-left: auto;
+}
+
+.setup-list {
+  margin: var(--s-1) 0 0;
+  padding-left: 20px;
+  color: var(--gray-4);
+  font-size: var(--fs-xs);
+  line-height: 1.9;
+}
+
+.setup-list li {
+  word-break: break-all;
+}
+
 /* ---------------- 主体与层级 ---------------- */
 
 .page {

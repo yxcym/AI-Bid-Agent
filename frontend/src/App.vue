@@ -104,6 +104,37 @@ const pushTag = computed<TagState>(() => {
   }
 })
 
+// ---------------- 首跑配置引导 ----------------
+// 首次打开（exe 裸模板 / 仓库默认配置）顶栏一片黄，是「还没配」而不是「坏了」。
+// 这里直接把缺什么、去哪个文件的哪个键填写出来，不让使用者去猜。
+// 点过「知道了」按 localStorage 记住，之后不再挡视线。
+const SETUP_KEY = 'bidagent.setupDismissed'
+const setupDismissed = ref(localStorage.getItem(SETUP_KEY) === '1')
+
+const setupHints = computed<string[]>(() => {
+  const h = health.value
+  if (!h) return []
+  const hints: string[] = []
+  if (h.parser !== 'hybrid')
+    hints.push('意图解析还没接入大模型（当前退化为规则匹配）：config\\secrets.yaml → intent.llm.api_key')
+  if (!h.summary?.enabled)
+    hints.push('智能摘要未启用：填好上面那把 llm Key 即可，摘要与意图解析共用一个模型')
+  if (h.push?.enabled && !h.push.ready)
+    hints.push('邮件缺凭据：config\\secrets.yaml → push.email 的 username / password（SMTP 授权码）/ to_addrs')
+  for (const w of h.push_webhook ?? []) {
+    const key = w.kind === 'feishu' ? 'push.feishu.webhook_url' : 'push.dingtalk.webhook_url'
+    if (w.enabled && !w.ready) hints.push(`${w.label}缺 webhook 地址：config\\secrets.yaml → ${key}`)
+  }
+  if (!h.push?.enabled && !(h.push_webhook ?? []).some((w) => w.enabled))
+    hints.push('推送通道全部关闭：config\\config.yaml → push 段至少启用一个（邮件 / 飞书 / 钉钉）')
+  return hints
+})
+const setupVisible = computed(() => setupHints.value.length > 0 && !setupDismissed.value)
+function dismissSetup() {
+  setupDismissed.value = true
+  localStorage.setItem(SETUP_KEY, '1')
+}
+
 // ---------------- 图表（echarts 按需注册，见 echarts.ts） ----------------
 
 const donutEl = ref<HTMLElement | null>(null)
@@ -364,9 +395,10 @@ function docUrl(path: string | null): string {
       </div>
       <!-- 顶栏只留三个状态：后端 / 模型 / 推送；明细与操作收进下面的展开面板 -->
       <div class="topbar-right">
-        <span class="tag" :class="backendTag.cls" :title="backendTag.title">{{ backendTag.text }}</span>
-        <span class="tag" :class="modelTag.cls" :title="modelTag.title">{{ modelTag.text }}</span>
-        <span class="tag" :class="pushTag.cls" :title="pushTag.title">{{ pushTag.text }}</span>
+        <!-- 标签本身可点：点一下展开明细与配置指引（黄色＝还没配，不是坏了） -->
+        <span class="tag tag-click" :class="backendTag.cls" :title="backendTag.title" @click="settingsOpen = true">{{ backendTag.text }}</span>
+        <span class="tag tag-click" :class="modelTag.cls" :title="modelTag.title + '（点击查看明细）'" @click="settingsOpen = true">{{ modelTag.text }}</span>
+        <span class="tag tag-click" :class="pushTag.cls" :title="pushTag.title + '（点击查看明细）'" @click="settingsOpen = true">{{ pushTag.text }}</span>
         <button
           v-if="health"
           class="btn btn-sm"
@@ -399,6 +431,18 @@ function docUrl(path: string | null): string {
   </header>
 
   <main class="page">
+    <!-- 首跑引导：只在「有项没配」且用户没点过「知道了」时出现 -->
+    <div v-if="setupVisible" class="setup">
+      <div class="setup-head">
+        <b>有 {{ setupHints.length }} 项还没配置——顶栏的黄色标签就是它，不是故障。</b>
+        <span class="setup-sub">按下面几行填进对应文件，保存后重启服务即可，缺哪项填哪项。</span>
+        <button class="btn btn-sm" @click="dismissSetup">知道了</button>
+      </div>
+      <ul class="setup-list">
+        <li v-for="hint in setupHints" :key="hint">{{ hint }}</li>
+      </ul>
+    </div>
+
     <section class="card card-input">
       <h2>一句话需求</h2>
       <textarea
