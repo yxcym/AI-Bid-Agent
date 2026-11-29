@@ -38,6 +38,16 @@ _SMTP_PRESETS = {
 
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
+
+def mask_address(addr: str) -> str:
+    """邮箱打码成 `前两位***@域名`，供 health 这类公开接口回显。
+    域名保留：使用者靠它认得出是哪只邮箱，但猜不出账号。"""
+    addr = (addr or "").strip()
+    if "@" not in addr:
+        return ""
+    local, domain = addr.rsplit("@", 1)
+    return f"{local[:2]}***@{domain}"
+
 _DOCX_MIME = (
     "application",
     "vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -66,7 +76,9 @@ class EmailPusher:
         return {
             "enabled": self._cfg.enabled,
             "ready": self.enabled,
-            "username": self._cfg.username,
+            # 只回打码后的地址：health 是公开接口，不把用户的真实邮箱交出去。
+            # 前端也只用它确认「配的是哪个邮箱」，留域名足够认人。
+            "username": mask_address(self._cfg.username),
             "recipients": len(self._cfg.to_addrs),
         }
 
