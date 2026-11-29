@@ -96,7 +96,7 @@ const pushTag = computed<TagState>(() => {
   if (!health.value || !on.length) return { cls: 'tag-muted', text: '推送未启用', title: '邮件与群机器人都未启用' }
   const ready = on.filter((c) => c.ready)
   const text =
-    on.length === 1 ? (ready.length ? `${on[0].name}就绪` : `${on[0].name}${on[0].lack}`) : `推送 ${ready.length}/${on.length} 就绪`
+    on.length === 1 ? (ready.length ? `${on[0].name}就绪` : `${on[0].name}${on[0].lack}`) : `推送通道 ${ready.length}/${on.length} 就绪`
   return {
     cls: ready.length === on.length ? 'tag-ok' : 'tag-warn',
     text,
@@ -120,7 +120,7 @@ function renderTrend() {
   trendIns.setOption({
     tooltip: { trigger: 'axis' },
     legend: { bottom: 0, icon: 'circle', itemWidth: 8, itemHeight: 8, textStyle: { color: '#5b6b80', fontSize: 12 } },
-    grid: { left: 8, right: 16, top: 16, bottom: 4, containLabel: true },
+    grid: { left: 8, right: 16, top: 16, bottom: 30, containLabel: true },
     xAxis: {
       type: 'category',
       data: trendData.value.map((d) => d.date.slice(5)),
