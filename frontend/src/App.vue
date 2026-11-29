@@ -22,12 +22,87 @@ const writeDoc = ref(true)
 const schedule = ref(true)
 const loading = reactive({ parse: false, run: false, meta: false, push: false })
 const error = ref('')
+// 报错条在输入卡正下方（不在卡内）。点完按钮视线常已落到下面的结果区，而失败时结果区不会出现，
+// 所以条一出现就把它带进视野；已经在视野内就不动，免得页面无故跳动
+const errorEl = ref<HTMLParagraphElement | null>(null)
+watch(error, async (message) => {
+  if (!message) return
+  await nextTick()
+  const el = errorEl.value
+  if (!el) return
+  const rect = el.getBoundingClientRect()
+  if (rect.top < 0 || rect.bottom > window.innerHeight) el.scrollIntoView({ block: 'center' })
+})
 const pushMsg = ref('')
 const pushOk = ref(false)
 
 type ParsedResult = PipelineResult
 
 const enabledSites = computed(() => health.value?.sites.filter((s) => s.enabled).length ?? 0)
+const enabledSiteNames = computed(
+  () => health.value?.sites.filter((s) => s.enabled).map((s) => s.name).join('、') ?? '',
+)
+
+// ---------------- 顶栏三个状态 + 「更多状态」面板 ----------------
+// 顶栏只回答三件事：后端连没连上、模型接没接入、推送通不通。
+// 站点数 / 指纹数 / 定时数 / 各通道明细与操作按钮收进展开面板，首屏不再被系统自述占满。
+
+type TagState = { cls: string; text: string; title: string }
+type PushChannel = { name: string; on: boolean; ready: boolean; lack: string; text: string }
+
+const settingsOpen = ref(false)
+const confirmEl = ref<HTMLDialogElement | null>(null)
+
+const backendTag = computed<TagState>(() => {
+  const h = health.value
+  if (!h) {
+    return backendDown.value
+      ? { cls: 'tag-warn', text: '后端未连接', title: '请确认服务已启动' }
+      : { cls: 'tag-muted', text: '连接中…', title: '' }
+  }
+  if (h.demo_mode) {
+    const title = '写操作已禁用：推送自测 / 清指纹 / 删任务 / 定时注册' + (h.mock ? '；当前为内置演示数据' : '')
+    return { cls: 'tag-warn', text: '演示模式·只读', title }
+  }
+  if (h.mock) return { cls: 'tag-warn', text: 'MOCK 演示数据', title: '当前使用内置演示数据，不是真实站点抓取' }
+  return { cls: 'tag-ok', text: '真实抓取', title: '数据来自真实站点' }
+})
+
+const modelTag = computed<TagState>(() => {
+  const h = health.value
+  if (!h) return { cls: 'tag-muted', text: '模型 —', title: '' }
+  const parseLlm = h.parser === 'hybrid'
+  const summarize = !!h.summary?.enabled
+  const detail = `意图解析：${h.parser}；摘要：${summarize ? h.summary?.model || '已启用' : '未启用'}`
+  if (parseLlm && summarize) return { cls: 'tag-ok', text: '模型已接入', title: detail }
+  if (parseLlm || summarize) return { cls: 'tag-warn', text: '模型部分可用', title: detail }
+  return { cls: 'tag-muted', text: '模型未接入', title: `${detail}；配置大模型密钥后启用` }
+})
+
+const pushChannels = computed<PushChannel[]>(() => {
+  const h = health.value
+  if (!h) return []
+  const list: PushChannel[] = []
+  if (h.push) list.push({ name: '邮件', on: h.push.enabled, ready: h.push.ready, lack: '缺凭据', text: '' })
+  for (const w of h.push_webhook ?? []) {
+    list.push({ name: w.label, on: w.enabled, ready: w.ready, lack: '缺地址', text: '' })
+  }
+  for (const c of list) c.text = !c.on ? `${c.name}未启用` : c.ready ? `${c.name}就绪` : `${c.name}${c.lack}`
+  return list
+})
+
+const pushTag = computed<TagState>(() => {
+  const on = pushChannels.value.filter((c) => c.on)
+  if (!health.value || !on.length) return { cls: 'tag-muted', text: '推送未启用', title: '邮件与群机器人都未启用' }
+  const ready = on.filter((c) => c.ready)
+  const text =
+    on.length === 1 ? (ready.length ? `${on[0].name}就绪` : `${on[0].name}${on[0].lack}`) : `推送 ${ready.length}/${on.length} 就绪`
+  return {
+    cls: ready.length === on.length ? 'tag-ok' : 'tag-warn',
+    text,
+    title: pushChannels.value.map((c) => c.text).join('；'),
+  }
+})
 
 // ---------------- 图表（echarts 按需注册，见 echarts.ts） ----------------
 
@@ -44,16 +119,21 @@ function renderTrend() {
   trendIns = trendIns || echarts.init(trendEl.value)
   trendIns.setOption({
     tooltip: { trigger: 'axis' },
-    legend: { bottom: 0, icon: 'circle', itemWidth: 8, itemHeight: 8, textStyle: { color: '#64748b', fontSize: 11 } },
+    legend: { bottom: 0, icon: 'circle', itemWidth: 8, itemHeight: 8, textStyle: { color: '#5b6b80', fontSize: 12 } },
     grid: { left: 8, right: 16, top: 16, bottom: 4, containLabel: true },
     xAxis: {
       type: 'category',
       data: trendData.value.map((d) => d.date.slice(5)),
-      axisLine: { lineStyle: { color: '#dbe3ec' } },
+      axisLine: { lineStyle: { color: '#d9dee5' } },
       axisTick: { show: false },
-      axisLabel: { color: '#47586b', fontSize: 11 },
+      axisLabel: { color: '#5b6b80', fontSize: 12 },
     },
-    yAxis: { type: 'value', minInterval: 1, splitLine: { lineStyle: { color: '#eef2f7' } } },
+    yAxis: {
+      type: 'value',
+      minInterval: 1,
+      axisLabel: { color: '#5b6b80', fontSize: 12 },
+      splitLine: { lineStyle: { color: '#eef0f3' } },
+    },
     series: [
       {
         name: '新增',
@@ -61,15 +141,15 @@ function renderTrend() {
         smooth: true,
         symbolSize: 6,
         data: trendData.value.map((d) => d.fresh),
-        lineStyle: { width: 2.5, color: '#22a35c' },
-        itemStyle: { color: '#22a35c' },
-        areaStyle: { color: 'rgba(34,163,92,0.12)' },
+        lineStyle: { width: 2.5, color: '#1a7f37' },
+        itemStyle: { color: '#1a7f37' },
+        areaStyle: { color: 'rgba(26, 127, 55, 0.12)' },
       },
       {
         name: '运行轮次',
         type: 'bar',
         barWidth: 10,
-        itemStyle: { borderRadius: [4, 4, 0, 0], color: '#9db9d4' },
+        itemStyle: { borderRadius: [4, 4, 0, 0], color: '#d9dee5' },
         data: trendData.value.map((d) => d.runs),
       },
     ],
@@ -88,16 +168,17 @@ function renderCharts() {
     donutIns = echarts.init(donutEl.value)
     donutIns.setOption({
       tooltip: { trigger: 'item' },
-      legend: { bottom: 0, icon: 'circle', itemWidth: 8, itemHeight: 8, textStyle: { color: '#64748b', fontSize: 11 } },
+      legend: { bottom: 0, icon: 'circle', itemWidth: 8, itemHeight: 8, textStyle: { color: '#5b6b80', fontSize: 12 } },
       series: [{
         type: 'pie',
         radius: ['52%', '74%'],
         center: ['50%', '44%'],
         label: { show: false },
-        itemStyle: { borderRadius: 6, borderColor: '#fff', borderWidth: 2 },
+        // 扇区之间的缝用图表底色（--gray-1），不是白色
+        itemStyle: { borderRadius: 4, borderColor: '#f6f7f9', borderWidth: 2 },
         data: [
-          { name: '新增', value: fresh, itemStyle: { color: '#22a35c' } },
-          { name: '重复', value: dup, itemStyle: { color: '#b9c6d6' } },
+          { name: '新增', value: fresh, itemStyle: { color: '#1a7f37' } },
+          { name: '重复', value: dup, itemStyle: { color: '#d9dee5' } },
         ],
       }],
     })
@@ -111,20 +192,25 @@ function renderCharts() {
     barIns.setOption({
       tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
       grid: { left: 8, right: 24, top: 10, bottom: 0, containLabel: true },
-      xAxis: { type: 'value', minInterval: 1, splitLine: { lineStyle: { color: '#eef2f7' } } },
+      xAxis: {
+        type: 'value',
+        minInterval: 1,
+        axisLabel: { color: '#5b6b80', fontSize: 12 },
+        splitLine: { lineStyle: { color: '#eef0f3' } },
+      },
       yAxis: {
         type: 'category',
         data: rows.map(([k]) => k),
         axisLine: { show: false },
         axisTick: { show: false },
-        axisLabel: { color: '#47586b', fontSize: 11 },
+        axisLabel: { color: '#5b6b80', fontSize: 12 },
       },
       series: [{
         type: 'bar',
         data: rows.map(([, v]) => v),
         barWidth: 14,
-        itemStyle: { borderRadius: [0, 7, 7, 0], color: '#2a5d8f' },
-        label: { show: true, position: 'right', color: '#1f4e79', fontSize: 11, fontWeight: 600 },
+        itemStyle: { borderRadius: [0, 4, 4, 0], color: '#1f4e79' },
+        label: { show: true, position: 'right', color: '#1f4e79', fontSize: 12, fontWeight: 600 },
       }],
     })
   }
@@ -213,8 +299,13 @@ async function deleteTask(id: string) {
   }
 }
 
-async function clearFingerprints() {
-  if (!window.confirm('确认清空指纹库？清空后同一批条目会再次计为新增（演示"首次全量/二次增量"用）。')) return
+// 不可恢复的操作用自己的确认框：原生 confirm 是浏览器另一套观感，也没法带上下文
+function clearFingerprints() {
+  confirmEl.value?.showModal()
+}
+
+async function confirmClearFingerprints() {
+  confirmEl.value?.close()
   error.value = ''
   try {
     await api.clearFingerprints()
@@ -262,58 +353,52 @@ function docUrl(path: string | null): string {
 </script>
 
 <template>
-  <div class="page">
-    <header class="masthead">
-      <div class="masthead-inner">
-        <div class="brand">
-          <div class="logo">AI</div>
-          <div>
-            <h1>AI-Bid-Agent</h1>
-            <p class="sub">招投标信息智能聚合 · 自然语言进，结构化 Word 出</p>
-          </div>
-        </div>
-        <div class="status" v-if="health">
-          <span class="pill" :class="health.mock ? 'pill-warn' : 'pill-ok'">
-            <i class="dot"></i>{{ health.mock ? 'MOCK 演示数据' : '真实抓取' }}
-          </span>
-          <span v-if="health.demo_mode" class="pill pill-warn" title="写操作已禁用：推送自测/清指纹/删任务/定时注册"><i class="dot"></i>演示模式·只读</span>
-          <span class="pill">解析器 {{ health.parser }}</span>
-          <span class="pill">站点 {{ enabledSites }}/{{ health.sites.length }}</span>
-          <span class="pill">指纹 {{ health.fingerprints }}</span>
-          <span class="pill">定时 {{ health.scheduled_jobs }}</span>
-          <span
-            class="pill"
-            :class="health.push ? (health.push.ready ? 'pill-ok' : health.push.enabled ? 'pill-warn' : 'pill-muted') : 'pill-muted'"
-            :title="health.push?.username ? `发件 ${health.push.username}` : '未配置 SMTP 凭据'"
-          >
-            <i class="dot"></i>{{ health.push ? (health.push.ready ? '邮件就绪' : health.push.enabled ? '邮件缺凭据' : '邮件未启用') : '邮件未启用' }}
-          </span>
-          <template v-for="w in health.push_webhook || []" :key="w.kind">
-            <span
-              class="pill"
-              :class="w.ready ? 'pill-ok' : w.enabled ? 'pill-warn' : 'pill-muted'"
-              :title="w.ready ? `${w.label}webhook 已配置${w.signed ? '（含加签）' : '（未加签）'}` : `未配置 ${w.label} webhook 地址`"
-            >
-              <i class="dot"></i>{{ w.ready ? `${w.label}就绪` : w.enabled ? `${w.label}缺地址` : `${w.label}未启用` }}
-            </span>
-          </template>
-          <button class="btn btn-dark btn-sm" :disabled="loading.push" @click="testPush">
-            {{ loading.push ? '发送中…' : '推送自测' }}
-          </button>
-          <button class="btn btn-dark btn-sm" @click="clearFingerprints">清空指纹</button>
-          <button class="btn btn-dark btn-sm" :disabled="loading.meta" @click="refreshMeta">刷新</button>
-        </div>
-        <div class="status" v-else>
-          <span class="pill pill-warn"><i class="dot"></i>{{ backendDown ? '后端未连接，请确认服务已启动' : '连接中…' }}</span>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="logo">AI</div>
+        <div>
+          <h1>AI-Bid-Agent</h1>
+          <p class="sub">招投标信息智能聚合 · 自然语言进，结构化 Word 出</p>
         </div>
       </div>
-      <div class="flowstrip">
-        <span>自然语言</span><i>→</i><span>意图解析</span><i>→</i><span>多源抓取</span><i>→</i>
-        <span>清洗去重</span><i>→</i><span>Word 文档</span><i>→</i><span>定时推送</span>
+      <!-- 顶栏只留三个状态：后端 / 模型 / 推送；明细与操作收进下面的展开面板 -->
+      <div class="topbar-right">
+        <span class="tag" :class="backendTag.cls" :title="backendTag.title">{{ backendTag.text }}</span>
+        <span class="tag" :class="modelTag.cls" :title="modelTag.title">{{ modelTag.text }}</span>
+        <span class="tag" :class="pushTag.cls" :title="pushTag.title">{{ pushTag.text }}</span>
+        <button
+          v-if="health"
+          class="btn btn-sm"
+          :aria-expanded="settingsOpen"
+          @click="settingsOpen = !settingsOpen"
+        >
+          {{ settingsOpen ? '收起' : '更多状态' }}
+        </button>
       </div>
-      <p v-if="pushMsg" class="push-toast" :class="pushOk ? 'push-ok' : 'push-err'">{{ pushMsg }}</p>
-    </header>
+    </div>
+    <div class="settings" v-if="settingsOpen && health">
+      <span class="stat" :title="enabledSiteNames">站点 <b>{{ enabledSites }}</b>/{{ health.sites.length }}</span>
+      <span class="stat">指纹 <b>{{ health.fingerprints }}</b></span>
+      <span class="stat">定时 <b>{{ health.scheduled_jobs }}</b></span>
+      <span
+        v-for="(c, i) in pushChannels"
+        :key="c.name"
+        class="tag"
+        :class="[!c.on ? 'tag-muted' : c.ready ? 'tag-ok' : 'tag-warn', { lead: i === 0 }]"
+      >{{ c.text }}</span>
+      <button class="btn btn-sm lead" :disabled="loading.push" @click="testPush">
+        {{ loading.push ? '发送中…' : '推送自测' }}
+      </button>
+      <button class="btn btn-sm" :disabled="loading.meta" @click="refreshMeta">刷新</button>
+      <!-- 不可恢复的操作：离开品牌区，放在面板末尾，且走自己的确认框 -->
+      <span class="spacer"></span>
+      <button class="btn btn-sm btn-danger" @click="clearFingerprints">清空指纹</button>
+      <p v-if="pushMsg" class="settings-msg" :class="pushOk ? 'ok' : 'err'">{{ pushMsg }}</p>
+    </div>
+  </header>
 
+  <main class="page">
     <section class="card card-input">
       <h2>一句话需求</h2>
       <textarea
@@ -337,17 +422,19 @@ function docUrl(path: string | null): string {
           {{ loading.run ? '执行中…' : '执行全链路' }}
         </button>
       </div>
-      <p v-if="error" class="error">{{ error }}</p>
+      <p class="flow">全链路：自然语言 → 意图解析 → 多源抓取 → 清洗去重 → Word 文档 → 定时推送</p>
     </section>
 
-    <section class="card">
+    <p v-if="error" ref="errorEl" class="error" role="alert">{{ error }}</p>
+
+    <section class="panel">
       <h2>运行趋势</h2>
       <p class="muted-xs" style="margin: 2px 0 8px">近 14 天每轮流水线的运行次数与新增条目（按天聚合，缺数日期补零）</p>
       <div ref="trendEl" class="chart chart-trend"></div>
     </section>
 
     <div class="duo" :class="{ 'duo-both': intent && result }">
-      <section class="card" v-if="intent">
+      <section class="side" v-if="intent">
         <h2>意图解析</h2>
         <dl class="kv">
           <div><dt>关键词</dt><dd class="kw">{{ intent.keyword || '—' }}</dd></div>
@@ -365,7 +452,7 @@ function docUrl(path: string | null): string {
               <span v-else class="muted-xs">未要求定时</span>
             </dd>
           </div>
-          <div><dt>解析器</dt><dd><span class="pill-parser">{{ intent.parser }}</span></dd></div>
+          <div><dt>解析器</dt><dd><span class="tag tag-muted">{{ intent.parser }}</span></dd></div>
           <div>
             <dt>指定站点</dt>
             <dd>{{ intent.sites.length ? intent.sites.join('、') : '全部启用站点' }}</dd>
@@ -397,7 +484,7 @@ function docUrl(path: string | null): string {
         <div v-if="result.summary" class="summary-box">
           <div class="summary-head">
             <h3>重点速览</h3>
-            <span class="pill2 pill2-accent">模型摘要 · {{ result.summary.model }}</span>
+            <span class="tag tag-muted">模型摘要 · {{ result.summary.model }}</span>
           </div>
           <p v-if="result.summary.overview" class="summary-overview">{{ result.summary.overview }}</p>
           <ol class="summary-picks">
@@ -428,6 +515,10 @@ function docUrl(path: string | null): string {
         <ul v-if="result.notes?.length" class="notes">
           <li v-for="n in result.notes" :key="n">{{ n }}</li>
         </ul>
+        <!-- 三档各一种颜色：红＝这一轮的结论不完整；橙＝功能降级但结果可用；灰＝中性说明 -->
+        <ul v-if="result.failures?.length" class="failures">
+          <li v-for="f in result.failures" :key="f">{{ f }}</li>
+        </ul>
         <ul v-if="result.warnings.length" class="warnings">
           <li v-for="w in result.warnings" :key="w">{{ w }}</li>
         </ul>
@@ -448,7 +539,7 @@ function docUrl(path: string | null): string {
               <td>{{ n.source_name }}</td>
               <td>{{ n.publish_date || '—' }}</td>
               <td>
-                <span class="pill2" :class="n.is_new ? 'pill2-ok' : 'pill2-muted'">{{ n.is_new ? '新增' : '重复' }}</span>
+                <span class="tag" :class="n.is_new ? 'tag-ok' : 'tag-muted'">{{ n.is_new ? '新增' : '重复' }}</span>
               </td>
             </tr>
           </tbody>
@@ -464,7 +555,7 @@ function docUrl(path: string | null): string {
       </section>
     </div>
 
-    <section class="card">
+    <section class="panel">
       <h2>定时任务</h2>
       <table v-if="tasks.length">
         <thead>
@@ -490,7 +581,7 @@ function docUrl(path: string | null): string {
       </div>
     </section>
 
-    <section class="card">
+    <section class="panel">
       <h2>已生成文档</h2>
       <table v-if="files.length">
         <thead>
@@ -517,5 +608,14 @@ function docUrl(path: string | null): string {
     </section>
 
     <footer class="foot">AI-Bid-Agent v2 · Vue 3 ＋ ECharts · 设计与决策见 docs/</footer>
-  </div>
+  </main>
+
+  <dialog ref="confirmEl" class="confirm" aria-labelledby="confirm-title">
+    <h3 id="confirm-title">清空指纹库？</h3>
+    <p>清空后，同一批公告会再次计为「新增」，重复生成文档、重复推送。指纹库没有备份，此操作不可恢复。</p>
+    <div class="confirm-actions">
+      <button class="btn" @click="confirmEl?.close()">取消</button>
+      <button class="btn btn-danger-solid" @click="confirmClearFingerprints">确认清空</button>
+    </div>
+  </dialog>
 </template>

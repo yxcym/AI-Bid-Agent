@@ -1,8 +1,8 @@
 """清洗模块：把网页正文变成“能进决策文档”的事实。
 
 三件事：
-  1. 去掉 HTML 残渣与广告模板行
-  2. 空白归一、超长截断
+  1. 去掉 HTML 残渣与广告模板行，把表格压平后拆开的「字段 / 值」并回一行
+  2. 空白归一、超长截断；标点保持原样，不替原文补句号
   3. 算指纹（标题 + 归一化 URL），供去重使用
 """
 
@@ -29,7 +29,18 @@ _AD_PATTERNS = (
 
 _WS_RE = re.compile(r"[ \t\u00a0\u3000]+")
 _BLOCK_RE = re.compile(r"<script.*?</script>|<style.*?</style>", re.S | re.I)
-_TAG_RE = re.compile(r"<[^>]+>")
+_TAG_RE = re.compile(r"<[^>]+")
+
+# 「字段名＋冒号」独占一行：表格被压平后，字段与值常被拆到相邻两行（提交节点：/ 2026-11-21）
+_KEY_LINE_RE = re.compile(r"^[\u4e00-\u9fa5A-Za-z（）()／/·]{1,12}[：:]$")
+# 能并到字段行后面的值：短、不含空白、不以冒号结尾。
+# 含空白的是「项目联系人 张三」这种自带字段名的行，以冒号结尾的是下一个字段（公告概要：/ 公告信息：）
+_VALUE_LINE_RE = re.compile(r"^(?!.*[：:]$)\S{1,30}$")
+_DUP_DOT_RE = re.compile(r"。{2,}")  # 连续句号（原文的「。。」）压成一个
+# 「字段名： 值」里冒号后的空格：表格压平时单元格间补的空格，全角冒号后不该留
+_COLON_SPACE_RE = re.compile(r"([：:])[ \t\u00a0\u3000]+")
+# 发布日期字段的截断点：第一个换行或竖线之前才是日期本身
+_DATE_CUT_RE = re.compile(r"[\r\n|]")
 
 
 class RuleCleaner:
@@ -44,7 +55,7 @@ class RuleCleaner:
             source_name=raw.source_name,
             title=self._clean_text(raw.title, limit=120).rstrip("。，；、"),
             url=raw.url.strip(),
-            publish_date=(raw.publish_date or "").strip(),
+            publish_date=_clean_date(raw.publish_date),
             content=content,
             fingerprint=fingerprint(raw.title, raw.url),
         )
@@ -70,16 +81,21 @@ class RuleCleaner:
         # 逐行剔广告：整行命中任一广告模式就整行丢
         lines = [ln.strip() for ln in re.split(r"[\r\n|]+", text) if ln.strip()]
         lines = [ln for ln in lines if not self._ad_re.search(ln)]
+        lines = [ln if ":" not in ln and "：" not in ln else _COLON_SPACE_RE.sub(r"\1", ln) for ln in lines]
+        lines = _merge_orphan_values(lines)
+
         # 单行里夹着广告尾巴时，按句切掉那一句；行与行之间保留换行，
-        # 这样详情页正文在 Word 里是分段落的，而不是挤成一整块 600 字
+        # 这样详情页正文在 Word 里是分段落的，而不是挤成一整块 600 字。
+        # 标点保持原样：不强加句号。原先每段都补「。」，日期、短词后面跟着句号，
+        # 字段行更成了「提交节点：。」——网页里本来没有的标点，不该由清洗凭空造出来。
         blocks: list[str] = []
         for ln in lines:
             segs = []
-            for seg in re.split(r"。", ln):
+            for seg in re.split(r"(?<=。)", _DUP_DOT_RE.sub("。", ln)):  # 句号后切，句号留在前一句
                 seg = seg.strip()
                 if not seg or self._ad_re.search(seg):
                     continue
-                segs.append(seg + "。")
+                segs.append(seg)
             if segs:
                 blocks.append("".join(segs))
         text = "\n".join(blocks) if blocks else " ".join(lines)
@@ -89,6 +105,33 @@ class RuleCleaner:
         if len(text) > cap:
             text = text[:cap].rstrip("，。、；") + "……（原文过长，已截断）"
         return text
+
+
+def _merge_orphan_values(lines: list[str]) -> list[str]:
+    """把「字段行」和紧跟其后的「值行」并回一行：提交节点：/ 2026-11-21 → 提交节点：2026-11-21。
+
+    政府站点的办理流程表压平后，每个单元格各占一行，读起来像被切碎的表格。
+    只并一行、只并单 token 的值，拿不准就不动——宁可多一行，不把两个字段粘成一个。
+    """
+    merged: list[str] = []
+    for ln in lines:
+        if merged and _KEY_LINE_RE.match(merged[-1]) and _VALUE_LINE_RE.match(ln):
+            merged[-1] += ln
+        else:
+            merged.append(ln)
+    return merged
+
+
+def _clean_date(raw: str) -> str:
+    """发布日期只留第一行。
+
+    政采网中标/成交类公告的列表项里，日期所在的 <span> 还包着「采购人 / 代理机构」几行，
+    每行前面是 40 个空格加竖线的排版缩进。整串会原样进 Word 的「来源 / 发布日期」那一行
+    （外部评审说的「残留大段空格与断行」就是它，2026-11-28 实测 50 条里 19 条），
+    也会进界面表格、推送摘要和模型摘要的输入。日期本身不含换行和竖线，按它们截即可。
+    """
+    first = _DATE_CUT_RE.split(raw or "", maxsplit=1)[0]
+    return _WS_RE.sub(" ", first).strip()
 
 
 def fingerprint(title: str, url: str) -> str:

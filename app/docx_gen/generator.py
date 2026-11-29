@@ -2,6 +2,11 @@
 
 字体按中文/英文分开设置（中文宋体、英文 Times New Roman），
 这是正式交付文档的基本要求，不然中文在 Word 里会掉成等线体。
+
+成色上的三条约定（2026-11-28 外部评审 P1-2）：
+  - 原文链接是真超链接（外部 relationship），不是只上了颜色的纯文本；
+  - 文档名与条目标题用 Heading 样式，Word 的导航窗格里有东西可点；
+  - 文件名带秒、撞名加序号，同一分钟出两份不会互相覆盖。
 """
 
 from __future__ import annotations
@@ -9,9 +14,11 @@ from __future__ import annotations
 import re
 from datetime import datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from docx import Document
 from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.opc.constants import RELATIONSHIP_TYPE as RT
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Pt, RGBColor
@@ -22,6 +29,7 @@ from app.models import Notice, ParsedIntent
 _ILLEGAL_FILENAME = re.compile(r'[\\/:*?"<>|\s]+')
 _LINK_COLOR = RGBColor(0x1F, 0x4E, 0x79)
 _GREY = RGBColor(0x59, 0x59, 0x59)
+_BLACK = RGBColor(0x00, 0x00, 0x00)
 
 
 class WordDocGenerator:
@@ -35,6 +43,7 @@ class WordDocGenerator:
         self._out_dir.mkdir(parents=True, exist_ok=True)
         doc = Document()
         self._setup_normal_style(doc)
+        self._setup_heading_styles(doc)
 
         self._add_title(doc, intent.raw_query)
         self._add_meta(doc, intent, notices)
@@ -44,8 +53,7 @@ class WordDocGenerator:
         for i, notice in enumerate(notices, start=1):
             self._add_item(doc, i, notice)
 
-        filename = f"{_safe_name(intent.raw_query)}_{datetime.now():%Y%m%d%H%M}.docx"
-        target = self._out_dir / filename
+        target = self._out_dir / self._unique_name(_safe_name(intent.raw_query))
         doc.save(str(target))
         return target
 
@@ -65,19 +73,51 @@ class WordDocGenerator:
         rFonts.set(qn("w:eastAsia"), self._cfg.doc.font_cn)
         style.paragraph_format.line_spacing = 1.5
 
+    def _setup_heading_styles(self, doc: Document) -> None:
+        """标题样式统一成文档字体与黑色。
+
+        默认模板的标题是蓝色 + 主题字体（Calibri Light 一类），跟正文的宋体 / Times New Roman
+        是两套观感。只设 font.name 不够：rFonts 上的 asciiTheme 这类主题字体属性优先级更高，
+        不删掉的话写进去的具体字体名不生效。
+        """
+        for name, size in (("Heading 1", 14), ("Heading 2", 12)):
+            style = doc.styles[name]
+            style.font.name = self._cfg.doc.font_en
+            style.font.size = Pt(size)
+            style.font.bold = True
+            style.font.color.rgb = _BLACK  # python-docx 会连带清掉 themeColor，否则蓝色照旧
+            rPr = style.element.get_or_add_rPr()
+            rFonts = rPr.find(qn("w:rFonts"))
+            if rFonts is None:
+                rFonts = OxmlElement("w:rFonts")
+                rPr.append(rFonts)
+            for attr in ("w:asciiTheme", "w:hAnsiTheme", "w:eastAsiaTheme", "w:cstheme"):
+                if rFonts.get(qn(attr)) is not None:
+                    del rFonts.attrib[qn(attr)]
+            rFonts.set(qn("w:ascii"), self._cfg.doc.font_en)
+            rFonts.set(qn("w:hAnsi"), self._cfg.doc.font_en)
+            rFonts.set(qn("w:eastAsia"), self._cfg.doc.font_cn)
+
     def _add_title(self, doc: Document, text: str) -> None:
-        p = doc.add_paragraph()
+        p = doc.add_heading("招投标信息汇总", level=1)
         p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        run = p.add_run("招投标信息汇总")
-        self._style_run(run, size=18, bold=True)
+        self._style_run(p.runs[0], size=18, bold=True)
         p2 = doc.add_paragraph()
         p2.alignment = WD_ALIGN_PARAGRAPH.CENTER
         run2 = p2.add_run(text)
         self._style_run(run2, size=11, color=_GREY)
 
+    def _now(self) -> datetime:
+        """按配置时区取当前时间（ScheduleSection.timezone，默认 Asia/Shanghai）。
+
+        容器系统时钟是 UTC，直接 datetime.now() 会把文件名和「生成时间」写慢 8 小时
+        （2026-11-28 实测：本地 21:35 生成，文档写 13:35）。
+        """
+        return datetime.now(ZoneInfo(self._cfg.schedule.timezone))
+
     def _add_meta(self, doc: Document, intent: ParsedIntent, notices: list[Notice]) -> None:
         lines = [
-            f"生成时间：{datetime.now():%Y-%m-%d %H:%M}",
+            f"生成时间：{self._now():%Y-%m-%d %H:%M}",
             f"检索条件：关键词「{intent.keyword or '—'}」"
             f" / 区域「{intent.region or '不限'}」"
             f" / 时间「{intent.time_range_text or '—'}」",
@@ -94,9 +134,8 @@ class WordDocGenerator:
 
     def _add_summary(self, doc: Document, summary: dict) -> None:
         """重点速览页：模型只给judgement，标题/链接由代码回填（防编造）。"""
-        head = doc.add_paragraph()
-        head_run = head.add_run("重点速览")
-        self._style_run(head_run, size=13, bold=True)
+        head = doc.add_heading("重点速览", level=1)
+        self._style_run(head.runs[0], size=13, bold=True)
         head.paragraph_format.space_before = Pt(4)
         head.paragraph_format.space_after = Pt(4)
 
@@ -131,9 +170,9 @@ class WordDocGenerator:
         self._add_divider(doc)
 
     def _add_item(self, doc: Document, index: int, notice: Notice) -> None:
-        p = doc.add_paragraph()
-        run = p.add_run(f"{index}. {notice.title}")
-        self._style_run(run, size=12, bold=True)
+        # Heading 2：导航窗格里每条公告是一个可点的节点，长文档不用一路往下翻
+        p = doc.add_heading(f"{index}. {notice.title}", level=2)
+        self._style_run(p.runs[0], size=12, bold=True)
         p.paragraph_format.space_before = Pt(10)
         p.paragraph_format.space_after = Pt(3)
 
@@ -150,8 +189,9 @@ class WordDocGenerator:
         self._style_run(body_run, size=10.5)
 
         link = doc.add_paragraph()
-        link_run = link.add_run(f"原文链接：{notice.url}")
-        self._style_run(link_run, size=9, color=_LINK_COLOR)
+        link_run = link.add_run("原文链接：")
+        self._style_run(link_run, size=9, color=_GREY)
+        self._add_hyperlink(link, notice.url, notice.url)
 
     def _add_divider(self, doc: Document) -> None:
         p = doc.add_paragraph()
@@ -164,7 +204,35 @@ class WordDocGenerator:
         borders.append(bottom)
         pPr.append(borders)
 
+    def _add_hyperlink(self, paragraph, url: str, text: str) -> None:
+        """真超链接：先在文档部件上登记一条外部关系，再用 w:hyperlink 把这段文字包起来。
+
+        只给文字上蓝色是点不动的（评审原话：Word 里的「原文链接」不可点击）。
+        run 先按普通方式建好（字体、字号走 _style_run），再把它的 XML 节点挪进 w:hyperlink。
+        """
+        r_id = paragraph.part.relate_to(url, RT.HYPERLINK, is_external=True)
+        hyperlink = OxmlElement("w:hyperlink")
+        hyperlink.set(qn("r:id"), r_id)
+        run = paragraph.add_run(text)
+        self._style_run(run, size=9, color=_LINK_COLOR)
+        run.font.underline = True
+        hyperlink.append(run._element)
+        paragraph._p.append(hyperlink)
+
     # ------------------------------------------------------ 工具
+
+    def _unique_name(self, stem: str) -> str:
+        """{查询}_{年月日时分秒}.docx；同一秒里再出一版就追加 -2、-3，绝不覆盖上一份。
+
+        原先是精确到分钟：同一分钟连跑两轮，后一份直接盖掉前一份，而两轮的条目可能并不相同。
+        """
+        stamp = self._now().strftime("%Y%m%d%H%M%S")
+        candidate = f"{stem}_{stamp}.docx"
+        seq = 2
+        while (self._out_dir / candidate).exists():
+            candidate = f"{stem}_{stamp}-{seq}.docx"
+            seq += 1
+        return candidate
 
     def _style_run(
         self,

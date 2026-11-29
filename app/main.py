@@ -15,7 +15,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app import __version__
 from app.api.routes import router
-from app.common.errors import BizException
+from app.common.errors import BizException, BusyException
 from app.config import (
     RESOURCE_ROOT,
     AppConfig,
@@ -97,6 +97,9 @@ class AppContext:
         """定时触发的入口：跑一轮但不再注册新任务（否则自己套自己）。"""
         try:
             self.pipeline.run(query, write_doc=True, allow_schedule=False)
+        except BusyException:
+            # 「忙」不是故障：上一轮还没跑完，本轮让路。不打堆栈，免得日志里看着像出了事
+            log.warning("定时任务跳过：上一轮仍在执行（query=%s）", query)
         except Exception:
             log.exception("定时任务执行失败: %s", query)
 

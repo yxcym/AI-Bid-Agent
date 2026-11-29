@@ -140,9 +140,11 @@ def test_all_sites_failed_is_not_reported_as_no_new(tmp_path):
         "储能 电站 招标", write_doc=True, allow_schedule=False
     )
     assert out.fresh == 0 and out.doc_path is None
-    assert any("没抓到" in w and "演示站" in w for w in out.warnings)
-    assert any("不能据此判断今天没有新公告" in w for w in out.warnings)
-    assert not any("本轮无新增条目" in w for w in out.warnings)
+    assert any("没抓到" in f and "演示站" in f for f in out.failures)
+    assert any("不能据此判断今天没有新公告" in f for f in out.failures)
+    # 「结果不完整」是失败不是降级：不许混进橙色的 warnings，也不许说成「无新增」
+    assert out.warnings == []
+    assert not any("本轮无新增条目" in n for n in out.notes)
 
 
 def test_zero_new_with_all_sites_ok_keeps_increment_note(tmp_path):
@@ -153,8 +155,9 @@ def test_zero_new_with_all_sites_ok_keeps_increment_note(tmp_path):
     out = _service(Empty(), SqliteFingerprintStore(tmp_path / "f.db")).run(
         "储能 电站 招标", write_doc=True, allow_schedule=False
     )
-    assert any("本轮无新增条目" in w for w in out.warnings)
-    assert not any("没抓到" in w for w in out.warnings)
+    # 站点都正常时的 0 新增是增量语义的正常结果：中性提示，不是告警也不是失败
+    assert any("本轮无新增条目" in n for n in out.notes)
+    assert out.warnings == [] and out.failures == []
 
 
 def test_partial_results_are_kept_and_flagged(tmp_path):
@@ -166,7 +169,7 @@ def test_partial_results_are_kept_and_flagged(tmp_path):
     result = PipelineResult(query="q", intent=ParsedIntent(raw_query="q"))
     items, failed = svc._safe_fetch(_site(), ParsedIntent(raw_query="q"), result)
     assert failed is True and len(items) == 5
-    assert "仍计入本轮" in result.warnings[0]
+    assert "仍计入本轮" in result.failures[0]
 
 
 def test_browser_missing_is_not_counted_as_failed_site(tmp_path):
@@ -179,7 +182,96 @@ def test_browser_missing_is_not_counted_as_failed_site(tmp_path):
     svc = _service(NoBrowser(), SqliteFingerprintStore(tmp_path / "f.db"))
     result = PipelineResult(query="q", intent=ParsedIntent(raw_query="q"))
     _, failed = svc._safe_fetch(_site(), ParsedIntent(raw_query="q"), result)
-    assert failed is False and result.warnings == [] and len(result.notes) == 1
+    assert failed is False and result.warnings == [] and result.failures == [] and len(result.notes) == 1
+
+
+def test_result_dict_carries_three_buckets():
+    """前端按字段分色，不靠猜文案：failures / warnings / notes 必须原样出现在接口返回里。"""
+    result = PipelineResult(query="q", intent=ParsedIntent(raw_query="q"))
+    result.failures.append("甲站没抓到")
+    result.warnings.append("摘要未生成")
+    result.notes.append("本轮无新增条目")
+    data = result.to_dict()
+    assert data["failures"] == ["甲站没抓到"]
+    assert data["warnings"] == ["摘要未生成"]
+    assert data["notes"] == ["本轮无新增条目"]
+
+
+# ---------------------------------------------------------------- 并发：同一时间只跑一轮
+
+
+def test_second_run_is_rejected_while_first_is_running(tmp_path):
+    """锁挂在 PipelineService.run：两个入口（接口、定时）都经过它，谁先到谁跑，后到的拿到 409。"""
+    import threading
+
+    from app.common.errors import BusyException
+
+    class Slow:
+        def __init__(self) -> None:
+            self.entered = threading.Event()
+            self.release = threading.Event()
+
+        def fetch(self, site, intent):
+            self.entered.set()
+            self.release.wait(5)  # 等主线程发话再返回，保证第一轮确实「正在进行」
+            return []
+
+    slow = Slow()
+    svc = _service(slow, SqliteFingerprintStore(tmp_path / "f.db"))
+    first = threading.Thread(
+        target=lambda: svc.run("储能 电站 招标", write_doc=False, allow_schedule=False)
+    )
+    first.start()
+    assert slow.entered.wait(5), "第一轮没进入抓取，测试前提不成立"
+
+    with pytest.raises(BusyException) as info:
+        svc.run("储能 电站 招标", write_doc=False, allow_schedule=False)
+    assert info.value.status_code == 409
+    assert "上一轮还在执行" in info.value.message
+
+    slow.release.set()
+    first.join(5)
+    svc.run("储能 电站 招标", write_doc=False, allow_schedule=False)  # 第一轮结束后锁已释放
+
+
+def test_lock_is_released_after_failure(tmp_path):
+    """异常路径也必须放锁，否则一次失败之后整条流水线永久「忙」。"""
+    import threading
+
+    class BoomParser:
+        def parse(self, query, sites):
+            raise RuntimeError("解析炸了")
+
+    svc = _service(_FakeClient([]), SqliteFingerprintStore(tmp_path / "f.db"))
+    svc._parser = BoomParser()
+    with pytest.raises(RuntimeError):
+        svc.run("储能 电站 招标", write_doc=False, allow_schedule=False)
+
+    lock = PipelineService._run_lock
+    assert lock.acquire(blocking=False), "run() 抛异常后锁没释放"
+    lock.release()
+    assert not lock.locked()
+
+
+def test_busy_is_a_biz_exception_so_api_returns_409():
+    from app.common.errors import BizException, BusyException
+
+    assert issubclass(BusyException, BizException)
+    assert BusyException().status_code == 409
+
+
+def test_scheduled_entry_treats_busy_as_skip_not_failure():
+    """定时入口撞上进行中的一轮：记一条 warning 让路，不抛、不打堆栈。"""
+    from types import SimpleNamespace
+
+    from app.common.errors import BusyException
+    from app.main import AppContext
+
+    class BusyPipeline:
+        def run(self, *args, **kwargs):
+            raise BusyException()
+
+    AppContext._run_scheduled(SimpleNamespace(pipeline=BusyPipeline()), "储能 电站 招标")  # 不抛即通过
 
 
 # ---------------------------------------------------------------- 加固：无 CORS、health 自报数据目录

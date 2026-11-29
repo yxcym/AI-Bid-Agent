@@ -55,6 +55,8 @@ export interface PipelineResult {
   scheduled_job: string | null
   items: Notice[]
   warnings: string[]
+  /** 站点没抓到这类「本轮结果不完整」的问题：与 warnings 分开，界面才能按字段分色 */
+  failures?: string[]
   notes: string[]
   pushed_to?: string[]
   summary?: SummaryResult | null
@@ -85,6 +87,7 @@ export interface WebhookStatus {
 
 export interface Health {
   status: string
+  version?: string
   mock: boolean
   demo_mode: boolean
   parser: string
@@ -94,6 +97,10 @@ export interface Health {
   output_dir: string
   push?: PushStatus
   push_webhook?: WebhookStatus[]
+  /** 摘要模型是否启用；exe 未配密钥时为 { enabled: false, model: null } */
+  summary?: { enabled: boolean; model: string | null }
+  /** 浏览器组件（ccgp 等 playwright 站点用）；exe 形态为 available: false */
+  browsers?: { available: boolean; reason: string }
 }
 
 export interface Job {

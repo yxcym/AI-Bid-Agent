@@ -1,5 +1,6 @@
 # 部署形态：后端镜像（仅 uvicorn，前端产物由 nginx 容器托管）
 # 状态：本机已实测（Docker Desktop 29.9.3 / compose v5.7.1，2026-11-27）
+#       2026-11-28：改为非 root 运行 + compose healthcheck（见文件末尾与 docker-compose.yml）
 # 用法：docker build -f deploy/Dockerfile -t ai-bid-agent .
 # 安全：config/secrets.yaml 由根目录 .dockerignore 排除，绝不烤进镜像；
 #       运行时由 compose 以只读卷挂入，或改用环境变量 BIDAGENT_SMTP_* 注入。
@@ -17,13 +18,34 @@ RUN pip install --no-cache-dir -r requirements.txt
 # 坑位二：1.49 旧版的 --with-deps 依赖清单引用了 Debian 已改名的字体包（ttf-unifont），故锁 1.65.2；
 # 坑位三：官方 CDN（azureedge）境内构建时常 TLS 断连，切 npmmirror 二进制镜像
 ENV PLAYWRIGHT_DOWNLOAD_HOST=https://cdn.npmmirror.com/binaries/playwright
+# 坑位四：浏览器默认装在执行安装的用户家目录（/root/.cache）。下面要切到非 root 用户，
+#         装在那里就找不到了——指定到系统级路径，官方 Playwright 镜像用的也是它
+ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+# 坑位五：系统依赖（--with-deps 的 apt 部分）必须 root 装；浏览器二进制则放到切
+#         USER app 之后装——文件天然归 app 所有，不用事后 chown -R /ms-playwright。
+#         先 chown 再装等于在新层里把 ~1GB 浏览器整个复制一遍（v1.4.0 首次构建 3.14GB，
+#         调整层序后回到 ~2.1GB，离线包同幅缩减）
 RUN apt-get update && apt-get install -y --no-install-recommends libatomic1 && rm -rf /var/lib/apt/lists/*
-RUN python -m playwright install --with-deps chromium
+RUN python -m playwright install-deps chromium
 
 COPY app ./app
 COPY config ./config
 
+# 非 root 运行：进程被攻破时拿不到 root，也写不了系统目录。
+# uid/gid 固定 1000（不是系统号段里的 100/999）：Linux 主机上绑定挂载的 data/、output/
+# 多半属于首个普通用户（uid 1000），对上号才写得进去；Docker Desktop（Windows/macOS）下挂载目录对任意用户可写，不受影响。
+RUN groupadd --gid 1000 app \
+    && useradd --uid 1000 --gid app --create-home --shell /usr/sbin/nologin app \
+    && mkdir -p /srv/bidagent/data /srv/bidagent/output /ms-playwright \
+    && chown -R app:app /srv/bidagent /ms-playwright
+USER app
+# Chromium 要有一个可写的 HOME 放临时配置；USER 指令不会改这个环境变量
+ENV HOME=/home/app
+# 浏览器二进制以 app 身份安装（CDN 境内断连切 npmmirror，见坑位三）
+RUN python -m playwright install chromium
+
 EXPOSE 8000
 
 # data/ 与 output/ 由应用启动时自动创建；要持久化请在 compose 里挂卷
+# （Linux 主机挂载后若报 Permission denied：chown -R 1000:1000 data output）
 CMD ["python", "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]

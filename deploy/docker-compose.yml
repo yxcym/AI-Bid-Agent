@@ -1,5 +1,5 @@
 # 部署形态：nginx(80) + app(uvicorn) 两服务
-# 状态：本机已实测（Docker Desktop 29.9.3 / compose v5.7.1，2026-11-27）
+# 状态：本机已实测（Docker Desktop 29.9.3 / compose v5.7.1，2026-11-27；2026-11-28 加 healthcheck、app 改非 root）
 # 前置：先在 frontend/ 构建产物（npm install && npm run build）
 # 用法：在项目根执行  docker compose -f deploy/docker-compose.yml up --build
 # 注意：compose 相对路径以本文件位置 deploy/ 为基准
@@ -18,6 +18,13 @@ services:
       - ../output:/srv/bidagent/output
       # 凭据只在运行时挂入，镜像里没有（.dockerignore 已排除）
       - ../config/secrets.yaml:/srv/bidagent/config/secrets.yaml:ro
+    # 容器「在跑」不等于服务可用：以 /api/health 返回 200 为准，docker ps 能直接看到 healthy/unhealthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3).status == 200 else 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
     restart: unless-stopped
 
   nginx:

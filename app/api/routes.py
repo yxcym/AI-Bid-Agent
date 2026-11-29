@@ -90,13 +90,17 @@ def parse_intent(req: IntentRequest, request: Request) -> dict:
 
 @router.post("/pipeline/run")
 def run_pipeline(req: RunRequest, request: Request) -> dict:
-    """一句话跑完整条链路：解析 -> 抓取 -> 清洗 -> 去重 -> 出 Word -> 挂定时。"""
+    """一句话跑完整条链路：解析 -> 抓取 -> 清洗 -> 去重 -> 出 Word -> 挂定时。
+
+    上一轮还在执行时返回 409（锁在 PipelineService.run 里，定时入口同样受它约束）。
+    """
     ctx = _ctx(request)
     demo = ctx.config.app.demo_mode
     allow_schedule = req.schedule and not demo
     result = ctx.pipeline.run(req.query, write_doc=req.write_doc, allow_schedule=allow_schedule)
     if demo and req.schedule and not result.scheduled_job:
-        result.warnings.append("演示模式：定时注册已跳过（写操作禁用）")
+        # 只读模式下的预期行为，不是故障：中性提示
+        result.notes.append("演示模式：定时注册已跳过（写操作禁用）")
     return {"success": True, "data": result.to_dict()}
 
 

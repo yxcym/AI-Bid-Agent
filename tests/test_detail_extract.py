@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from app.config import AppConfig, SiteConfig
 from app.crawler.extract import extract_main_text
-from app.models import Notice, PipelineResult, ParsedIntent
+from app.models import Notice, PipelineResult, ParsedIntent, RawNotice
 from app.pipeline.cleaner import RuleCleaner
 from app.pipeline.service import PipelineService
 
@@ -97,6 +97,75 @@ def test_clean_block_keeps_paragraphs():
     out = RuleCleaner(AppConfig()).clean_block("第一段。\n第二段。\n\n第三段。")
     assert out.count("\n") == 2
     assert "第三段" in out
+
+
+def test_clean_block_does_not_invent_full_stops():
+    """标点保持原样：网页里没有的句号不许由清洗造出来。
+
+    原先每段结尾都补「。」，日期、短词后面跟着句号，字段行更成了「提交节点：。」。
+    """
+    out = RuleCleaner(AppConfig()).clean_block("2026-11-24\n通过\n第一句。第二句")
+    assert out == "2026-11-24\n通过\n第一句。第二句"
+    assert "：。" not in RuleCleaner(AppConfig()).clean_block("提交节点：\n下一行另有内容，不是单 token 的值")
+
+
+def test_clean_block_merges_orphan_value_lines():
+    """表格压平后「字段 / 值」各占一行（合肥站办理流程），并回一行；拿不准的不动。"""
+    raw = "\n".join(
+        [
+            "提交节点：",
+            "2026-11-21",
+            "办理状态：",
+            "通过",
+            "公告概要：",  # 后面跟的是另一个字段，不并
+            "公告信息：",
+            "联系人及联系方式：",  # 后面是自带字段名的行，不并
+            "项目联系人 张三",
+        ]
+    )
+    out = RuleCleaner(AppConfig()).clean_block(raw)
+    lines = out.split("\n")
+    assert "提交节点：2026-11-21" in lines
+    assert "办理状态：通过" in lines
+    assert "公告概要：" in lines and "公告信息：" in lines
+    assert "项目联系人 张三" in lines
+    assert "联系人及联系方式：项目联系人 张三" not in out
+
+
+def test_clean_block_collapses_duplicated_full_stops():
+    """原文的「。。」压成一个；末尾那个是原文自带的，保留。"""
+    out = RuleCleaner(AppConfig()).clean_block("甲。。乙。")
+    assert out == "甲。乙。"
+
+
+def test_publish_date_keeps_only_the_date_line():
+    """政采网中标公告：日期所在的 span 还包着「采购人 / 代理机构」几行，带 40 个空格的缩进。
+
+    不截的话，这几行会原样出现在 Word 的「来源 / 发布日期」那一行、界面表格和推送里
+    （外部评审说的「残留大段空格与断行」，2026-11-28 实测 50 条里 19 条）。
+    """
+    gutter = "\n" + " " * 40 + "|"
+    raw_date = "2026.11.28 19:26:57" + gutter + " 采购人：乌鲁木齐市天山区幸福路街道办事处" + gutter + " 代理机构：新疆某公司"
+    notice = RuleCleaner(AppConfig()).clean(
+        RawNotice(source_code="ccgp", source_name="中国政府采购网", title="某电梯更新改造项目", url="https://a.com/1", publish_date=raw_date)
+    )
+    assert notice.publish_date == "2026.11.28 19:26:57"
+
+
+def test_publish_date_normal_shape_is_untouched():
+    cleaner = RuleCleaner(AppConfig())
+    raw = RawNotice(source_code="d", source_name="演示站", title="t", url="https://a.com/2", publish_date="2026-11-28")
+    assert cleaner.clean(raw).publish_date == "2026-11-28"
+    assert cleaner.clean(RawNotice(source_code="d", source_name="演示站", title="t", url="https://a.com/3")).publish_date == ""
+
+
+def test_space_after_colon_is_collapsed():
+    """表格压平时单元格间补的空格：全角冒号后不该留（2026-11-28 实测 863 行里 150 行）。"""
+    cleaner = RuleCleaner(AppConfig())
+    out = cleaner.clean_block("项目名称： 名筑花园电梯更新工程")
+    assert out == "项目名称：名筑花园电梯更新工程"
+    # 普通句子里的空格不动，别把正常行也压扁
+    assert cleaner.clean_block("投标截止 时间 以公告为准") == "投标截止 时间 以公告为准"
 
 
 def test_no_detail_method_is_noop():

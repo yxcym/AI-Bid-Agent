@@ -7,10 +7,11 @@
 from __future__ import annotations
 
 import logging
+import threading
 from pathlib import Path
 from typing import Any
 
-from app.common.errors import BizException
+from app.common.errors import BizException, BusyException
 from app.config import BASE_DIR, AppConfig, SiteConfig
 from app.crawler.base import CrawlerClient, CrawlError, LoginRequiredError, PlaywrightUnavailableError
 from app.docx_gen.generator import WordDocGenerator
@@ -24,6 +25,11 @@ log = logging.getLogger(__name__)
 
 
 class PipelineService:
+    # 进程内互斥：同一时间只跑一轮。锁放在这里而不是路由层，是因为定时入口（main._run_scheduled）
+    # 和接口入口（routes.run_pipeline）都直接调 run()——只在路由层加锁，挡不住「定时任务 + 手动点一次」。
+    # 做成类属性：整个进程只有「一条流水线」这个事实，不随实例数变化；uvicorn 默认单 worker，进程内锁即生效。
+    _run_lock = threading.Lock()
+
     def __init__(
         self,
         config: AppConfig,
@@ -60,7 +66,16 @@ class PipelineService:
         if not query or not query.strip():
             raise BizException("query 不能为空")
 
-        intent = self.parse_only(query.strip())
+        # 非阻塞抢锁：抢不到说明上一轮还在跑。锁包住整个执行过程，异常路径也走 finally 释放
+        if not PipelineService._run_lock.acquire(blocking=False):
+            raise BusyException()
+        try:
+            return self._run(query.strip(), write_doc, allow_schedule)
+        finally:
+            PipelineService._run_lock.release()
+
+    def _run(self, query: str, write_doc: bool, allow_schedule: bool) -> PipelineResult:
+        intent = self.parse_only(query)
         if not intent.keyword or len(intent.keyword) < 2:
             # 单字“关键词”基本是“看/查/帮”这类动词残渣，宁可报错也不拿去全网搜
             raise BizException(
@@ -68,7 +83,7 @@ class PipelineService:
                 "例如：最近3个月的上海充电桩招标信息"
             )
 
-        result = PipelineResult(query=query.strip(), intent=intent)
+        result = PipelineResult(query=query, intent=intent)
         sites = self._pick_sites(intent)
 
         all_notices: list[Notice] = []
@@ -118,12 +133,13 @@ class PipelineService:
                         result.warnings.append(f"{channel}推送失败：{exc}")
             elif failed_sites:
                 # 有站点没抓到时，「0 新增」不等于「今天没有新公告」，必须把话说全
-                result.warnings.append(
+                result.failures.append(
                     f"本轮 0 新增，但 {len(failed_sites)} 个站点没抓到（{'、'.join(failed_sites)}），"
                     "结果不完整，不能据此判断今天没有新公告"
                 )
             else:
-                result.warnings.append("本轮无新增条目，未生成文档（增量推送语义）")
+                # 0 新增是增量语义的正常结果，不是故障：走中性提示，别用告警色吓人
+                result.notes.append("本轮无新增条目，未生成文档（增量推送语义）")
 
         # ---- 定时：原话带频率才注册 ----
         if allow_schedule and intent.cron:
@@ -149,7 +165,8 @@ class PipelineService:
                 deduplicated=result.deduplicated,
                 has_doc=result.doc_path is not None,
                 parser=result.intent.parser,
-                warnings=len(result.warnings),
+                # 历史里的「告警数」口径：降级告警 + 站点失败都算
+                warnings=len(result.warnings) + len(result.failures),
             )
         except Exception:
             log.exception("运行历史记录失败（不影响主链路）")
@@ -226,11 +243,14 @@ class PipelineService:
     def _safe_fetch(
         self, site: SiteConfig, intent: ParsedIntent, result: PipelineResult
     ) -> tuple[list[RawNotice], bool]:
-        """抓单站，返回 (条目, 是否失败)。失败不拖垮整轮，但调用方必须知道这一站没抓到。"""
+        """抓单站，返回 (条目, 是否失败)。失败不拖垮整轮，但调用方必须知道这一站没抓到。
+
+        这一站没抓到 = 本轮结论不完整，一律进 failures（与「功能降级」的 warnings 分开）。
+        """
         try:
             return self._crawler.fetch(site, intent), False
         except LoginRequiredError as exc:
-            result.warnings.append(str(exc))
+            result.failures.append(str(exc))
             return [], True
         except PlaywrightUnavailableError as exc:  # 形态差异不等于故障，不计入失败站点
             result.notes.append(exc.short)
@@ -238,12 +258,12 @@ class PipelineService:
         except CrawlError as exc:  # 消息本身已是面向用户的完整句子（含站点名与原因）
             partial = list(exc.partial)
             if partial:
-                result.warnings.append(f"{exc}——已抓到的 {len(partial)} 条仍计入本轮，其余缺失")
+                result.failures.append(f"{exc}——已抓到的 {len(partial)} 条仍计入本轮，其余缺失")
             else:
-                result.warnings.append(f"{exc}——该站本轮没有抓到任何条目")
+                result.failures.append(f"{exc}——该站本轮没有抓到任何条目")
             return partial, True
         except Exception as exc:  # 单站失败不拖垮整轮
-            result.warnings.append(f"站点[{site.name}]抓取失败：{type(exc).__name__}: {exc}")
+            result.failures.append(f"站点[{site.name}]抓取失败：{type(exc).__name__}: {exc}")
             return [], True
 
 

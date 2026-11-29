@@ -8,3 +8,10 @@ class BizException(Exception):
         super().__init__(message)
         self.message = message
         self.status_code = status_code
+
+
+class BusyException(BizException):
+    """上一轮流水线还没跑完。它不是故障：接口回 409，定时入口记一条 warning 后让路。"""
+
+    def __init__(self, message: str = "上一轮还在执行，等它结束再试（同一时间只跑一轮，避免重复出文档、重复推送）") -> None:
+        super().__init__(message, status_code=409)

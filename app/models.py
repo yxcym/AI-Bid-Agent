@@ -85,6 +85,9 @@ class PipelineResult:
     scheduled_job: str | None = None
     items: list[Notice] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
+    # 站点没抓到这类「本轮结果不完整」的问题。与 warnings 分开，前端才能不靠猜文案就画成另一种颜色：
+    # failures = 这一轮的结论不能当真用；warnings = 功能降级但结果可用；notes = 中性说明。
+    failures: list[str] = field(default_factory=list)
     # 中性提示（不是故障）：如「本版本未内置浏览器，某站点已跳过」。
     # 与 warnings 分开渲染，避免用户把形态差异读成抓取失败。
     notes: list[str] = field(default_factory=list)
@@ -105,6 +108,7 @@ class PipelineResult:
             "doc_path": self.doc_path,
             "scheduled_job": self.scheduled_job,
             "warnings": self.warnings,
+            "failures": self.failures,
             "notes": self.notes,
             "pushed_to": self.pushed_to,
             "summary": self.summary,
