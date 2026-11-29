@@ -410,14 +410,16 @@ function docUrl(path: string | null): string {
         <button v-for="ex in EXAMPLES" :key="ex" class="chip" @click="query = ex">{{ ex }}</button>
       </div>
       <div class="actions">
-        <label class="opt"><input type="checkbox" v-model="writeDoc" />生成 Word</label>
-        <label class="opt"><input type="checkbox" v-model="schedule" />允许注册定时任务</label>
+        <label class="opt" title="勾选：执行后生成 Word 文档并按推送配置发送；不勾：只在界面看结果，不落文档">
+          <input type="checkbox" v-model="writeDoc" />生成 Word</label>
+        <label class="opt" title="勾选：话里带定时意图（如每天9点发给我）时真的注册定时任务；不勾：只提示不注册">
+          <input type="checkbox" v-model="schedule" />允许注册定时任务</label>
         <span class="spacer"></span>
-        <button class="btn" :disabled="loading.parse" @click="doParse">
+        <button class="btn" :disabled="loading.parse" @click="doParse" title="试算：只解析这句话表达了什么意图，不抓取、不生成、不记指纹，秒回。全链路本身就包含这一步，平时不用单独点">
           <span v-if="loading.parse" class="spinner"></span>
-          {{ loading.parse ? '解析中…' : '仅解析意图' }}
+          {{ loading.parse ? '解析中…' : '预览解析（不抓取）' }}
         </button>
-        <button class="btn btn-primary" :disabled="loading.run" @click="doRun">
+        <button class="btn btn-primary" :disabled="loading.run" @click="doRun" title="完整跑一遍：解析意图 → 多源抓取 → 清洗去重 → 生成文档 → 定时推送">
           <span v-if="loading.run" class="spinner spinner-light"></span>
           {{ loading.run ? '执行中…' : '执行全链路' }}
         </button>
