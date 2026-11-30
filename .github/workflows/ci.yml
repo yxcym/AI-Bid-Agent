@@ -1,0 +1,64 @@
+name: CI
+
+# 三件事各自守住一条底线：
+#   后端  —— 144+ 单测不许退；
+#   前端  —— .vue 里的类型错误不许混进来（App.vue 一直是最大的文件，却是唯一没被类型检查过的）；
+#   版号  —— app/__init__.py 是唯一来源，打 tag 时必须与它一致，避免「tag 是 v1.4.1、health 报 1.4.0」。
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: 后端单测
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: 装依赖（pytest 是开发依赖，不在 requirements.txt 里）
+        run: pip install -r requirements.txt pytest==8.3.4
+      # 单测全程用假客户端，不启真浏览器、不碰外网，所以不需要 playwright install chromium
+      - name: pytest
+        run: python -m pytest tests -q
+
+  frontend:
+    name: 前端类型与构建
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - name: typecheck（含 .vue）
+        run: npm run typecheck
+      - name: build
+        run: npm run build
+
+  version:
+    name: 版号与 tag 一致
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 校验 __version__ / README / 离线包说明 / tag
+        run: python scripts/check_version.py --ref "${{ github.ref }}"

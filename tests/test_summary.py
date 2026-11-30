@@ -83,6 +83,34 @@ def test_disabled_by_switch() -> None:
     assert NoticeSummarizer(_config(enabled=False)).enabled() is False
 
 
+def test_pipeline_stays_silent_when_summary_is_switched_off() -> None:
+    """摘要关掉是配置选择，不是这一轮的故障：出文档时不能每轮报一条橙色告警。
+
+    这里连的是真对象：`enabled` 是方法而不是属性，服务层只要把它当属性读一次，
+    关掉摘要的分支就永远进不去，于是每轮都会抛「未启用摘要」告警。
+    """
+    from app.models import PipelineResult
+    from app.pipeline.service import PipelineService
+
+    svc = PipelineService.__new__(PipelineService)
+    svc._summarizer = NoticeSummarizer(_config(enabled=False))
+    result = PipelineResult(query="q", intent=_intent())
+    assert svc._summarize(_intent(), _notices(), result) is None
+    assert result.warnings == [] and result.summary is None
+
+
+def test_pipeline_warns_only_on_real_summary_failure(monkeypatch) -> None:
+    from app.models import PipelineResult
+    from app.pipeline.service import PipelineService
+
+    svc = PipelineService.__new__(PipelineService)
+    svc._summarizer = NoticeSummarizer(_config())
+    _patch(monkeypatch, "boom", status_code=500)
+    result = PipelineResult(query="q", intent=_intent())
+    assert svc._summarize(_intent(), _notices(), result) is None
+    assert result.warnings and "摘要未生成" in result.warnings[0]
+
+
 def test_model_override_wins_over_intent_llm() -> None:
     s = NoticeSummarizer(_config(model="strong-model"))
     assert s.model == "strong-model"

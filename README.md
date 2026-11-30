@@ -1,5 +1,8 @@
 # AI-Bid-Agent | 招投标信息智能聚合 Agent
 
+[![CI](https://github.com/yxcym/AI-Bid-Agent/actions/workflows/ci.yml/badge.svg)](https://github.com/yxcym/AI-Bid-Agent/actions/workflows/ci.yml)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
+
 一个基于自然语言驱动的招投标信息聚合引擎：一句话进，结构化 Word 出。覆盖「意图解析 → 多源抓取 → 清洗去重 → 文档生成 → 定时推送」全链路。
 
 > 2026 AI 先锋未来人才大赛（飞书）参赛项目。真实站点抓取已接入（3 个可用站点、来自 2 个独立平台；exe 形态不含浏览器组件，实际可抓其中 1 个平台），指纹增量去重、cron 定时与邮件/飞书/钉钉三通道推送齐备；意图解析为 hybrid 模式（规则打底，LLM 补空缺字段，无 key 自动降级）；提供 Docker 双容器、单文件 exe、run.ps1 三种交付形态。技术栈为 Python（FastAPI）＋ Vue 3，不含 Java。
@@ -16,7 +19,7 @@ docker compose -f deploy/docker-compose.yml up -d --build
 # 3. 浏览器打开 http://127.0.0.1/ —— 点示例短语、点「执行全链路」、看统计与文档
 ```
 
-**无外网/弱网**：前端不必现场构建，用 `release/frontend-dist-v1.4.0.tar.gz` 解出`frontend/dist`即可；后端镜像用离线包导入，免 pip、免浏览器下载——流程见`release/离线包说明.md`。
+**无外网/弱网**：前端不必现场构建，用 `release/frontend-dist-v1.4.1.tar.gz` 解出`frontend/dist`即可；后端镜像用离线包导入，免 pip、免浏览器下载——流程见`release/离线包说明.md`。
 
 Docker Desktop 已设为登录自启，容器策略`restart: unless-stopped`——重开电脑后无需任何手动操作，等引擎起来约十几秒即可访问。停止：`docker compose -f deploy/docker-compose.yml down`（不动`data/`、`output/`）。
 
@@ -28,13 +31,13 @@ app 容器以非 root 用户（`app`，uid 1000）运行。Linux 主机上若容
 
 ## 界面
 
-![首页：一句话需求、运行趋势，头部是各渠道的就绪状态](docs/images/home.png)
+![首页：一句话需求、运行趋势，头部是各渠道的就绪状态](docs/images/home.webp)
 
-![执行结果：指标带、新增占比与来源分布、逐条列表](docs/images/result.png)
+![执行结果：指标带、新增占比与来源分布、逐条列表](docs/images/result.webp)
 
 **第一次打开（还没填凭据）长这样**：顶栏发黄不是故障，页面顶部直接把「缺哪项、去哪个文件的哪个键填」列出来，点「知道了」收起，之后不再出现。
 
-![首次运行：配置引导条列出 5 项待填，并给出具体键名](docs/images/firstrun.png)
+![首次运行：配置引导条列出 5 项待填，并给出具体键名](docs/images/firstrun.webp)
 
 ## 一句话系统说明
 
@@ -84,9 +87,27 @@ app 容器以非 root 用户（`app`，uid 1000）运行。Linux 主机上若容
 - [x] Word 成色（标题分级可进导航窗格、原文链接可点击、文件名带秒防覆盖、正文不再被强加句号）
 - [x] 提示三档（结果不完整 / 功能降级 / 中性说明，接口分字段返回、界面分色）
 - [x] 容器加固（非 root 运行、healthcheck、`/api` 反代超时 300s）
+- [x] 界面信息密度（列表默认 12 行＋「展开全部」、来源短名固定宽、日期不折行、零信息量图表降级成一行、空态收一行、KPI「—」语义）
+- [x] 工程化（`npm run typecheck` 覆盖 `.vue`、GitHub Actions 跑单测与构建、推 tag 时自动核对版号一致性）
 - [ ] 登录态站点真接入（`demo_login` 为占位域名；经核查"至少1个登录站点"出自方案稿自设指标，非赛题硬性要求，按可选增强处理，见`docs/进度与选型.md`第六节）
 
 明确边界：默认仅绑 127.0.0.1 回环地址；无鉴权，且不支持多人同时使用（同一时间只跑一轮），不建议直接暴露公网（要给局域网访问请启用 Basic Auth 形态与演示模式）。
+
+## 开发与测试
+
+```powershell
+# 后端单测（144+ 项，全程假客户端：不启浏览器、不碰外网）
+.venv\Scripts\python.exe -m pytest tests -q
+
+# 前端类型检查（含 .vue）与构建
+cd frontend; npm run typecheck; npm run build
+
+# 版号自洽：app/__init__.py 是唯一来源，改完再核对 README / 离线包说明 / tag
+python scripts\check_version.py --ref refs/tags/v1.4.1
+python scripts\bump_version.py 1.4.2      # 一处改版号，对外落点跟着走
+```
+
+CI（`.github/workflows/ci.yml`）在每次推送与 PR 上跑「后端单测 + 前端 typecheck/build」，推 `v*` tag 时额外跑版号一致性——过去版号靠人肉同步，这一步把它换成机器判定。
 
 ## License
 

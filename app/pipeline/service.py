@@ -54,7 +54,7 @@ class PipelineService:
         # 推送器走鸭子类型（.enabled / .send_digest / .label），换短信/webhook 渠道不用改这里。
         # 多通道并行推送：任一渠道失败只记 warning，不拖累其它渠道与主链路。
         self._pushers: list[Any] = [p for p in (pusher, *(pushers or [])) if p is not None]
-        # 摘要器同样鸭子类型（.enabled / .summarize），失败进 warnings 不阻断
+        # 摘要器同样鸭子类型（.enabled() / .summarize），失败进 warnings 不阻断
         self._summarizer = summarizer
         # 运行历史（.record），失败只记日志不阻断主链路
         self._history = history
@@ -175,7 +175,8 @@ class PipelineService:
 
     def _summarize(self, intent: ParsedIntent, fresh: list[Notice], result: PipelineResult) -> dict | None:
         """摘要失败不阻断：模型/网络问题只进 warnings，文档照常出。"""
-        if self._summarizer is None or not self._summarizer.enabled:
+        if self._summarizer is None or not self._summarizer.enabled():
+            # 摘要被主动关闭是配置选择，不是故障：不出文档告警，首跑引导条已经讲过怎么开
             return None
         try:
             summary = self._summarizer.summarize(intent, fresh)

@@ -135,6 +135,42 @@ function dismissSetup() {
   localStorage.setItem(SETUP_KEY, '1')
 }
 
+// ---------------- 结果卡：分页、退化图表、来源短名 ----------------
+// 列表墙是首屏最大的噪声源：50 条一屏只能看到 9 行，默认只铺 12 行，其余折叠。
+const TABLE_PAGE = 12
+const tableExpanded = ref(false)
+const visibleItems = computed(() => {
+  const items = result.value?.items ?? []
+  return tableExpanded.value ? items : items.slice(0, TABLE_PAGE)
+})
+const freshCount = computed(() => (result.value?.items ?? []).filter((n) => n.is_new).length)
+const dupCount = computed(() => (result.value?.items.length ?? 0) - freshCount.value)
+// 环图的两种退化：全是新增（重复 0）或全是重复（新增 0）——都是一整个圆，没有可读的分割
+const ringDegraded = computed(() => freshCount.value === 0 || dupCount.value === 0)
+// 不生成 Word 时正文补抓根本不跑，此时 0 不是「补抓失败」，显示「—」才不误导
+const detailKpi = computed(() => {
+  const r = result.value
+  if (!r) return 0
+  return r.doc_path ? r.detail_fetched ?? 0 : '—'
+})
+
+const trendActiveDays = computed(() => trendData.value.filter((d) => d.runs > 0).length)
+const trendTotals = computed(() =>
+  trendData.value.reduce((acc, d) => ({ runs: acc.runs + d.runs, fresh: acc.fresh + d.fresh }), { runs: 0, fresh: 0 }),
+)
+
+// 站点全名在表格里会被挤成三行，列表内只放短名，全名走 title
+const SOURCE_SHORT: Record<string, string> = {
+  合肥公共资源交易中心·工程建设: '合肥·工程',
+  合肥公共资源交易中心·政府采购: '合肥·政采',
+  中国政府采购网: '中国政采',
+  全国公共资源交易平台: '全国平台',
+  示例会员制招标网: '示例站点',
+}
+function shortSource(name: string): string {
+  return SOURCE_SHORT[name] || (name.length > 8 ? name.slice(0, 8) + '…' : name)
+}
+
 // ---------------- 图表（echarts 按需注册，见 echarts.ts） ----------------
 
 const donutEl = ref<HTMLElement | null>(null)
@@ -215,7 +251,10 @@ function renderCharts() {
     })
   }
   const bySource = new Map<string, number>()
-  for (const n of r.items) bySource.set(n.source_name, (bySource.get(n.source_name) || 0) + 1)
+  for (const n of r.items) {
+    const key = shortSource(n.source_name)
+    bySource.set(key, (bySource.get(key) || 0) + 1)
+  }
   const rows = [...bySource.entries()].sort((a, b) => b[1] - a[1])
   if (barEl.value) {
     barIns?.dispose()
@@ -253,7 +292,10 @@ function onResize() {
   trendIns?.resize()
 }
 
-watch(result, () => nextTick(renderCharts))
+watch(result, () => {
+  tableExpanded.value = false
+  nextTick(renderCharts)
+})
 
 onMounted(() => {
   window.addEventListener('resize', onResize)
@@ -476,7 +518,15 @@ function docUrl(path: string | null): string {
     <section class="panel">
       <h2>运行趋势</h2>
       <p class="muted-xs" style="margin: 2px 0 8px">近 14 天每轮流水线的运行次数与新增条目（按天聚合，缺数日期补零）</p>
-      <div ref="trendEl" class="chart chart-trend"></div>
+      <!-- 活跃日少于 3 天时折线是一条贴地的线，占 500px 却没信息量：改一句话摘要 -->
+      <div v-if="trendActiveDays >= 3" ref="trendEl" class="chart chart-trend"></div>
+      <p v-else class="chart-note">
+        <span v-if="trendTotals.runs">
+          近 14 天运行 <b>{{ trendTotals.runs }}</b> 轮、新增 <b>{{ trendTotals.fresh }}</b> 条；
+        </span>
+        <span v-else>近 14 天还没有运行记录；</span>
+        活跃日期不足 3 天，折线暂时没有信息量，跑几轮后再回来看。
+      </p>
     </section>
 
     <div class="duo" :class="{ 'duo-both': intent && result }">
@@ -512,14 +562,21 @@ function docUrl(path: string | null): string {
           <div class="kpi"><b>{{ result.fetched }}</b><span>抓取</span></div>
           <div class="kpi kpi-good"><b>{{ result.fresh }}</b><span>新增</span></div>
           <div class="kpi kpi-muted"><b>{{ result.deduplicated }}</b><span>去重</span></div>
-          <div class="kpi kpi-good"><b>{{ result.detail_fetched ?? 0 }}</b><span>正文已补</span></div>
+          <div class="kpi kpi-good" :title="result.doc_path ? '' : '本轮没有生成 Word，正文补抓不参与执行'">
+            <b>{{ detailKpi }}</b><span>正文已补</span>
+          </div>
           <div class="kpi kpi-accent"><b>{{ result.items.length }}</b><span>本轮条目</span></div>
         </div>
 
-        <div class="charts" v-if="result.items.length">
-          <div class="chart-box">
+        <div class="charts" v-if="result.items.length" :class="{ 'charts-single': ringDegraded }">
+          <!-- 只有一类时环图是个整圆（新增全 0 或重复全 0），没有信息量：换成一行数字 -->
+          <div class="chart-box" v-if="!ringDegraded">
             <h3>新增占比</h3>
             <div ref="donutEl" class="chart"></div>
+          </div>
+          <div class="chart-note" v-else>
+            <div><b>{{ freshCount }}</b> 新增 · <b>{{ dupCount }}</b> 重复</div>
+            <span>本轮条目只有一类，占比图没有信息量，省掉。</span>
           </div>
           <div class="chart-box">
             <h3>来源站点分布</h3>
@@ -571,20 +628,20 @@ function docUrl(path: string | null): string {
 
         <table v-if="result.items.length">
           <thead>
-            <tr><th>标题</th><th>来源</th><th>发布日期</th><th>状态</th></tr>
+            <tr><th>标题</th><th class="col-src">来源</th><th class="col-date">发布日期</th><th class="col-state">状态</th></tr>
           </thead>
           <tbody>
-            <tr v-for="n in result.items" :key="n.fingerprint">
+            <tr v-for="n in visibleItems" :key="n.fingerprint">
               <td>
                 <a :href="n.url" target="_blank" rel="noopener">{{ n.title }}</a>
                 <details>
-                  <summary>摘要</summary>
+                  <summary><span class="chev" aria-hidden="true">▸</span>展开摘要</summary>
                   <p class="content">{{ n.content }}</p>
                 </details>
               </td>
-              <td>{{ n.source_name }}</td>
-              <td>{{ n.publish_date || '—' }}</td>
-              <td>
+              <td class="col-src" :title="n.source_name">{{ shortSource(n.source_name) }}</td>
+              <td class="col-date">{{ n.publish_date || '—' }}</td>
+              <td class="col-state">
                 <span class="tag" :class="n.is_new ? 'tag-ok' : 'tag-muted'">{{ n.is_new ? '新增' : '重复' }}</span>
               </td>
             </tr>
@@ -598,6 +655,12 @@ function docUrl(path: string | null): string {
           <b>本轮无新增条目</b>
           <span>增量推送语义：见过的不再推，也不产空文档。</span>
         </div>
+        <p v-if="result.items.length > TABLE_PAGE" class="more">
+          <button class="btn btn-sm" @click="tableExpanded = !tableExpanded">
+            {{ tableExpanded ? '收起' : `展开全部 ${result.items.length} 条` }}
+          </button>
+          <span class="muted-xs" v-if="!tableExpanded">当前显示前 {{ TABLE_PAGE }} 条</span>
+        </p>
       </section>
     </div>
 
@@ -616,15 +679,7 @@ function docUrl(path: string | null): string {
           </tr>
         </tbody>
       </table>
-      <div v-else class="empty">
-        <svg viewBox="0 0 48 48" width="40" height="40" aria-hidden="true">
-          <circle cx="24" cy="26" r="16" fill="none" stroke="currentColor" stroke-width="2.5" />
-          <path d="M24 17v9l6 4" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" />
-          <path d="M18 8l-4 4m20-4l4 4" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" />
-        </svg>
-        <b>暂无定时任务</b>
-        <span>原话里带上"每天9:00"这类频率就会自动注册。</span>
-      </div>
+      <p v-else class="empty-line">暂无定时任务 · 原话里带上「每天9:00」这类频率就会自动注册</p>
     </section>
 
     <section class="panel">
@@ -642,15 +697,7 @@ function docUrl(path: string | null): string {
           </tr>
         </tbody>
       </table>
-      <div v-else class="empty">
-        <svg viewBox="0 0 48 48" width="40" height="40" aria-hidden="true">
-          <path d="M14 6h14l8 8v28a2 2 0 01-2 2H14a2 2 0 01-2-2V8a2 2 0 012-2z" fill="none" stroke="currentColor" stroke-width="2.5" />
-          <path d="M28 6v8h8" fill="none" stroke="currentColor" stroke-width="2.5" />
-          <path d="M19 26h10M19 32h10" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" />
-        </svg>
-        <b>还没有文档</b>
-        <span>执行一次全链路就有了。</span>
-      </div>
+      <p v-else class="empty-line">还没有文档 · 勾着「生成 Word」执行一次全链路就有了</p>
     </section>
 
     <footer class="foot">AI-Bid-Agent v2 · Vue 3 ＋ ECharts · 设计与决策见 docs/</footer>

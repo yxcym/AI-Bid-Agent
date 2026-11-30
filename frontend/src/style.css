@@ -668,6 +668,35 @@ textarea::placeholder {
   height: 200px;
 }
 
+/* 只有一张图时让它占满整行，不留下半屏空白 */
+.charts-single {
+  grid-template-columns: 1fr;
+}
+
+/* 图表降级成一句话：数据稀疏时图没有信息量，省下的高度还给内容 */
+.chart-note {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  min-height: 96px;
+  padding: var(--s-2);
+  border-radius: var(--r-md);
+  background: var(--gray-1);
+  color: var(--gray-4);
+  font-size: var(--fs-sm);
+  line-height: 1.7;
+}
+
+.chart-note b {
+  font-size: var(--fs-lg);
+  color: var(--gray-5);
+}
+
+.chart-note span {
+  font-size: var(--fs-xs);
+}
+
 .note {
   color: var(--gray-5);
   margin: var(--s-1) 0;
@@ -826,6 +855,45 @@ td a:hover {
   word-break: break-all;
 }
 
+/* 列宽约束：来源列不固定宽会被站点全名挤成三行，把每行高度撑到 3 倍。
+   列表里只放短名（见 App.vue 的 SOURCE_SHORT），全名进 title。 */
+.col-src {
+  width: 104px;
+  white-space: nowrap;
+}
+
+.col-date {
+  width: 104px;
+  white-space: nowrap;
+}
+
+.col-state {
+  width: 64px;
+}
+
+/* 「展开全部」按钮：表格下沿的一行操作，不占额外视觉预算 */
+.more {
+  display: flex;
+  align-items: center;
+  gap: var(--s-1);
+  margin: var(--s-1) 0 0;
+}
+
+/* 摘要折叠：让它看起来是可点的控件，而不是脚注 */
+summary::-webkit-details-marker {
+  display: none;
+}
+
+summary .chev {
+  display: inline-block;
+  margin-right: 4px;
+  transition: transform 0.15s ease;
+}
+
+details[open] summary .chev {
+  transform: rotate(90deg);
+}
+
 /* 摘要沿用清洗后的分行（字段一行一条），别在表格里挤成一坨 */
 .content {
   white-space: pre-line;
@@ -868,6 +936,16 @@ code {
 }
 
 .empty span {
+  font-size: var(--fs-xs);
+}
+
+/* 空态收成一行：定时任务与文档两块在没有数据时不该各占一屏 */
+.empty-line {
+  margin: var(--s-1) 0 0;
+  padding: 10px 12px;
+  border-radius: var(--r-sm);
+  background: var(--gray-1);
+  color: var(--gray-4);
   font-size: var(--fs-xs);
 }
 
