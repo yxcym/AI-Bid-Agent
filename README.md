@@ -19,7 +19,7 @@ docker compose -f deploy/docker-compose.yml up -d --build
 # 3. 浏览器打开 http://127.0.0.1/ —— 点示例短语、点「执行全链路」、看统计与文档
 ```
 
-**无外网/弱网**：前端不必现场构建，用 `release/frontend-dist-v1.4.1.tar.gz` 解出`frontend/dist`即可；后端镜像用离线包导入，免 pip、免浏览器下载——流程见`release/离线包说明.md`。
+**无外网/弱网**：前端不必现场构建，用 `release/frontend-dist-v1.5.0.tar.gz` 解出`frontend/dist`即可；后端镜像用离线包导入，免 pip、免浏览器下载——流程见`release/离线包说明.md`。
 
 Docker Desktop 已设为登录自启，容器策略`restart: unless-stopped`——重开电脑后无需任何手动操作，等引擎起来约十几秒即可访问。停止：`docker compose -f deploy/docker-compose.yml down`（不动`data/`、`output/`）。
 
@@ -103,7 +103,7 @@ app 容器以非 root 用户（`app`，uid 1000）运行。Linux 主机上若容
 cd frontend; npm run typecheck; npm run build
 
 # 版号自洽：app/__init__.py 是唯一来源，改完再核对 README / 离线包说明 / tag
-python scripts\check_version.py --ref refs/tags/v1.4.1
+python scripts\check_version.py --ref refs/tags/v1.5.0
 python scripts\bump_version.py 1.4.2      # 一处改版号，对外落点跟着走
 ```
 
