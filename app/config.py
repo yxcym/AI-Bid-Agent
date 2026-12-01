@@ -103,7 +103,7 @@ class CrawlerConfig(BaseModel):
     # ---- 详情页正文抽取（列表页只给标题摘要，正文靠这一层补）----
     detail_enabled: bool = True
     # 每站每轮最多补几条正文：控时间，也控对目标站点的请求量
-    detail_max_per_site: int = 12
+    detail_max_per_site: int = 16
     # 抽取阶段字数上限（之后还会按 doc.max_chars_per_item 统一截断）
     detail_max_chars: int = 1200
     # 抓详情页的请求间隔（秒），比列表页更保守

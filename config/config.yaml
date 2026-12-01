@@ -25,7 +25,7 @@ crawler:
   # ---- 详情页正文抽取：列表页只有标题+几行摘要，正文靠这一层补 ---- 
   # 只对「本轮新增、且本轮要出文档」的条目补抓，增量语义天然控量。
   detail_enabled: true
-  detail_max_per_site: 12     # 每站每轮最多补几条（控时间，也控对目标站的请求量）
+  detail_max_per_site: 16     # 每站每轮最多补几条（控时间，也控对目标站的请求量；ccgp 单轮新增可达 20 条，12 只盖住六成）
   detail_max_chars: 1200      # 抽取阶段上限，之后按 doc.max_chars_per_item 统一截断
   detail_delay_seconds: 0.25  # 抓详情页的间隔，比列表页保守
 
@@ -82,8 +82,10 @@ crawler:
       title_selector: "a"
       link_selector: "a"
       date_selector: "span"
-      # 详情页正文容器（探针实测：673 字、16 个 <p>；body 全文本 977 字含导航噪音）
-      detail_selector: "div.vF_detail_main"
+      # 详情页正文容器。vF_detail_main 含「公告概要」元数据块（采购单位/行政区域/公告时间），
+      # 600 字额度会被它吃光；vF_detail_content 才是纯正文（项目概况/资格要求/中标结果），
+      # 2026-12-01 实测 8 类公告全命中，选择器失效时自动退回通用抽取
+      detail_selector: "div.vF_detail_content"
       enabled: true
 
     # 全国公共资源交易平台：deal 子域名已停止解析（2026-11-27/28 两次实测 DNS 失败）。

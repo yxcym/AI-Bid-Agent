@@ -138,6 +138,54 @@ def test_clean_block_collapses_duplicated_full_stops():
     assert out == "甲。乙。"
 
 
+def test_clean_block_drops_site_boilerplate_lines():
+    """ccgp 详情页正文容器里的站点样板行整行剔除（2026-12-01 基线实测出现在 600 字正文头部）。"""
+    raw = "\n".join(
+        [
+            "正文开始",
+            "html 公告内容文档",
+            "中小微企业融资申请",
+            "项目概况：某充电桩采购项目。",
+        ]
+    )
+    out = RuleCleaner(AppConfig()).clean_block(raw)
+    assert "正文开始" not in out
+    assert "公告内容文档" not in out
+    assert "融资申请" not in out
+    assert "项目概况" in out
+
+
+def test_clean_block_truncates_at_line_boundary():
+    """超长截断优先落在换行边界：上一行完整保留，下一行不砍半截。
+
+    硬截会把「项目编号：2026ACCWZ50116」这种字段行切成「项目编号：2026ACC…」残行。
+    """
+    head = "第一行字段：甲乙丙丁。" * 8  # 约 88 字
+    tail_line = "第" * 30 + "二行被截断的行"
+    text = head + "\n" + tail_line
+    out = RuleCleaner(AppConfig()).clean_block(text, limit=100)
+    assert "第一行字段" in out
+    assert "被截断的行" not in out  # 断在换行处，尾行整行丢弃而非留半截
+    assert out.endswith("……（原文过长，已截断）")
+
+
+def test_clean_block_truncates_at_sentence_boundary():
+    """附近没有换行时退而求句末标点；标点本身保留，句尾碎片不进正文。"""
+    text = "这是第一句话。" * 20 + "这是一段没有标点的超长内容" * 10
+    out = RuleCleaner(AppConfig()).clean_block(text, limit=80)
+    assert out.endswith("……（原文过长，已截断）")
+    body = out[: -len("……（原文过长，已截断）")]
+    assert body.endswith("。")  # 断在句末标点处
+
+
+def test_clean_block_hard_cut_when_no_boundary_nearby():
+    """边界离截断点太远（不足 60%）时宁可硬截，不大段丢内容。"""
+    text = "无标点长句" * 30  # 120 字，无换行无句末标点
+    out = RuleCleaner(AppConfig()).clean_block(text, limit=100)
+    assert out.endswith("……（原文过长，已截断）")
+    assert out.startswith("无标点长句")
+
+
 def test_publish_date_keeps_only_the_date_line():
     """政采网中标公告：日期所在的 span 还包着「采购人 / 代理机构」几行，带 40 个空格的缩进。
 
@@ -166,6 +214,32 @@ def test_space_after_colon_is_collapsed():
     assert out == "项目名称：名筑花园电梯更新工程"
     # 普通句子里的空格不动，别把正常行也压扁
     assert cleaner.clean_block("投标截止 时间 以公告为准") == "投标截止 时间 以公告为准"
+
+
+def test_detail_budget_goes_to_shortest_summaries_first():
+    """每站预算不够时，优先补列表摘要最短的条目（获益最大），而不是按抓取顺序。"""
+    seen: dict[str, list[str]] = {}
+
+    class Fake:
+        def fetch(self, site, intent):
+            return []
+
+        def fetch_details(self, site, notices, limit=None):
+            seen["order"] = [n.url for n in notices]
+            return []
+
+    fresh = [
+        _notice("https://a.com/long", content="已经不短的列表页摘要" * 20),
+        _notice("https://a.com/short", content="短"),
+    ]
+    svc = PipelineService.__new__(PipelineService)
+    svc._config = AppConfig()
+    svc._config.crawler.detail_max_per_site = 1
+    svc._crawler = Fake()
+    svc._cleaner = RuleCleaner(AppConfig())
+    result = PipelineResult(query="q", intent=ParsedIntent(raw_query="q"))
+    svc._enrich_details(fresh, [_site()], result)
+    assert seen["order"][0] == "https://a.com/short"
 
 
 def test_no_detail_method_is_noop():

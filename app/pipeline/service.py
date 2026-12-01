@@ -216,10 +216,13 @@ class PipelineService:
             site = site_map.get(code)
             if site is None:
                 continue
+            # 预算优先给「列表页摘要极短」的条目：它们从详情补抓里获益最大；
+            # 摘要已经很长的条目即便超预算也损失有限（2026-12-01 基线实测 195 字短条都在预算外）
             cap = min(len(group), cfg.detail_max_per_site)
+            ordered = sorted(group, key=lambda n: len(n.content))
             attempted += cap
             try:
-                urls = fetch_details(site, group, cap)
+                urls = fetch_details(site, ordered, cap)
             except PlaywrightUnavailableError as exc:  # 轻量版不含浏览器：提示而非告警
                 attempted -= cap  # 整站跳过不计入补全率，否则还会多一条「补全 0/N」告警
                 result.notes.append(exc.short)
