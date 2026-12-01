@@ -24,9 +24,11 @@ _BREAK_TAGS = {
 }
 
 # class/id 带这些词的基本是导航、页脚、分享、打印、面包屑、推荐位
+# 必须带词边界：不带边界的 `ads?` 会命中 `addWord`（WPS/Word 粘贴到政务站富文本框的标准 class，
+# 2026-12-01 实测 ccgp 中标公告的「项目编号 / 项目名称」值全被它带走，正文只剩标题骨架）
 _NOISE_ATTR_RE = re.compile(
-    r"nav|menu|footer|header|copyright|breadcrumb|crumb|sidebar|share|print|banner|"
-    r"advert|ads?|related|recommend|comment|login|search|toolbar|qrcode|weixin",
+    r"\b(nav|menu|footer|header|copyright|breadcrumb|crumb|sidebar|share|print|banner|"
+    r"advert|ads?|related|recommend|comment|login|search|toolbar|qrcode|weixin)\b",
     re.I,
 )
 
@@ -163,7 +165,9 @@ _WS_RE = re.compile(r"[ \t\u00a0\u3000]+")
 # 纯标点/分隔符行，也没有信息
 _JUNK_LINE_RE = re.compile(r"^[\W_]+$", re.U)
 # 纯英文标识符行（如页面锚点残留的 contentTable、vF_detail_content_container）
-_ASCII_ID_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_-]*$")
+# 不含数字才丢：项目编号（GZZD-ZFCG-2026-SJQ-1102-01）也是「字母开头 + 连字符」，
+# 但真值一定带数字；判据留给不含数字的裸标识符，避免把编号当真值丢掉（2026-12-01 实测）
+_ASCII_ID_RE = re.compile(r"^[A-Za-z][A-Za-z_-]*$")
 # Word 列表域代码残渣：网页源码里的 <!--[if !supportLists]-->1.<!--[endif]-->
 _MERGE_FIELD_RE = re.compile(r"\[if [^\]]*\]|\[endif\]", re.I)
 
@@ -185,3 +189,32 @@ def _tidy(text: str, max_chars: int) -> str:
     if len(merged) > max_chars:
         merged = merged[:max_chars].rstrip("，。、；:：") + "……（正文过长，已截断）"
     return merged
+
+
+# ------------------------------------------------------ 选择器失效自检
+
+# 站点级元数据/样板行：只有「外层容器」（标题＋公告概要＋正文）才带，纯正文容器里不存在。
+# 2026-12-01 基线实测：修复前 ccgp 20 条正文每条都顶着「公告概要」，换到 div.vF_detail_content 后 0 条。
+_META_MARKERS = re.compile(
+    r"公告概要|公告信息|中小微企业融资申请|打印本页|关闭窗口|正文开始|正文结束|html\s*公告内容文档",
+    re.I,
+)
+_META_LINE_SPLIT = re.compile(r"[\r\n|]+")
+
+
+def count_meta_markers(text: str) -> int:
+    """数正文里站点元数据/样板行占了几行（同一行多次命中只算一次）。
+
+    用途是「选择器失效」的自检。selector 写对时这些行在正文容器里根本不存在；页面改版、
+    容器 class 改名之后，抽取会静默退回通用层，抓到的就是外层的标题＋概要元数据块——
+    文档照常生成、日志不报错，只是正文换成了公告概要。
+
+    必须在清洗之前数：清洗阶段会把「打印本页」这类行整行剔掉，剔完就再也看不见信号了。
+    """
+    if not text:
+        return 0
+    hits = 0
+    for line in _META_LINE_SPLIT.split(text):
+        if line.strip() and _META_MARKERS.search(line):
+            hits += 1
+    return hits

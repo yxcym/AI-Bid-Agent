@@ -14,6 +14,7 @@ from typing import Any
 from app.common.errors import BizException, BusyException
 from app.config import BASE_DIR, AppConfig, SiteConfig
 from app.crawler.base import CrawlerClient, CrawlError, LoginRequiredError, PlaywrightUnavailableError
+from app.crawler.extract import count_meta_markers
 from app.docx_gen.generator import WordDocGenerator
 from app.intent.base import IntentParser
 from app.models import Notice, ParsedIntent, PipelineResult, RawNotice
@@ -233,11 +234,26 @@ class PipelineService:
             if not urls:
                 continue
             hit = set(urls)
+            suspect = 0
             for notice in group:
                 if notice.url in hit:
+                    # 清洗前先量「抓到外层容器」的症状：清洗会把「打印本页」这类样板行整行剔掉，
+                    # 剔完就只剩一堆元数据字段，看着像正文，也没法再判断是抽取退化了。
+                    if count_meta_markers(notice.content):
+                        suspect += 1
                     # 正文同样过去广告与统一截断，保证文档与摘要口径一致
                     notice.content = self._cleaner.clean_block(notice.content)
             done += len(urls)
+            # 选择器失效的兜底告警：正常情况下正文容器里没有这些样板行，
+            # 多数条目都带上就说明抽取退回了外层容器（标题＋公告概要＋正文），
+            # 文档会照常生成但正文变成元数据块——不能让它安静地发生。
+            if suspect and suspect >= max(2, len(urls) // 2):
+                result.warnings.append(
+                    f"站点[{site.name}]详情正文 {suspect}/{len(urls)} 条带站点元数据样板行"
+                    f"（公告概要／打印本页等），疑似 detail_selector 未命中、已退回外层容器；"
+                    f"这批正文可能是公告概要块而非正文，请核对该站 config.yaml 的 detail_selector"
+                    f"是否仍指向纯正文容器"
+                )
 
         result.detail_fetched = done
         missed = attempted - done

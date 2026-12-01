@@ -320,3 +320,141 @@ def test_partial_detail_reports_shortfall():
     _service(Partial())._enrich_details(fresh, [_site()], result)
     assert result.detail_fetched == 1
     assert any("1/2" in w for w in result.warnings)
+
+
+# ------------------------------------------------------ 选择器失效自检
+
+
+def test_meta_marker_counts_outer_container_symptoms():
+    """外层容器的正文带「公告概要」等样板行，纯正文容器不带。"""
+    from app.crawler.extract import count_meta_markers
+
+    outer = "\n".join(
+        [
+            "公告概要：",
+            "项目编号：2026-HF-001",
+            "打印本页",
+            "关闭窗口",
+            "正文开始",
+            "项目概况：本项目为充电桩采购。",
+        ]
+    )
+    assert count_meta_markers(outer) == 4  # 公告概要 / 打印本页 / 关闭窗口 / 正文开始
+    # 同一行重复命中只算一次
+    assert count_meta_markers("打印本页 关闭窗口 公告概要") == 1
+    assert count_meta_markers("项目概况：本项目为充电桩采购与安装调试。") == 0
+    assert count_meta_markers("") == 0
+
+
+def test_selector_fallback_raises_visible_warning():
+    """选择器失效退回外层容器时，必须留下一条看得见的告警，而不是安静地变差。
+
+    2026-12-01 实测：ccgp 改版后退回 div.vF_detail_main，20 条正文全部顶着「公告概要」，
+    文档照常生成、日志无异常——这正是要防的「静默降级」。
+    检测放在清洗之前：清洗会把「打印本页」整行剔掉，剔完信号就没了。
+    """
+
+    class Fallback:
+        def fetch(self, site, intent):
+            return []
+
+        def fetch_details(self, site, notices, limit=None):
+            done = []
+            for n in notices:
+                n.content = "公告概要：项目编号 2026-HF-001\n采购人：某单位\n正文开始\n项目概况：本项目为充电桩采购。" * 3
+                done.append(n.url)
+            return done
+
+    fresh = [_notice("https://a.com/1"), _notice("https://a.com/2"), _notice("https://a.com/3")]
+    result = PipelineResult(query="q", intent=ParsedIntent(raw_query="q"))
+    _service(Fallback())._enrich_details(fresh, [_site()], result)
+    assert result.detail_fetched == 3
+    assert any("疑似 detail_selector 未命中" in w for w in result.warnings)
+    assert any("3/3" in w for w in result.warnings)
+
+
+def test_clean_detail_does_not_warn():
+    """正文干净时不许误报：修复到位后整批都不该出现选择器告警。"""
+
+    class Clean:
+        def fetch(self, site, intent):
+            return []
+
+        def fetch_details(self, site, notices, limit=None):
+            done = []
+            for n in notices:
+                n.content = "项目概况：本项目为充电桩采购与安装调试，预算 860 万元。\n投标人资格：电力工程施工总承包三级及以上。" * 3
+                done.append(n.url)
+            return done
+
+    fresh = [_notice("https://a.com/1"), _notice("https://a.com/2")]
+    result = PipelineResult(query="q", intent=ParsedIntent(raw_query="q"))
+    _service(Clean())._enrich_details(fresh, [_site()], result)
+    assert result.detail_fetched == 2
+    assert not any("detail_selector" in w for w in result.warnings)
+
+
+# ------------------------------------------------------ 噪声规则误伤正文值
+
+
+def test_word_paste_class_does_not_swallow_values():
+    """WPS/Word 粘贴产生的 addWord class 不能被当成广告位删掉。
+
+    2026-12-01 实测：ccgp 中标公告的「项目编号 / 项目名称」值都包在
+    <samp class="bookmark-item uuid-... addWord single-line-text-input-box-cls"> 里，
+    _NOISE_ATTR_RE 里不带词边界的 `ads?` 命中了 addWord，整块被 decompose，
+    正文从 877 字掉到 313 字：只剩「一、项目编号：」这种标题骨架，值全空。
+    """
+    html = (
+        '<html><body><div class="vF_detail_content">'
+        "<p><strong>一、项目编号：</strong>"
+        '<samp class="bookmark-item uuid-1650446712230 code-00004 addWord single-line-text-input-box-cls">'
+        "GZZD-ZFCG-2026-SJQ-1102-01</samp></p>"
+        "<p><strong>二、项目名称：</strong>"
+        '<span class="bookmark-item uuid-1591615489941 code-00003 addWord">'
+        "邵家桥镇渔溪沟村充电桩及配套设施建设项目</span></p>"
+        "<p>" + "本项目建设内容包括充电桩设备采购与安装调试，工期四个月。" * 3 + "</p>"
+        "</div></body></html>"
+    )
+    text = extract_main_text(html, "div.vF_detail_content")
+    assert "GZZD-ZFCG-2026-SJQ-1102-01" in text
+    assert "邵家桥镇渔溪沟村" in text
+
+
+def test_noise_class_still_drops_navigation():
+    """加词边界不能把过滤放宽到失效：导航、页脚、分享仍必须剔除。"""
+    html = (
+        "<html><body>"
+        '<div class="nav"><a href="/">首页</a></div>'
+        '<div class="footer">版权所有 某网站</div>'
+        '<div class="share">分享到：微信</div>'
+        '<div class="vF_detail_content"><p>' + "正文内容。" * 30 + "</p></div>"
+        "</body></html>"
+    )
+    text = extract_main_text(html, "div.vF_detail_content")
+    assert "正文内容" in text
+    assert "版权所有" not in text
+    assert "分享到" not in text
+
+
+def test_project_code_line_is_not_treated_as_anchor_junk():
+    """项目编号这类「字母开头 + 数字 + 连字符」的真值，不能被当作锚点残留丢掉。"""
+    html = (
+        "<html><body><div class='vF_detail_content'>"
+        "<p>项目编号</p><p>GZZD-ZFCG-2026-SJQ-1102-01</p><p>" + "正文内容。" * 30 + "</p>"
+        "</div></body></html>"
+    )
+    text = extract_main_text(html, "div.vF_detail_content")
+    assert "GZZD-ZFCG-2026-SJQ-1102-01" in text
+
+
+def test_bare_anchor_identifier_still_dropped():
+    """收紧后仍要丢掉不含数字的裸锚点标识符（如 contentTable）。"""
+    html = (
+        "<html><body><div class='vF_detail_content'>"
+        "<p>contentTable</p><p>" + "正文内容。" * 30 + "</p>"
+        "</div></body></html>"
+    )
+    text = extract_main_text(html, "div.vF_detail_content")
+    assert "contentTable" not in text
+    assert "正文内容" in text
