@@ -242,6 +242,16 @@ def test_detail_budget_goes_to_shortest_summaries_first():
     assert seen["order"][0] == "https://a.com/short"
 
 
+def test_detail_budget_covers_single_round_site_volume():
+    """每站补抓上限必须盖住单站单轮新增量（实测上限 20 条）。
+
+    合肥政采的列表摘要只有 7～8 字碎片（「采购方式；区域；编号」），补不到正文就等于
+    碎片进文档。2026-12-01 泛化验证实测：上限 16 时该站 20 条里有 4 条只留 23～58 字碎片；
+    提到 24 后 20/20 全补上（最短 127 字）。这条断言防止上限再被调低。
+    """
+    assert AppConfig().crawler.detail_max_per_site >= 20
+
+
 def test_no_detail_method_is_noop():
     """抓取器没实现 fetch_details（如 MockCrawlerClient）时整步跳过。"""
 

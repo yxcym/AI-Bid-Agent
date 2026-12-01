@@ -25,7 +25,7 @@ crawler:
   # ---- 详情页正文抽取：列表页只有标题+几行摘要，正文靠这一层补 ---- 
   # 只对「本轮新增、且本轮要出文档」的条目补抓，增量语义天然控量。
   detail_enabled: true
-  detail_max_per_site: 16     # 每站每轮最多补几条（控时间，也控对目标站的请求量；ccgp 单轮新增可达 20 条，12 只盖住六成）
+  detail_max_per_site: 24     # 每站每轮最多补几条（单站单轮新增实测上限 20 条，留余量；合肥站列表摘要只有 7～8 字碎片，覆盖不足就等于碎片进文档）
   detail_max_chars: 1200      # 抽取阶段上限，之后按 doc.max_chars_per_item 统一截断
   detail_delay_seconds: 0.25  # 抓详情页的间隔，比列表页保守
 
