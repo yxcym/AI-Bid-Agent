@@ -458,3 +458,47 @@ def test_bare_anchor_identifier_still_dropped():
     text = extract_main_text(html, "div.vF_detail_content")
     assert "contentTable" not in text
     assert "正文内容" in text
+
+
+# ------------------------------------------------------ 噪声词的多形态匹配
+
+
+def test_noise_words_match_camel_and_compound_class_names():
+    """驼峰与复合命名也要认：printBtn / headerWrap / navList / footer-bar / menus。
+
+    上一版给噪声正则加词边界，保住了 addWord 里的正文值，但 printBtn、headerWrap
+    这类驼峰写法整串匹配不上，等于把这些导航/打印块放回正文。
+    """
+    from app.crawler.extract import _has_noise_attr
+
+    for name in ("printBtn", "headerWrap", "navList", "footer-bar", "menus", "shareBox", "toolbarTop"):
+        assert _has_noise_attr([name]) is True, name
+
+
+def test_noise_words_do_not_hit_ordinary_body_class_names():
+    """反向：正文里常见的 class 不能被拆出 ad/print 这类词元。
+
+    不加约束的 `ads?` 会在 downloadBtn、gradient、addWord 里命中 ad；
+    拆词元之后这些词整串或拆成 download / Btn，都不会落到 ad 上。
+    """
+    from app.crawler.extract import _has_noise_attr
+
+    for name in ("addWord", "downloadBtn", "gradient", "shadowBox", "bookmark-item", "content", "vF_detail_content"):
+        assert _has_noise_attr([name]) is False, name
+
+
+def test_camel_nav_block_is_removed_from_body():
+    """页面级的驼峰导航块要被剔除，正文容器里的普通元素要留下。"""
+    html = (
+        "<html><body>"
+        '<div class="headerWrap">站点首页 政策法规</div>'
+        '<div class="vF_detail_content">'
+        "<p>" + "正文内容。" * 30 + "</p>"
+        '<span class="downloadBtn">下载附件</span>'
+        "</div>"
+        "</body></html>"
+    )
+    text = extract_main_text(html, "div.vF_detail_content")
+    assert "站点首页" not in text
+    assert "下载附件" in text
+    assert "正文内容" in text

@@ -23,14 +23,25 @@ _BREAK_TAGS = {
     "h1", "h2", "h3", "h4", "h5", "h6", "blockquote", "pre", "dt", "dd", "td", "th", "hr",
 }
 
-# class/id 带这些词的基本是导航、页脚、分享、打印、面包屑、推荐位
-# 必须带词边界：不带边界的 `ads?` 会命中 `addWord`（WPS/Word 粘贴到政务站富文本框的标准 class，
-# 2026-12-01 实测 ccgp 中标公告的「项目编号 / 项目名称」值全被它带走，正文只剩标题骨架）
-_NOISE_ATTR_RE = re.compile(
-    r"\b(nav|menu|footer|header|copyright|breadcrumb|crumb|sidebar|share|print|banner|"
-    r"advert|ads?|related|recommend|comment|login|search|toolbar|qrcode|weixin)\b",
-    re.I,
+# class/id 里的噪声词：导航、页脚、分享、打印、面包屑、推荐位、广告。
+# 按「词元」判断而不是整串正则，因为 class 命名有 nav / header-nav / printBtn / headerWrap 多种形态：
+# 驼峰与连字符都要能拆出词元，而 ad 这类短词只能整词命中——否则 addWord（WPS/Word 粘贴到政务站
+# 富文本框的标准 class）会被当成广告位，把包在 <samp class="… addWord …"> 里的正文值整块删掉
+# （2026-12-01 实测 ccgp 中标公告正文 877 字掉到 313 字，只剩标题骨架）。
+_NOISE_WORDS = frozenset(
+    {
+        "nav", "navbar", "navigation", "navigator", "menu", "menus", "footer", "header",
+        "copyright", "breadcrumb", "breadcrumbs", "crumb", "sidebar",
+        "share", "print", "banner", "advert", "advertisement", "ad", "ads", "related",
+        "recommend", "recommended", "comment", "comments", "login", "search", "toolbar",
+        "qrcode", "weixin", "weibo",
+    }
 )
+_SEP_RE = re.compile(r"[^A-Za-z0-9]+")  # 连字符/下划线/空格：header-nav、print_btn
+_CAMEL_RE = re.compile(r"[A-Z]+[a-z]*|[a-z]+|[0-9]+")  # 驼峰拆词：printBtn -> print、Btn
+
+# 常见正文容器命名（政府站点与资讯站高频）
+_MAIN_ATTR_RE = re.compile(r"content|article|artical|detail|mainbody|main-body|zoom|con-?t", re.I)
 
 # 常见正文容器命名（政府站点与资讯站高频）
 _MAIN_ATTR_RE = re.compile(r"content|article|artical|detail|mainbody|main-body|zoom|con-?t", re.I)
@@ -79,7 +90,7 @@ def _by_known_name(soup: BeautifulSoup) -> str:
         attrs = " ".join(_attr_tokens(node))
         if not _MAIN_ATTR_RE.search(attrs):
             continue
-        if _NOISE_ATTR_RE.search(attrs):  # content 里夹着 toolbar 之类，跳过
+        if _has_noise_attr(_attr_tokens(node)):  # content 里夹着 toolbar 之类，跳过
             continue
         text = _node_text(node)
         if len(text) > len(best):
@@ -133,11 +144,26 @@ def _attr_tokens(node) -> list[str]:
     return [str(t) for t in tokens if t]
 
 
+def _has_noise_attr(tokens: list[str]) -> bool:
+    """class/id 拆成词元后，是否含噪声词——命中即视为导航/页脚/分享/广告位。
+
+    拆两层：先按连字符与下划线切（`header-nav` → header / nav），再按驼峰切
+    （`printBtn` → print / Btn）。这样 `printBtn`、`headerWrap`、`menus` 都能命中，
+    而 `addWord`（→ add / Word）、`downloadBtn`（→ download / Btn）、`gradient`
+    都拆不出 `ad` 这个词元，不会被误判成广告位。
+    """
+    for token in tokens:
+        for chunk in _SEP_RE.split(token):
+            for word in _CAMEL_RE.findall(chunk):
+                if word.lower() in _NOISE_WORDS:
+                    return True
+    return False
+
+
 def _drop_noise_by_attr(soup: BeautifulSoup) -> None:
     doomed = []
     for node in soup.find_all(True):
-        attrs = " ".join(_attr_tokens(node))
-        if attrs and _NOISE_ATTR_RE.search(attrs):
+        if _has_noise_attr(_attr_tokens(node)):
             doomed.append(node)
     for node in doomed:
         node.decompose()
