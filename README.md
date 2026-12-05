@@ -83,6 +83,8 @@ app 容器以非 root 用户（`app`，uid 1000）运行。Linux 主机上若容
 - [x] Playwright 渲染引擎（`engine: playwright`，中国政府采购网已启用并实测过 WAF；exe 形态缺包自动降级为 warning）
 - [x] Basic Auth 局域网形态（`docker-compose.auth.yml`＋`nginx-auth.conf`）＋容器镜像离线包（589.8MB，另附前端产物包，见`release/离线包说明.md`）
 - [x] 详情页正文抽取（三层降级：站点选择器 → 常见命名 → 文本密度；只对新增且出文档的条目补抓，每站限 24 条、预算优先给列表摘要最短的条目，正文按 600 字截断入档且截断落在换行/句末边界；选择器失效时会退回外层容器，此时 `warnings` 提示「详情正文 N/M 条带站点元数据样板行」，用于尽早发现站点改版）
+- [x] 时间窗落到抓取（提问里的时间拼进站点参数：合肥两站 `ggstartdate/ggenddate`、ccgp `start_time/end_time&timeType=6`；单站 20 条上限截断时 `notes` 明说，Word 头部附「数据覆盖」列出每站真实日期区间）
+- [x] 日志落盘（exe 形态写同目录 `data/app.log`，2MB×3 滚动；`/api/health` 的 `log_file` 给出路径）
 - [x] 并发保护（同一时间只跑一轮：进行中再触发返回`409`，定时任务撞上则本轮跳过）
 - [x] Word 成色（标题分级可进导航窗格、原文链接可点击、文件名带秒防覆盖、正文不再被强加句号）
 - [x] 提示三档（结果不完整 / 功能降级 / 中性说明，接口分字段返回、界面分色）
@@ -96,7 +98,7 @@ app 容器以非 root 用户（`app`，uid 1000）运行。Linux 主机上若容
 ## 开发与测试
 
 ```powershell
-# 后端单测（144+ 项，全程假客户端：不启浏览器、不碰外网）
+# 后端单测（167 项，全程假客户端：不启浏览器、不碰外网）
 .venv\Scripts\python.exe -m pytest tests -q
 
 # 前端类型检查（含 .vue）与构建

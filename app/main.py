@@ -7,7 +7,10 @@
 from __future__ import annotations
 
 import logging
+import sys
 from contextlib import asynccontextmanager
+from logging.handlers import RotatingFileHandler
+from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
@@ -17,6 +20,7 @@ from app import __version__
 from app.api.routes import router
 from app.common.errors import BizException, BusyException
 from app.config import (
+    BASE_DIR,
     RESOURCE_ROOT,
     AppConfig,
     credential_source,
@@ -44,6 +48,33 @@ logging.basicConfig(
     format="%(asctime)s %(levelname)-7s %(name)s | %(message)s",
     datefmt="%H:%M:%S",
 )
+
+
+def _setup_file_logging() -> Path | None:
+    """exe 形态没有控制台（PyInstaller 下 stderr 不可见），日志等于丢进虚空。
+
+    落一份到 exe 旁 data/app.log：用户遇到「抓不到 / 推不出去」时能自己翻，
+    也省去让对方截图复现。只对打包形态启用——源码运行有终端，落盘只会给开发和测试添垃圾。
+    目录不可写时静默放弃，日志不该把主流程拖死。
+    """
+    if not getattr(sys, "frozen", False):
+        return None
+    try:
+        log_dir = BASE_DIR / "data"
+        log_dir.mkdir(parents=True, exist_ok=True)
+        target = log_dir / "app.log"
+        # 幂等：重复调用不该挂第二个 handler，否则每条日志都写两遍
+        if any(getattr(h, "baseFilename", None) == str(target) for h in logging.getLogger().handlers):
+            return target
+        handler = RotatingFileHandler(target, maxBytes=2 * 1024 * 1024, backupCount=3, encoding="utf-8")
+        handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)-7s %(name)s | %(message)s"))
+        logging.getLogger().addHandler(handler)
+        return target
+    except Exception:  # 只读目录、权限不足
+        return None
+
+
+LOG_FILE = _setup_file_logging()
 log = logging.getLogger("bidagent")
 
 

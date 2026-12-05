@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 import re
 import time
+from datetime import date, timedelta
 from typing import Any
 from urllib.parse import quote, urljoin
 
@@ -118,12 +119,25 @@ class HttpCrawlerClient:
 
     @staticmethod
     def _format_map(site: SiteConfig, intent: ParsedIntent, page: int) -> dict[str, Any]:
-        """list_url 模板的占位符取值。缺省的日期给空串，别让 format 炸键。"""
+        """list_url 模板的占位符取值。缺省的日期给空串，别让 format 炸键。
+
+        start_date_colon / end_date_colon 给「日期用冒号分隔」的接口留的（ccgp 的
+        start_time=2026:11:01&timeType=6）。这类接口不接受空值——空参数等于不过滤，
+        查询里的时间窗就又退化成「最新 N 条」，所以这里兜底最近 90 天，与其他站点的
+        默认口径保持一致。
+        """
+        start, end = intent.start_date, intent.end_date
+        if start is None or end is None:
+            today = date.today()
+            start = start or today - timedelta(days=90)
+            end = end or today
         return {
             "keyword": quote(intent.keyword or ""),
             "page": page,
             "start_date": intent.start_date.isoformat() if intent.start_date else "",
             "end_date": intent.end_date.isoformat() if intent.end_date else "",
+            "start_date_colon": start.strftime("%Y:%m:%d"),
+            "end_date_colon": end.strftime("%Y:%m:%d"),
         }
 
     # ---- html 模式（服务端直出列表页） ----

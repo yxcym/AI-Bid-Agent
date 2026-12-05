@@ -75,7 +75,11 @@ crawler:
     - code: ccgp
       name: 中国政府采购网
       base_url: https://www.ccgp.gov.cn
-      list_url: "https://search.ccgp.gov.cn/bxsearch?searchtype=1&page_index={page}&bidSort=0&pinMu=0&bidType=0&kw={keyword}"
+      # 时间窗必须塞进 URL：ccgp 的 bxsearch 不会按「查询里说的最近 N 天」自动过滤，
+      # 不带 start_time/end_time 就只返回最新若干条（实测 20 条仅覆盖约一周），
+      # 而文档标题会照抄「最近1个月」，等于把一周的量说成一个月的量。
+      # timeType=6 是「自定义区间」，日期格式 YYYY:MM:DD（由 {start_date_colon} 提供）。
+      list_url: "https://search.ccgp.gov.cn/bxsearch?searchtype=1&page_index={page}&bidSort=0&pinMu=0&bidType=0&kw={keyword}&start_time={start_date_colon}&end_time={end_date_colon}&timeType=6"
       needs_login: false
       engine: playwright
       item_selector: "ul.vT-srch-result-list-bid > li"

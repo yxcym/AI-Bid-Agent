@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 
 from fastapi import APIRouter, Request
@@ -28,6 +29,26 @@ class RunRequest(BaseModel):
 
 def _ctx(request: Request):
     return request.app.state.ctx
+
+
+_NULL_DEVICES = {"nul", "/dev/null"}
+
+
+def _log_file() -> str | None:
+    """反查根 logger 上的文件 handler：只有 exe 形态才落盘，源码态为 None。
+
+    放进 health 是为了让人知道「日志在哪」，而不是遇到问题再去猜。
+    跳过指向空设备的 handler——pytest 之类的测试框架会挂一个，那不是给人看的日志。
+    """
+    for handler in logging.getLogger().handlers:
+        name = getattr(handler, "baseFilename", None)
+        if not name:
+            continue
+        bare = name.replace("\\", "/").rsplit("/", 1)[-1].lower()
+        if bare in _NULL_DEVICES:
+            continue
+        return str(name)
+    return None
 
 
 def _browser_status() -> dict:
@@ -71,6 +92,7 @@ def health(request: Request) -> dict:
         "push": ctx.pusher.status(),
         "push_webhook": ctx.webhook.status(),
         "browsers": _browser_status(),
+        "log_file": _log_file(),
         "summary": {"enabled": ctx.summarizer.enabled(), "model": ctx.summarizer.model if ctx.summarizer.enabled() else None},
         "run_history": ctx.history.count(),
     }

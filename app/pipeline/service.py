@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import logging
+import re
 import threading
 from pathlib import Path
 from typing import Any
@@ -23,6 +24,19 @@ from app.pipeline.dedup import SqliteFingerprintStore
 from app.schedule.scheduler import TaskScheduler
 
 log = logging.getLogger(__name__)
+
+
+def _norm_date(text: str) -> str | None:
+    """列表页的日期原文压成 YYYY-MM-DD。
+
+    ccgp 的日期格里塞着「发布日期 + 采购人 + 代理机构」，取第一段日期即可；
+    归一化是为了跨站比大小——`2026.11.26` 和 `2026-11-26` 直接比字符串会排错。
+    """
+    m = re.search(r"(20\d{2})[.\-/年](\d{1,2})[.\-/月](\d{1,2})", text or "")
+    if not m:
+        return None
+    year, month, day = m.groups()
+    return f"{year}-{int(month):02d}-{int(day):02d}"
 
 
 class PipelineService:
@@ -89,16 +103,33 @@ class PipelineService:
 
         all_notices: list[Notice] = []
         failed_sites: list[str] = []  # 没抓到的站点：决定「0 新增」这句话该怎么说
+        # 每站实抓量 + 日期跨度：提问里写的「最近一个月」是口径，这里才是这批条目真正的覆盖范围
+        coverage: list[str] = []
+        clipped: list[str] = []  # 条数撞到上限、且没铺到窗口起点的站点
+        cap = self._config.crawler.max_items_per_site
         for site in sites:
             raw_list, failed = self._safe_fetch(site, intent, result)
             if failed:
                 failed_sites.append(site.name)
             result.fetched += len(raw_list)
+            dates = [d for d in (_norm_date(r.publish_date) for r in raw_list) if d]
+            if dates:
+                lo, hi = min(dates), max(dates)
+                coverage.append(f"{site.name} {len(raw_list)} 条（{lo} ~ {hi}）")
+                # 撞满上限却最老一条还停在窗口内 → 窗内更早的公告被挤掉了，不能让用户以为「就这些」
+                if len(raw_list) >= cap and intent.start_date and lo > intent.start_date.isoformat():
+                    clipped.append(site.name)
             for raw in raw_list:
                 notice = self._cleaner.clean(raw)
                 if not self._cleaner.is_relevant(notice, intent.keyword):
                     continue
                 all_notices.append(notice)
+
+        if clipped:
+            result.notes.append(
+                f"{'、'.join(clipped)} 已取满单站上限 {cap} 条，时间窗内更早的公告未纳入；"
+                "要看全请缩小时间范围重查，或调大 config.yaml 的 crawler.max_items_per_site"
+            )
 
         # ---- 去重：新指纹入库，旧指纹计为重复 ----
         fresh: list[Notice] = []
@@ -121,7 +152,7 @@ class PipelineService:
             if fresh:
                 # 摘要只在有文档时才做：没有文档就没有落点，白烧 token
                 summary = self._summarize(intent, fresh, result)
-                path = self._docgen.generate(intent, fresh, summary)
+                path = self._docgen.generate(intent, fresh, summary, coverage)
                 result.doc_path = _display_path(path)
                 # ---- 推送：文档生成了就送达（无文档即无新增，天然免打扰） ----
                 for pusher in self._pushers:

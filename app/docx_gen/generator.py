@@ -38,7 +38,11 @@ class WordDocGenerator:
         self._out_dir = config.output_path()
 
     def generate(
-        self, intent: ParsedIntent, notices: list[Notice], summary: dict | None = None
+        self,
+        intent: ParsedIntent,
+        notices: list[Notice],
+        summary: dict | None = None,
+        coverage: list[str] | None = None,
     ) -> Path:
         self._out_dir.mkdir(parents=True, exist_ok=True)
         doc = Document()
@@ -46,7 +50,7 @@ class WordDocGenerator:
         self._setup_heading_styles(doc)
 
         self._add_title(doc, intent.raw_query)
-        self._add_meta(doc, intent, notices)
+        self._add_meta(doc, intent, notices, coverage)
         if summary:
             self._add_summary(doc, summary)
 
@@ -115,7 +119,13 @@ class WordDocGenerator:
         """
         return datetime.now(ZoneInfo(self._cfg.schedule.timezone))
 
-    def _add_meta(self, doc: Document, intent: ParsedIntent, notices: list[Notice]) -> None:
+    def _add_meta(
+        self,
+        doc: Document,
+        intent: ParsedIntent,
+        notices: list[Notice],
+        coverage: list[str] | None = None,
+    ) -> None:
         lines = [
             f"生成时间：{self._now():%Y-%m-%d %H:%M}",
             f"检索条件：关键词「{intent.keyword or '—'}」"
@@ -124,6 +134,10 @@ class WordDocGenerator:
             f"来源站点：{'、'.join(sorted({n.source_name for n in notices})) or '—'}",
             f"本轮新增：{len(notices)} 条",
         ]
+        if coverage:
+            # 「时间」写的是提问口径，「数据覆盖」才是这批条目真正的日期范围。
+            # Word 是主要转发物，只靠界面提示传不到收件人手里，所以两行都要写。
+            lines.append(f"数据覆盖：{'；'.join(coverage)}")
         for line in lines:
             p = doc.add_paragraph()
             run = p.add_run(line)
