@@ -26,6 +26,9 @@ from app.schedule.scheduler import TaskScheduler
 
 log = logging.getLogger(__name__)
 
+# 连续失败到这个次数才提醒一次（按整数倍，见 _alert_consecutive_failures）。
+FAILURE_ALERT_THRESHOLD = 3
+
 
 def _norm_date(text: str) -> str | None:
     """列表页的日期原文压成 YYYY-MM-DD。
@@ -204,12 +207,47 @@ class PipelineService:
             "pipeline done query=%s fetched=%d fresh=%d dup=%d doc=%s",
             result.query, result.fetched, result.fresh, result.deduplicated, result.doc_path,
         )
-        self._record_history(result)
+        self._record_history(result, total_sites=len(sites), failed_sites=len(failed_sites))
         return result
 
-    def _record_history(self, result: PipelineResult) -> None:
+    def record_event(self, query: str, status: str, error: str | None = None) -> None:
+        """没走到 run() 的轮次也要留痕（撞锁跳过、整轮异常）。
+
+        这些情况原本只进 log，历史表里没有记录——用户侧看到的就是「今天什么都没有」，
+        与「站点全挂」长得一模一样。留一条 status 至少能让页面和 health 说清是谁。
+        """
         if self._history is None:
             return
+        try:
+            self._history.record(
+                query=query,
+                keyword="",
+                region=None,
+                fetched=0,
+                fresh=0,
+                deduplicated=0,
+                has_doc=False,
+                parser="",
+                warnings=0,
+                status=status,
+                error=error,
+            )
+        except Exception:
+            log.exception("运行历史记录失败（不影响主链路）")
+            return
+        if status == "failed":
+            self._alert_consecutive_failures()
+
+    def _record_history(self, result: PipelineResult, total_sites: int, failed_sites: int) -> None:
+        if self._history is None:
+            return
+        # 全站皆没抓到 = 这一轮什么也没拿到，与「部分站缺失」不是一回事，界面上要分开
+        if failed_sites and failed_sites >= total_sites:
+            status = "failed"
+        elif failed_sites:
+            status = "partial"
+        else:
+            status = "ok"
         try:
             self._history.record(
                 query=result.query,
@@ -222,9 +260,45 @@ class PipelineService:
                 parser=result.intent.parser,
                 # 历史里的「告警数」口径：降级告警 + 站点失败都算
                 warnings=len(result.warnings) + len(result.failures),
+                status=status,
+                error=(result.failures[0] if result.failures else None),
             )
         except Exception:
             log.exception("运行历史记录失败（不影响主链路）")
+            return
+        if status == "failed":
+            self._alert_consecutive_failures()
+
+    def _alert_consecutive_failures(self) -> None:
+        """连续失败到阈值才破一次「免打扰」。
+
+        单次失败很可能是站点抽风，天天报会让人把提醒关掉；但连续 N 次没人知道就等于没在跑。
+        所以按 N 的整数倍提醒，既不吵也不至于无声。
+        """
+        if self._history is None:
+            return
+        try:
+            streak = self._history.consecutive_failures()
+        except Exception:
+            log.exception("读取连续失败次数失败")
+            return
+        if streak <= 0 or streak % FAILURE_ALERT_THRESHOLD != 0:
+            return
+        text = (
+            f"连续 {streak} 次运行失败，已经 {streak} 轮没有产出任何公告。\n"
+            "常见原因：目标站点改版或 WAF 拦截、网络不可用、浏览器内核缺失。\n"
+            "请打开首页查看最近一轮的 warnings 与 failures。"
+        )
+        for pusher in self._pushers:
+            if not getattr(pusher, "enabled", False):
+                continue
+            send_alert = getattr(pusher, "send_alert", None)
+            if send_alert is None:
+                continue
+            try:
+                send_alert("连续运行失败", text)
+            except Exception as exc:
+                log.warning("失败告警发送失败：%s", exc)
 
     # ------------------------------------------------------ 内部
 

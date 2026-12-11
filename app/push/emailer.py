@@ -230,6 +230,21 @@ class EmailPusher:
         self._send(msg)
         return ", ".join(self._cfg.to_addrs)
 
+    def send_alert(self, title: str, text: str) -> str:
+        """故障提醒：没有文档附件、没有新增条目，只是一段要说清楚的话。
+
+        推送默认「无新增就不发」，这套规则对公告是对的，对故障是致命的——
+        连续挂掉的日子和风平浪静的日子在收件箱里长得一样。这类消息单独一条通道。
+        """
+        c = self._cfg
+        msg = EmailMessage()
+        msg["Subject"] = f"AI-Bid-Agent 运行异常：{title}"
+        msg["From"] = formataddr(("AI-Bid-Agent", c.from_addr or c.username))
+        msg["To"] = ", ".join(c.to_addrs)
+        msg.set_content(text)
+        self._send(msg)
+        return ", ".join(c.to_addrs)
+
     def _send(self, msg: EmailMessage) -> None:
         host, port = self._resolve_host_port()
         c = self._cfg

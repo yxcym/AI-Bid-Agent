@@ -98,6 +98,9 @@ def health(request: Request) -> dict:
         "log_file": _log_file(),
         "summary": {"enabled": ctx.summarizer.enabled(), "model": ctx.summarizer.model if ctx.summarizer.enabled() else None},
         "run_history": ctx.history.count(),
+        # 最近一轮到底跑成什么样：失败、跳过与「今天没有公告」必须能分开看
+        "last_run": ctx.history.latest(),
+        "consecutive_failures": ctx.history.consecutive_failures(),
     }
     # 统一信封：前端解包逻辑要求 {success, data}，裸dict会被前端判为失败
     return {"success": True, "data": data}

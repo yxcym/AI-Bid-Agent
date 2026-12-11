@@ -101,6 +101,19 @@ export interface Health {
   summary?: { enabled: boolean; model: string | null }
   /** 浏览器组件（ccgp 等 playwright 站点用）；exe 形态为 available: false */
   browsers?: { available: boolean; reason: string }
+  /** 最近一轮运行：ok / partial（部分站没抓到）/ failed / skipped（撞锁让路） */
+  last_run?: {
+    ts: string
+    query: string
+    fetched: number
+    fresh: number
+    has_doc: number
+    warnings: number
+    status: string | null
+    error: string | null
+  } | null
+  /** 从最近一条往前数的连续失败轮次；用于判断「是不是已经很久没跑成」 */
+  consecutive_failures?: number
 }
 
 export interface Job {

@@ -180,6 +180,26 @@ class WebhookChannel:
             query = {"timestamp": ts, "sign": dingtalk_sign(ts, self._cfg.secret.strip())}
         return body, self._cfg.webhook_url.strip(), query
 
+    def build_alert_payload(self, title: str, text: str) -> tuple[dict, str, dict]:
+        """故障提醒：纯文本，不带文档链接、不带条数——它要说的是「这轮没跑成」。"""
+        full_title = f"AI-Bid-Agent 运行异常：{title}"
+        if self.kind == "feishu":
+            body: dict = {"msg_type": "text", "content": {"text": f"{full_title}\n\n{text}"}}
+            if self._cfg.secret.strip():
+                ts = str(int(time.time()))
+                body["timestamp"] = ts
+                body["sign"] = feishu_sign(ts, self._cfg.secret.strip())
+            return body, self._cfg.webhook_url.strip(), {}
+        body = {
+            "msgtype": "markdown",
+            "markdown": {"title": full_title, "text": f"### {full_title}\n\n{text}"},
+        }
+        query: dict = {}
+        if self._cfg.secret.strip():
+            ts = str(int(time.time() * 1000))
+            query = {"timestamp": ts, "sign": dingtalk_sign(ts, self._cfg.secret.strip())}
+        return body, self._cfg.webhook_url.strip(), query
+
     # ------------------------------------------------------ 发送
 
     def send(self, body: dict, url: str, query: dict) -> None:
@@ -247,6 +267,14 @@ class WebhookPusher:
         sent: list[str] = []
         for c in self.active:
             body, url, query = c.build_test_payload()
+            c.send(body, url, query)
+            sent.append(c.label)
+        return "、".join(sent)
+
+    def send_alert(self, title: str, text: str) -> str:
+        sent: list[str] = []
+        for c in self.active:
+            body, url, query = c.build_alert_payload(title, text)
             c.send(body, url, query)
             sent.append(c.label)
         return "、".join(sent)

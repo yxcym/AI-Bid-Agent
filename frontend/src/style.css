@@ -210,6 +210,51 @@ body {
   filter: brightness(0.97);
 }
 
+/* ---------------- 上一轮运行状态条 ------------- */
+/* 与首跑引导同样是信息条，但这里承载的是「没跑成」：用左侧竖线区分严重程度，
+   正文保持正常字号——它要说明的是一件事，不是装饰。 */
+
+.run-alert {
+  margin-bottom: var(--s-2);
+  padding: var(--s-2);
+  border-radius: var(--r-md);
+  border: 1px solid var(--gray-2);
+  border-left: 3px solid var(--gray-4);
+  background: var(--gray-1);
+  font-size: var(--fs-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.run-alert-failed {
+  border-color: color-mix(in srgb, var(--danger) 24%, var(--gray-2));
+  border-left-color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 5%, var(--surface));
+  color: var(--danger);
+}
+
+.run-alert-warn {
+  border-color: color-mix(in srgb, var(--warn) 24%, var(--gray-2));
+  border-left-color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 5%, var(--surface));
+  color: var(--warn);
+}
+
+.run-alert-skip {
+  border-left-color: var(--gray-4);
+  color: var(--gray-5);
+}
+
+.run-alert-text {
+  font-weight: 600;
+}
+
+.run-alert-detail {
+  font-size: var(--fs-xs);
+  opacity: 0.85;
+}
+
 /* ---------------- 首跑配置引导条 ------------- */
 /* 中性信息条，不是报错：用灰阶底 + 左侧主色竖线，避免被当成故障告警 */
 

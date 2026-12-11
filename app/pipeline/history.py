@@ -7,10 +7,13 @@
 
 from __future__ import annotations
 
+import logging
 import sqlite3
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
+
+log = logging.getLogger("bidagent")
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS run_history (
@@ -25,10 +28,19 @@ CREATE TABLE IF NOT EXISTS run_history (
     deduplicated INTEGER,
     has_doc     INTEGER,
     parser      TEXT,
-    warnings    INTEGER
+    warnings    INTEGER,
+    status      TEXT,
+    error       TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_run_history_date ON run_history(run_date);
 """
+
+# 老库补列：CREATE TABLE IF NOT EXISTS 只建表不改表，已有的库不会自动长出新列，
+# 所以这里按 PRAGMA 逐列比对后 ALTER。必须幂等——每次启动都会走一遍。
+_ADDED_COLUMNS = (("status", "TEXT"), ("error", "TEXT"))
+
+# 历史上限：只为「最近有没有在失败」服务，不需要无限期。
+_TRAILING_SCAN = 50
 
 _TZ = ZoneInfo("Asia/Shanghai")
 
@@ -51,12 +63,15 @@ class SqliteRunHistory:
         has_doc: bool,
         parser: str,
         warnings: int,
+        status: str = "ok",
+        error: str | None = None,
     ) -> None:
         now = datetime.now(self._tz)
         with self._connect() as conn:
             conn.execute(
                 "INSERT INTO run_history (ts, run_date, query, keyword, region, fetched, fresh, "
-                "deduplicated, has_doc, parser, warnings) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "deduplicated, has_doc, parser, warnings, status, error) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     now.isoformat(timespec="seconds"),
                     now.date().isoformat(),
@@ -69,6 +84,8 @@ class SqliteRunHistory:
                     int(has_doc),
                     parser,
                     warnings,
+                    status,
+                    (error or "")[:300] or None,
                 ),
             )
 
@@ -107,11 +124,34 @@ class SqliteRunHistory:
     def recent(self, limit: int = 20) -> list[dict]:
         with self._connect() as conn:
             rows = conn.execute(
-                "SELECT ts, query, keyword, fetched, fresh, deduplicated, has_doc, parser, warnings "
-                "FROM run_history ORDER BY id DESC LIMIT ?",
+                "SELECT ts, query, keyword, fetched, fresh, deduplicated, has_doc, parser, warnings, "
+                "status, error FROM run_history ORDER BY id DESC LIMIT ?",
                 (max(1, min(limit, 100)),),
             ).fetchall()
         return [dict(r) for r in rows]
+
+    def latest(self) -> dict | None:
+        """最近一次运行——界面上「昨天到底跑没跑、跑成什么样」就靠这一条。"""
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT ts, query, fetched, fresh, has_doc, warnings, status, error "
+                "FROM run_history ORDER BY id DESC LIMIT 1"
+            ).fetchone()
+        return dict(row) if row else None
+
+    def consecutive_failures(self) -> int:
+        """从最近一条往前数，连续 failed 的条数。撞锁跳过（skipped）不算失败，遇 ok/partial 即停。"""
+        with self._connect() as conn:
+            rows = conn.execute(
+                "SELECT status FROM run_history ORDER BY id DESC LIMIT ?", (_TRAILING_SCAN,)
+            ).fetchall()
+        n = 0
+        for r in rows:
+            if (r["status"] or "") == "failed":
+                n += 1
+            else:
+                break
+        return n
 
     def count(self) -> int:
         with self._connect() as conn:
@@ -127,3 +167,8 @@ class SqliteRunHistory:
     def _init_schema(self) -> None:
         with self._connect() as conn:
             conn.executescript(SCHEMA)
+            have = {r["name"] for r in conn.execute("PRAGMA table_info(run_history)")}
+            for name, decl in _ADDED_COLUMNS:
+                if name not in have:
+                    conn.execute(f"ALTER TABLE run_history ADD COLUMN {name} {decl}")
+                    log.info("run_history 补列: %s", name)

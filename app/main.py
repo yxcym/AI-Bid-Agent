@@ -131,8 +131,11 @@ class AppContext:
         except BusyException:
             # 「忙」不是故障：上一轮还没跑完，本轮让路。不打堆栈，免得日志里看着像出了事
             log.warning("定时任务跳过：上一轮仍在执行（query=%s）", query)
-        except Exception:
+            # 但用户侧必须看得见「这轮没跑」，否则跳过与「今天没有公告」长得一样
+            self.pipeline.record_event(query, "skipped", "上一轮仍在执行，本轮让路")
+        except Exception as exc:
             log.exception("定时任务执行失败: %s", query)
+            self.pipeline.record_event(query, "failed", f"{type(exc).__name__}: {exc}")
 
 
 @asynccontextmanager

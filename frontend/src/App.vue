@@ -43,6 +43,39 @@ const enabledSiteNames = computed(
   () => health.value?.sites.filter((s) => s.enabled).map((s) => s.name).join('、') ?? '',
 )
 
+// 上一轮跑成什么样：失败、跳过与「今天没有公告」不能长得一样。
+// 推送规则是「无新增就不发」，所以收件箱里分不出这三者，只能在这里说清楚。
+const runAlert = computed<{ cls: string; text: string; detail: string } | null>(() => {
+  const run = health.value?.last_run
+  if (!run) return null
+  const at = (run.ts || '').replace('T', ' ').slice(0, 16)
+  const err = (run.error || '').trim()
+  const streak = health.value?.consecutive_failures ?? 0
+  if (run.status === 'failed') {
+    const tail = streak > 1 ? `，已连续 ${streak} 轮失败` : ''
+    return {
+      cls: 'run-alert-failed',
+      text: `上一次运行失败（${at}）：${err || '原因未记录'}${tail}`,
+      detail: '常见原因：站点改版或 WAF 拦截、网络不可用、浏览器内核缺失。这不是「今天没有公告」。',
+    }
+  }
+  if (run.status === 'partial') {
+    return {
+      cls: 'run-alert-warn',
+      text: `上一次运行（${at}）有站点没抓到：${err || '见下方提示'}`,
+      detail: '结果不完整——「0 新增」不能当成「今天没有新公告」。',
+    }
+  }
+  if (run.status === 'skipped') {
+    return {
+      cls: 'run-alert-skip',
+      text: `上一次到点被跳过（${at}）：${err || '上一轮仍在执行'}`,
+      detail: '不是故障，只是这一轮没跑；下一轮到点会照常执行。',
+    }
+  }
+  return null
+})
+
 // ---------------- 顶栏三个状态 + 「更多状态」面板 ----------------
 // 顶栏只回答三件事：后端连没连上、模型接没接入、推送通不通。
 // 站点数 / 指纹数 / 定时数 / 各通道明细与操作按钮收进展开面板，首屏不再被系统自述占满。
@@ -473,6 +506,11 @@ function docUrl(path: string | null): string {
   </header>
 
   <main class="page">
+    <!-- 上一轮没跑成：失败/部分/跳过各自一句，让「没消息」不再等于「没事」 -->
+    <div v-if="runAlert" class="run-alert" :class="runAlert.cls">
+      <span class="run-alert-text">{{ runAlert.text }}</span>
+      <span class="run-alert-detail">{{ runAlert.detail }}</span>
+    </div>
     <!-- 首跑引导：只在「有项没配」且用户没点过「知道了」时出现 -->
     <div v-if="setupVisible" class="setup">
       <div class="setup-head">

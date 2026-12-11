@@ -306,10 +306,19 @@ def test_scheduled_entry_treats_busy_as_skip_not_failure():
     from app.main import AppContext
 
     class BusyPipeline:
+        def __init__(self) -> None:
+            self.events: list[tuple[str, str]] = []
+
         def run(self, *args, **kwargs):
             raise BusyException()
 
-    AppContext._run_scheduled(SimpleNamespace(pipeline=BusyPipeline()), "储能 电站 招标")  # 不抛即通过
+        def record_event(self, query: str, status: str, error: str | None = None) -> None:
+            self.events.append((status, error or ""))
+
+    pipeline = BusyPipeline()
+    AppContext._run_scheduled(SimpleNamespace(pipeline=pipeline), "储能 电站 招标")  # 不抛即通过
+    # 跳过也要留痕：否则「撞锁跳过」与「今天没有公告」在用户侧同形
+    assert pipeline.events == [("skipped", "上一轮仍在执行，本轮让路")]
 
 
 # ---------------------------------------------------------------- 加固：无 CORS、health 自报数据目录
@@ -337,9 +346,16 @@ def test_health_reports_data_dir(tmp_path):
         pusher=SimpleNamespace(status=lambda: {"enabled": False}),
         webhook=SimpleNamespace(status=lambda: []),
         summarizer=SimpleNamespace(enabled=lambda: False, model=None),
-        history=SimpleNamespace(count=lambda: 0),
+        history=SimpleNamespace(
+            count=lambda: 0,
+            latest=lambda: {"status": "ok"},
+            consecutive_failures=lambda: 0,
+        ),
     )
     request = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(ctx=ctx)))
 
     data = health(request)["data"]
     assert data["data_dir"] == str(tmp_path / "数据甲")
+    # 「最近一轮跑成什么样」必须能从 health 直接读出来
+    assert data["last_run"]["status"] == "ok"
+    assert data["consecutive_failures"] == 0
