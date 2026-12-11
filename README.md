@@ -1,6 +1,8 @@
 # AI-Bid-Agent | 招投标信息智能聚合 Agent
 
 [![CI](https://github.com/yxcym/AI-Bid-Agent/actions/workflows/ci.yml/badge.svg)](https://github.com/yxcym/AI-Bid-Agent/actions/workflows/ci.yml)
+
+[![CI](https://github.com/yxcym/AI-Bid-Agent/actions/workflows/ci.yml/badge.svg)](https://github.com/yxcym/AI-Bid-Agent/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
 一个基于自然语言驱动的招投标信息聚合引擎：一句话进，结构化 Word 出。覆盖「意图解析 → 多源抓取 → 清洗去重 → 文档生成 → 定时推送」全链路。
