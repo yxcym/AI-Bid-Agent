@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 from datetime import date, timedelta
 
-from app.config import SiteConfig
+from app.config import DEFAULT_WINDOW_DAYS, SiteConfig
 from app.models import ParsedIntent
 
 NAME = "rule"
@@ -175,7 +175,7 @@ def _extract_time(text: str) -> tuple[str | None, date, date]:
         monday = today - timedelta(days=today.weekday())
         return "本周", monday, today
 
-    return None, today - timedelta(days=90), today
+    return None, today - timedelta(days=DEFAULT_WINDOW_DAYS), today
 
 
 # ---------------------------------------------------------------- 区域

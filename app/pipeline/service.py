@@ -9,11 +9,12 @@ from __future__ import annotations
 import logging
 import re
 import threading
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
 
 from app.common.errors import BizException, BusyException
-from app.config import BASE_DIR, AppConfig, SiteConfig
+from app.config import BASE_DIR, DEFAULT_WINDOW_DAYS, AppConfig, SiteConfig
 from app.crawler.base import CrawlerClient, CrawlError, LoginRequiredError, PlaywrightUnavailableError
 from app.crawler.extract import count_meta_markers
 from app.docx_gen.generator import WordDocGenerator
@@ -37,6 +38,21 @@ def _norm_date(text: str) -> str | None:
         return None
     year, month, day = m.groups()
     return f"{year}-{int(month):02d}-{int(day):02d}"
+
+
+def _window_start(intent: ParsedIntent) -> date:
+    """本轮实际查询的时间窗起点。
+
+    用户说了就按用户说的；没说，抓取侧会兜底回溯 DEFAULT_WINDOW_DAYS 天
+    （见 http_client._format_map）。判断「有没有被截断」必须用同一个起点，
+    否则「没指定时间」这个窗口最宽、最容易被截断的场景反而一句提醒都没有。
+    """
+    return intent.start_date or (date.today() - timedelta(days=DEFAULT_WINDOW_DAYS))
+
+
+def _should_warn_clipped(fetched: int, cap: int, oldest: str | None, window_start: date) -> bool:
+    """取满单站上限、且最老一条仍晚于窗口起点 → 窗内更早的公告被挤掉了。"""
+    return bool(oldest) and fetched >= cap and oldest > window_start.isoformat()
 
 
 class PipelineService:
@@ -107,18 +123,19 @@ class PipelineService:
         coverage: list[str] = []
         clipped: list[str] = []  # 条数撞到上限、且没铺到窗口起点的站点
         cap = self._config.crawler.max_items_per_site
+        window_start = _window_start(intent)
         for site in sites:
             raw_list, failed = self._safe_fetch(site, intent, result)
             if failed:
                 failed_sites.append(site.name)
             result.fetched += len(raw_list)
             dates = [d for d in (_norm_date(r.publish_date) for r in raw_list) if d]
+            oldest = min(dates) if dates else None
             if dates:
-                lo, hi = min(dates), max(dates)
-                coverage.append(f"{site.name} {len(raw_list)} 条（{lo} ~ {hi}）")
-                # 撞满上限却最老一条还停在窗口内 → 窗内更早的公告被挤掉了，不能让用户以为「就这些」
-                if len(raw_list) >= cap and intent.start_date and lo > intent.start_date.isoformat():
-                    clipped.append(site.name)
+                coverage.append(f"{site.name} {len(raw_list)} 条（{min(dates)} ~ {max(dates)}）")
+            # 撞满上限却最老一条还停在窗口内 → 窗内更早的公告被挤掉了，不能让用户以为「就这些」
+            if _should_warn_clipped(len(raw_list), cap, oldest, window_start):
+                clipped.append(site.name)
             for raw in raw_list:
                 notice = self._cleaner.clean(raw)
                 if not self._cleaner.is_relevant(notice, intent.keyword):
@@ -126,9 +143,15 @@ class PipelineService:
                 all_notices.append(notice)
 
         if clipped:
+            window = (
+                f"{intent.start_date.isoformat()} 起"
+                if intent.start_date
+                else f"未指定时间，按默认最近 {DEFAULT_WINDOW_DAYS} 天查"
+            )
             result.notes.append(
-                f"{'、'.join(clipped)} 已取满单站上限 {cap} 条，时间窗内更早的公告未纳入；"
-                "要看全请缩小时间范围重查，或调大 config.yaml 的 crawler.max_items_per_site"
+                f"{'、'.join(clipped)} 已取满单站上限 {cap} 条（{window}），"
+                "窗口内更早的公告未纳入；要看全请缩小时间范围重查，"
+                "或调大 config.yaml 的 crawler.max_items_per_site"
             )
 
         # ---- 去重：新指纹入库，旧指纹计为重复 ----

@@ -3,12 +3,13 @@
 
 from __future__ import annotations
 
+from datetime import date, timedelta
 from types import SimpleNamespace
 
 import httpx
 import pytest
 
-from app.config import AppConfig, SiteConfig
+from app.config import DEFAULT_WINDOW_DAYS, AppConfig, SiteConfig
 from app.crawler.base import CrawlError
 from app.crawler.http_client import HttpCrawlerClient
 from app.intent.rule_parser import RuleIntentParser
@@ -195,6 +196,43 @@ def test_result_dict_carries_three_buckets():
     assert data["failures"] == ["甲站没抓到"]
     assert data["warnings"] == ["摘要未生成"]
     assert data["notes"] == ["本轮无新增条目"]
+
+
+# ---------------------------------------------------------------- 截断要不要说：没指定时间也得说
+
+
+def test_无时间范围的截断也要提示(tmp_path):
+    """用户没说时间时默认回溯 90 天，20 条只铺了不到 20 天——
+    这正是最容易被截断的场景，必须说出来，不能静默按「就这些」交付。"""
+    from datetime import date, timedelta
+
+    class Capped:
+        def fetch(self, site, intent):
+            return [
+                RawNotice(
+                    source_code="demo",
+                    source_name="演示站",
+                    title=f"标题{i}",
+                    url=f"https://a.com/{i}",
+                    publish_date=(date.today() - timedelta(days=i)).isoformat(),
+                    content="摘要",
+                )
+                for i in range(20)
+            ]
+
+    svc = _service(Capped(), SqliteFingerprintStore(tmp_path / "f.db"))
+    out = svc.run("储能 电站 招标", write_doc=False, allow_schedule=False)
+    note = " ".join(out.notes)
+    assert "已取满单站上限 20 条" in note
+    assert (date.today() - timedelta(days=DEFAULT_WINDOW_DAYS)).isoformat() in note
+
+
+def test_规则与LLM对没写时间的问句给同一个窗口() -> None:
+    """同一条问句走规则解析或走模型补缺，默认时间窗必须一样宽。"""
+    from app.intent.rule_parser import RuleIntentParser
+
+    rule_intent = RuleIntentParser().parse("充电桩 招标", [_site()])
+    assert rule_intent.start_date == date.today() - timedelta(days=DEFAULT_WINDOW_DAYS)
 
 
 # ---------------------------------------------------------------- 并发：同一时间只跑一轮

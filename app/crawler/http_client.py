@@ -20,7 +20,7 @@ from urllib.parse import quote, urljoin
 import httpx
 from bs4 import BeautifulSoup
 
-from app.config import AppConfig, SiteConfig
+from app.config import DEFAULT_WINDOW_DAYS, AppConfig, SiteConfig
 from app.crawler.base import CrawlError, LoginRequiredError
 from app.crawler.extract import extract_main_text
 from app.models import ParsedIntent, RawNotice
@@ -129,7 +129,7 @@ class HttpCrawlerClient:
         start, end = intent.start_date, intent.end_date
         if start is None or end is None:
             today = date.today()
-            start = start or today - timedelta(days=90)
+            start = start or today - timedelta(days=DEFAULT_WINDOW_DAYS)
             end = end or today
         return {
             "keyword": quote(intent.keyword or ""),

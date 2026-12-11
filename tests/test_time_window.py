@@ -7,7 +7,7 @@ import logging
 from datetime import date, timedelta
 
 from app.api.routes import _log_file
-from app.config import SiteConfig
+from app.config import DEFAULT_WINDOW_DAYS, SiteConfig
 from app.crawler.http_client import HttpCrawlerClient
 from app.models import ParsedIntent
 
@@ -69,6 +69,32 @@ def test_列表页日期原文归一化() -> None:
     assert _norm_date("2026年11月30日") == "2026-11-30"
     assert _norm_date("未标注") is None
     assert _norm_date("") is None
+
+
+def test_未指定时间时也按兜底窗口判断截断() -> None:
+    """没说时间时抓取兜底 90 天，20 条只铺了 6 天——这时更该提醒，而不是因为
+    intent.start_date 是 None 就跳过判断（早先就是这么漏的）。"""
+    from app.pipeline.service import _should_warn_clipped, _window_start
+
+    intent = ParsedIntent(raw_query="充电桩", keyword="充电桩")
+    window = _window_start(intent)
+    assert window == date.today() - timedelta(days=DEFAULT_WINDOW_DAYS)
+
+    oldest = (date.today() - timedelta(days=6)).isoformat()
+    assert _should_warn_clipped(20, 20, oldest, window)
+
+
+def test_窗口已铺满到起点或没撞上限则不提醒() -> None:
+    from app.pipeline.service import _should_warn_clipped, _window_start
+
+    today = date.today()
+    window = _window_start(ParsedIntent(raw_query="充电桩", keyword="充电桩"))
+    # 最老一条正好压在窗口起点：窗内已被覆盖完，不该报截断
+    assert not _should_warn_clipped(20, 20, window.isoformat(), window)
+    # 没撞上限
+    assert not _should_warn_clipped(12, 20, (today - timedelta(days=2)).isoformat(), window)
+    # 一条都没有
+    assert not _should_warn_clipped(0, 20, None, window)
 
 
 def test_健康检查暴露日志路径(tmp_path) -> None:

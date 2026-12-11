@@ -98,7 +98,7 @@ app 容器以非 root 用户（`app`，uid 1000）运行。Linux 主机上若容
 ## 开发与测试
 
 ```powershell
-# 后端单测（167 项，全程假客户端：不启浏览器、不碰外网）
+# 后端单测（171 项，全程假客户端：不启浏览器、不碰外网）
 .venv\Scripts\python.exe -m pytest tests -q
 
 # 前端类型检查（含 .vue）与构建

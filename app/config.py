@@ -16,6 +16,10 @@ from pydantic import BaseModel, Field
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
+# 问句里没写时间时默认回溯多少天。规则解析器、LLM 解析器、抓取模板三处必须一致——
+# 否则同一句「充电桩招标信息」会因为走了哪条解析路径而拿到不同宽度的时间窗。
+DEFAULT_WINDOW_DAYS = 90
+
 # ---- 冻结环境（PyInstaller 单文件 exe）路径分流 ----
 # 只读资源（内嵌的 frontend/dist、配置模板）解包在 _MEIPASS；可写数据（data/、output/、
 # 用户可编辑的 config/config.yaml、config/secrets.yaml）落 exe 旁——否则写到临时目录，

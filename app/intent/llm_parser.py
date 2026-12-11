@@ -18,12 +18,12 @@ import logging
 import os
 import re
 import time
-from datetime import date
+from datetime import date, timedelta
 
 import httpx
 
 from app.common.errors import BizException
-from app.config import LlmSection, SiteConfig
+from app.config import DEFAULT_WINDOW_DAYS, LlmSection, SiteConfig
 from app.intent.rule_parser import RuleIntentParser, _match_sites
 from app.models import ParsedIntent
 
@@ -122,7 +122,9 @@ class LlmIntentParser:
         return _extract_json(content)
 
     def _to_intent(self, query: str, payload: dict, available_sites: list[SiteConfig]) -> ParsedIntent:
-        start = _parse_date(payload.get("start_date")) or date.today().replace(day=1)
+        # 模型答 null 表示「用户没说时间」：跟规则解析器用同一个默认窗口，
+        # 否则同一句话走两条路径会拿到不同宽度的时间窗（早先是「本月1日」）。
+        start = _parse_date(payload.get("start_date")) or date.today() - timedelta(days=DEFAULT_WINDOW_DAYS)
         end = _parse_date(payload.get("end_date")) or date.today()
         return ParsedIntent(
             raw_query=query,
