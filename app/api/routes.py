@@ -31,7 +31,10 @@ def _ctx(request: Request):
     return request.app.state.ctx
 
 
-_NULL_DEVICES = {"nul", "/dev/null"}
+# 比对的是路径末段名（下面的 bare），所以这里必须写末段：Windows 的 `\\.\nul` → nul，
+# Linux 的 /dev/null → null。早先写成全路径 "/dev/null"，在 Linux 上永远匹配不上——
+# Windows 本地全绿、CI 直接红（2026-12-05 实际踩到）。
+_NULL_DEVICES = {"nul", "null"}
 
 
 def _log_file() -> str | None:
