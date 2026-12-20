@@ -133,6 +133,8 @@ app 容器以非 root 用户（`app`，uid 1000）运行。Linux 主机上若容
 
 ## 数据与留存
 
+存储用的是 **SQLite**（Python 标准库自带，没有独立的数据库服务进程）：整个库就是一个文件 `data/bidagent.db`，里面三张表——`bid_fingerprint`（指纹库）、`bid_job`（定时任务）、`run_history`（运行历史）。不需要装 MySQL／PostgreSQL，也不需要连库账号。
+
 运行一阵之后本机只会多三样东西，规则写清楚，免得靠猜：
 
 | 位置 | 内容 | 规则 | 怎么处理 |
