@@ -2,6 +2,7 @@
 # 用法：pwsh -ExecutionPolicy Bypass -File scripts\build_exe.ps1
 # 产物：dist\AI-Bid-Agent.exe（约 40-60MB）；build\、*.spec 为中间产物可删
 # 注意：构建前确保 frontend/dist 已存在（cd frontend; npm install; npm run build）
+# 本地有 .venv 就用它；没有（如 CI 的 windows-latest）就用 PATH 上的 python。
 
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
@@ -11,7 +12,11 @@ if (-not (Test-Path "$root\frontend\dist\index.html")) {
     Write-Error "frontend/dist 不存在——先构建前端：cd frontend; npm install; npm run build"
 }
 
-& "$root\.venv\Scripts\python.exe" -m PyInstaller `
+$py = "$root\.venv\Scripts\python.exe"
+if (-not (Test-Path $py)) { $py = "python" }
+Write-Host "使用解释器: $py"
+
+& $py -m PyInstaller `
     --noconfirm --clean `
     --onefile --console `
     --name AI-Bid-Agent `

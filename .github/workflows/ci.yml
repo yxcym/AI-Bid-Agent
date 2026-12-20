@@ -1,9 +1,11 @@
 name: CI
 
-# 三件事各自守住一条底线：
+# 四件事各自守住一条底线：
 #   后端  —— 176 单测不许退；
 #   前端  —— .vue 里的类型错误不许混进来（App.vue 一直是最大的文件，却是唯一没被类型检查过的）；
-#   版号  —— app/__init__.py 是唯一来源，打 tag 时必须与它一致，避免「tag 是 v1.4.1、health 报 1.4.0」。
+#   版号  —— app/__init__.py 是唯一来源，打 tag 时必须与它一致，避免「tag 是 v1.4.1、health 报 1.4.0」；
+#   exe   —— 推 tag 时在 windows-latest 上从同一提交重建 AI-Bid-Agent.exe，附校验和当 artifact，
+#            并写一份 Release 草稿挂上（镜像包与前端产物包仍手工上传）。
 on:
   push:
     branches: [main]
@@ -62,3 +64,71 @@ jobs:
           python-version: "3.12"
       - name: 校验 __version__ / README / 离线包说明 / tag
         run: python scripts/check_version.py --ref "${{ github.ref }}"
+
+  exe:
+    name: Windows 可执行文件
+    # 推 tag 时构建；workflow_dispatch 也可手动跑一遍验证脚本没坏
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: 装依赖（PyInstaller 与本地同版）
+        run: |
+          pip install -r requirements.txt pyinstaller==6.11.1
+      - name: 构建前端
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+      - name: 打 exe
+        shell: pwsh
+        run: pwsh -ExecutionPolicy Bypass -File scripts/build_exe.ps1
+      - name: 算校验和
+        shell: pwsh
+        run: |
+          $h = (Get-FileHash dist\AI-Bid-Agent.exe -Algorithm SHA256).Hash.ToLower()
+          $size = (Get-Item dist\AI-Bid-Agent.exe).Length
+          "$h  AI-Bid-Agent.exe" | Out-File -Encoding ascii dist\SHA256SUMS.txt
+          Write-Host "AI-Bid-Agent.exe $size bytes"
+          Get-Content dist\SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AI-Bid-Agent-exe-${{ github.ref_name }}
+          path: |
+            dist/AI-Bid-Agent.exe
+            dist/SHA256SUMS.txt
+          retention-days: 30
+      - name: 写 Release 草稿（仅 tag；已有 Release 则补传附件）
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $notes = @"
+          Windows 可执行文件由 GitHub Actions 在 windows-latest 上从 tag $tag 的同一提交构建。
+          校验和见附件 SHA256SUMS.txt；离线镜像包与前端产物包需另行上传后发布。
+          "@
+          $exists = $false
+          try {
+            gh release view $tag --json tagName | Out-Null
+            $exists = ($LASTEXITCODE -eq 0)
+          } catch {
+            $exists = $false
+          }
+          if ($exists) {
+            gh release upload $tag dist/AI-Bid-Agent.exe dist/SHA256SUMS.txt --clobber
+          } else {
+            gh release create $tag dist/AI-Bid-Agent.exe dist/SHA256SUMS.txt --draft --title "AI-Bid-Agent $tag" --notes $notes
+          }

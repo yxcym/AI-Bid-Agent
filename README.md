@@ -93,7 +93,7 @@ app 容器以非 root 用户（`app`，uid 1000）运行。Linux 主机上若容
 - [x] 运行状态留痕（`run_history` 增 `status`/`error`：`ok`/`partial`/`failed`/`skipped`，老库启动时幂等补列；`/api/health` 暴露 `last_run` 与 `consecutive_failures`；界面在失败/部分/跳过时给一行说明；连续 3 次失败经推送通道破一次「免打扰」——「今天没有公告」和「三个站全挂」不再同形）
 - [x] 容器加固（非 root 运行、healthcheck、`/api` 反代超时 300s）
 - [x] 界面信息密度（列表默认 12 行＋「展开全部」、来源短名固定宽、日期不折行、零信息量图表降级成一行、空态收一行、KPI「—」语义）
-- [x] 工程化（`npm run typecheck` 覆盖 `.vue`、GitHub Actions 跑单测与构建、推 tag 时自动核对版号一致性）
+- [x] 工程化（`npm run typecheck` 覆盖 `.vue`、GitHub Actions 跑单测与构建、推 tag 时自动核对版号一致性、推 tag 时在 windows-latest 重建 exe 并附校验和写 Release 草稿）
 - [ ] 登录态站点真接入（`demo_login` 为占位域名；经核查"至少1个登录站点"出自方案稿自设指标，非赛题硬性要求，按可选增强处理，见`docs/进度与选型.md`第六节）
 
 明确边界：默认仅绑 127.0.0.1 回环地址；无鉴权，且不支持多人同时使用（同一时间只跑一轮），不建议直接暴露公网（要给局域网访问请启用 Basic Auth 形态与演示模式）。
@@ -145,7 +145,7 @@ python scripts\check_version.py --ref refs/tags/v1.5.3
 python scripts\bump_version.py 1.4.2      # 一处改版号，对外落点跟着走
 ```
 
-CI（`.github/workflows/ci.yml`）在每次推送与 PR 上跑「后端单测 + 前端 typecheck/build」，推 `v*` tag 时额外跑版号一致性——过去版号靠人肉同步，这一步把它换成机器判定。
+CI（`.github/workflows/ci.yml`）在每次推送与 PR 上跑「后端单测 + 前端 typecheck/build」，推 `v*` tag 时额外跑版号一致性，并在 `windows-latest` 上从同一提交重建 `AI-Bid-Agent.exe`（`scripts/build_exe.ps1`），产物连同 `SHA256SUMS.txt` 作为 artifact 上传（保留 30 天），同时自动建一份 Release 草稿挂上这两个附件——镜像包与前端产物包体量大，仍手工上传后发布。`workflow_dispatch` 可手动跑一遍 exe job 验证脚本没坏。
 
 ## License
 
@@ -155,4 +155,4 @@ CI（`.github/workflows/ci.yml`）在每次推送与 PR 上跑「后端单测 + 
 
 - 当前 Release 附带的 `AI-Bid-Agent.exe` 未做 Authenticode 签名；
 - 签名计划：拟通过 SignPath Foundation 开源项目免费签名计划完成签名；
-- 发布二进制与 Tag 一一对应，可由 `scripts\build_exe.ps1` 从同一提交复现构建；下载后请核对 Release 页附带的 SHA-256 哈希。
+- 发布二进制与 Tag 一一对应：推 tag 时由 CI 在 `windows-latest` 上从同一提交构建并附 `SHA256SUMS.txt`；本地也可用 `scripts\build_exe.ps1` 重建。下载后请核对 Release 页附带的 SHA-256 哈希。
