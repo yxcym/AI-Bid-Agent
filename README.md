@@ -131,10 +131,22 @@ app 容器以非 root 用户（`app`，uid 1000）运行。Linux 主机上若容
 
 **数据去向**：抓到的内容只落本机 `data/`（指纹库）与 `output/`（Word 文档），不上传任何第三方服务；接了模型摘要时，只有标题与摘要片段会发给你自己配置的模型接口。
 
+## 数据与留存
+
+运行一阵之后本机只会多三样东西，规则写清楚，免得靠猜：
+
+| 位置 | 内容 | 规则 | 怎么处理 |
+| --- | --- | --- | --- |
+| `output/*.docx` | 每次运行生成的 Word 文档 | 建议保留 30 天，超出可删（文件本身就是全部信息，删了不影响去重） | `python scripts\housekeeping.py` 只列出超期文档；加 `--output-days 30 --apply` 才真删 |
+| `data/bidagent.db` | 运行历史、定时任务、指纹库 | 用 sqlite3 在线备份接口做一致性快照，`data/backups/` 默认留最近 7 份 | `python scripts\housekeeping.py --backup` |
+| `data/bid_fingerprint` 表 | 「这条公告推过没有」的账本 | **不自动清理**：每条几十字节（293 条约 20KB），删掉会把旧公告当新增再推一遍 | 真要重来，界面「指纹库」有清空按钮（`/api/fingerprints/clear`） |
+
+`scripts\housekeeping.py` 默认只体检、不删除；`--apply` 只在明确传参时才动手。备份与清理都只碰本机 `data/`、`output/`，不联网。
+
 ## 开发与测试
 
 ```powershell
-# 后端单测（176 项，全程假客户端：不启浏览器、不碰外网）
+# 后端单测（180 项，全程假客户端：不启浏览器、不碰外网）
 .venv\Scripts\python.exe -m pytest tests -q
 
 # 前端类型检查（含 .vue）与构建
