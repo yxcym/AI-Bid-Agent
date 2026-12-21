@@ -11,6 +11,18 @@ const EXAMPLES = [
   '上个月北京的无人机采购招标信息',
 ]
 
+// 全链路流程轨道：只做过程可视化提示，不代表后端真实分步进度
+const PIPE_STEPS = ['意图解析', '多源抓取', '清洗去重', '项目聚合', 'Word 生成', '定时推送']
+const activeStep = ref(-1)
+let pipeTimer: number | undefined
+
+const WEEKDAYS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
+const _now = new Date()
+const todayLabel = `${_now.getFullYear()}年${_now.getMonth() + 1}月${_now.getDate()}日 · ${WEEKDAYS[_now.getDay()]}`
+
+// 数据色盘：朱砂 / 黛青 / 琥珀 / 墨蓝 / 石墨，只服务图表、KPI 与状态
+const CHART_COLORS = ['#b3412b', '#2f6266', '#b0822c', '#35506b', '#7a7f86']
+
 const health = ref<Health | null>(null)
 const backendDown = ref(false)
 const query = ref('')
@@ -206,12 +218,51 @@ const freshCount = computed(() => (result.value?.items ?? []).filter((n) => n.is
 const dupCount = computed(() => (result.value?.items.length ?? 0) - freshCount.value)
 // 环图的两种退化：全是新增（重复 0）或全是重复（新增 0）——都是一整个圆，没有可读的分割
 const ringDegraded = computed(() => freshCount.value === 0 || dupCount.value === 0)
-// 不生成 Word 时正文补抓根本不跑，此时 0 不是「补抓失败」，显示「—」才不误导
-const detailKpi = computed(() => {
-  const r = result.value
-  if (!r) return 0
-  return r.doc_path ? r.detail_fetched ?? 0 : '—'
-})
+// 不生成 Word 时正文补抓根本不跑，此时 0 不是「补抓失败」，显示「—」才不误导（见 animateKpis）
+// KPI 数字滚动：结果返回时从 0 滚到目标值；尊重系统的减少动态效果设置
+const kpi = reactive({ fetched: 0, fresh: 0, dedup: 0, detail: 0 as number | '—', groups: 0 })
+let kpiRafs: number[] = []
+const reduceMotion = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+function rollNumber(target: number, apply: (v: number) => void) {
+  if (reduceMotion || target <= 0) {
+    apply(target)
+    return
+  }
+  const start = performance.now()
+  const dur = 700
+  const tick = (now: number) => {
+    const t = Math.min(1, (now - start) / dur)
+    const eased = 1 - Math.pow(1 - t, 3)
+    apply(Math.round(target * eased))
+    if (t < 1) kpiRafs.push(requestAnimationFrame(tick))
+  }
+  kpiRafs.push(requestAnimationFrame(tick))
+}
+
+function animateKpis(r: ParsedResult) {
+  for (const id of kpiRafs) cancelAnimationFrame(id)
+  kpiRafs = []
+  kpi.fetched = 0
+  kpi.fresh = 0
+  kpi.dedup = 0
+  kpi.groups = 0
+  const detail = r.doc_path ? r.detail_fetched ?? 0 : '—'
+  kpi.detail = typeof detail === 'number' ? 0 : '—'
+  rollNumber(r.fetched, (v) => (kpi.fetched = v))
+  rollNumber(r.fresh, (v) => (kpi.fresh = v))
+  rollNumber(r.deduplicated, (v) => (kpi.dedup = v))
+  rollNumber(resultGroups.value.length, (v) => (kpi.groups = v))
+  if (typeof detail === 'number') rollNumber(detail, (v) => (kpi.detail = v))
+}
+
+function pipeState(i: number): string {
+  if (loading.run) return i < activeStep.value ? 'done' : i === activeStep.value ? 'active' : ''
+  if (loading.parse) return i === 0 ? 'active' : ''
+  if (result.value) return 'done'
+  if (intent.value) return i === 0 ? 'done' : ''
+  return ''
+}
 
 const trendActiveDays = computed(() => trendData.value.filter((d) => d.runs > 0).length)
 const trendTotals = computed(() =>
@@ -244,38 +295,41 @@ function renderTrend() {
   if (!trendEl.value || !trendData.value.length) return
   trendIns = trendIns || echarts.init(trendEl.value)
   trendIns.setOption({
+    animationDuration: 900,
+    animationEasing: 'cubicOut',
     tooltip: { trigger: 'axis' },
-    legend: { bottom: 0, icon: 'circle', itemWidth: 8, itemHeight: 8, textStyle: { color: '#5b6b80', fontSize: 12 } },
+    legend: { bottom: 0, icon: 'circle', itemWidth: 8, itemHeight: 8, textStyle: { color: '#7d7568', fontSize: 12 } },
     grid: { left: 8, right: 16, top: 16, bottom: 30, containLabel: true },
     xAxis: {
       type: 'category',
       data: trendData.value.map((d) => d.date.slice(5)),
-      axisLine: { lineStyle: { color: '#d9dee5' } },
+      axisLine: { lineStyle: { color: '#ddd4c3' } },
       axisTick: { show: false },
-      axisLabel: { color: '#5b6b80', fontSize: 12 },
+      axisLabel: { color: '#7d7568', fontSize: 12 },
     },
     yAxis: {
       type: 'value',
       minInterval: 1,
-      axisLabel: { color: '#5b6b80', fontSize: 12 },
-      splitLine: { lineStyle: { color: '#eef0f3' } },
+      axisLabel: { color: '#7d7568', fontSize: 12 },
+      splitLine: { lineStyle: { color: '#ece5d8' } },
     },
     series: [
       {
         name: '新增',
         type: 'line',
         smooth: true,
+        symbol: 'circle',
         symbolSize: 6,
         data: trendData.value.map((d) => d.fresh),
-        lineStyle: { width: 2.5, color: '#1a7f37' },
-        itemStyle: { color: '#1a7f37' },
-        areaStyle: { color: 'rgba(26, 127, 55, 0.12)' },
+        lineStyle: { width: 2.5, color: '#b3412b' },
+        itemStyle: { color: '#b3412b', borderColor: '#fffdf8', borderWidth: 1.5 },
+        areaStyle: { color: 'rgba(179, 65, 43, 0.11)' },
       },
       {
         name: '运行轮次',
         type: 'bar',
-        barWidth: 10,
-        itemStyle: { borderRadius: [4, 4, 0, 0], color: '#d9dee5' },
+        barWidth: 9,
+        itemStyle: { borderRadius: [3, 3, 0, 0], color: '#d8cfbe' },
         data: trendData.value.map((d) => d.runs),
       },
     ],
@@ -293,18 +347,20 @@ function renderCharts() {
     donutIns?.dispose()
     donutIns = echarts.init(donutEl.value)
     donutIns.setOption({
+      animationDuration: 820,
+      animationEasing: 'cubicOut',
       tooltip: { trigger: 'item' },
-      legend: { bottom: 0, icon: 'circle', itemWidth: 8, itemHeight: 8, textStyle: { color: '#5b6b80', fontSize: 12 } },
+      legend: { bottom: 0, icon: 'circle', itemWidth: 8, itemHeight: 8, textStyle: { color: '#7d7568', fontSize: 12 } },
       series: [{
         type: 'pie',
         radius: ['52%', '74%'],
         center: ['50%', '44%'],
         label: { show: false },
-        // 扇区之间的缝用图表底色（--gray-1），不是白色
-        itemStyle: { borderRadius: 4, borderColor: '#f6f7f9', borderWidth: 2 },
+        // 扇区之间的缝用图表底色（--surface-2），不是纯白
+        itemStyle: { borderRadius: 4, borderColor: '#faf5ec', borderWidth: 2 },
         data: [
-          { name: '新增', value: fresh, itemStyle: { color: '#1a7f37' } },
-          { name: '重复', value: dup, itemStyle: { color: '#d9dee5' } },
+          { name: '新增', value: fresh, itemStyle: { color: '#b3412b' } },
+          { name: '重复', value: dup, itemStyle: { color: '#e0d7c6' } },
         ],
       }],
     })
@@ -319,27 +375,31 @@ function renderCharts() {
     barIns?.dispose()
     barIns = echarts.init(barEl.value)
     barIns.setOption({
+      animationDuration: 860,
+      animationEasing: 'cubicOut',
       tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
-      grid: { left: 8, right: 24, top: 10, bottom: 0, containLabel: true },
+      grid: { left: 8, right: 32, top: 10, bottom: 0, containLabel: true },
       xAxis: {
         type: 'value',
         minInterval: 1,
-        axisLabel: { color: '#5b6b80', fontSize: 12 },
-        splitLine: { lineStyle: { color: '#eef0f3' } },
+        axisLabel: { color: '#7d7568', fontSize: 12 },
+        splitLine: { lineStyle: { color: '#ece5d8' } },
       },
       yAxis: {
         type: 'category',
         data: rows.map(([k]) => k),
         axisLine: { show: false },
         axisTick: { show: false },
-        axisLabel: { color: '#5b6b80', fontSize: 12 },
+        axisLabel: { color: '#47423a', fontSize: 12 },
       },
       series: [{
         type: 'bar',
-        data: rows.map(([, v]) => v),
-        barWidth: 14,
-        itemStyle: { borderRadius: [0, 4, 4, 0], color: '#1f4e79' },
-        label: { show: true, position: 'right', color: '#1f4e79', fontSize: 12, fontWeight: 600 },
+        data: rows.map(([, v], i) => ({
+          value: v,
+          itemStyle: { borderRadius: [0, 3, 3, 0], color: CHART_COLORS[i % CHART_COLORS.length] },
+        })),
+        barWidth: 13,
+        label: { show: true, position: 'right', color: '#47423a', fontSize: 12, fontWeight: 600 },
       }],
     })
   }
@@ -351,10 +411,27 @@ function onResize() {
   trendIns?.resize()
 }
 
-watch(result, () => {
+watch(result, (r) => {
   tableExpanded.value = false
+  if (r) animateKpis(r)
   nextTick(renderCharts)
 })
+
+// 执行期间：流程轨道的激活节点每 1.2 秒向后推一格，到最后一格停住
+watch(
+  () => loading.run,
+  (run) => {
+    window.clearInterval(pipeTimer)
+    if (run) {
+      activeStep.value = 0
+      pipeTimer = window.setInterval(() => {
+        if (activeStep.value < PIPE_STEPS.length - 1) activeStep.value += 1
+      }, 1200)
+    } else {
+      activeStep.value = -1
+    }
+  },
+)
 
 onMounted(() => {
   window.addEventListener('resize', onResize)
@@ -363,6 +440,8 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   window.removeEventListener('resize', onResize)
+  window.clearInterval(pipeTimer)
+  for (const id of kpiRafs) cancelAnimationFrame(id)
   donutIns?.dispose()
   barIns?.dispose()
   trendIns?.dispose()
@@ -488,7 +567,7 @@ function docUrl(path: string | null): string {
   <header class="topbar">
     <div class="topbar-inner">
       <div class="brand">
-        <div class="logo">AI</div>
+        <div class="logo" aria-hidden="true">标</div>
         <div>
           <h1>AI-Bid-Agent</h1>
           <p class="sub">招投标信息智能聚合 · 自然语言进，结构化 Word 出</p>
@@ -496,6 +575,7 @@ function docUrl(path: string | null): string {
       </div>
       <!-- 顶栏只留三个状态：后端 / 模型 / 推送；明细与操作收进下面的展开面板 -->
       <div class="topbar-right">
+        <span class="dateline">{{ todayLabel }}</span>
         <!-- 标签本身可点：点一下展开明细与配置指引（黄色＝还没配，不是坏了） -->
         <span class="tag tag-click" :class="backendTag.cls" :title="backendTag.title" @click="settingsOpen = true">{{ backendTag.text }}</span>
         <span class="tag tag-click" :class="modelTag.cls" :title="modelTag.title + '（点击查看明细）'" @click="settingsOpen = true">{{ modelTag.text }}</span>
@@ -550,6 +630,7 @@ function docUrl(path: string | null): string {
     </div>
 
     <section class="card card-input">
+      <p class="eyebrow">本期采集指令</p>
       <h2>一句话需求</h2>
       <textarea
         v-model="query"
@@ -574,7 +655,12 @@ function docUrl(path: string | null): string {
           {{ loading.run ? '执行中…' : '执行全链路' }}
         </button>
       </div>
-      <p class="flow">全链路：自然语言 → 意图解析 → 多源抓取 → 清洗去重 → Word 文档 → 定时推送</p>
+      <div class="pipe" :class="{ 'pipe-done': !!result && !loading.run }" aria-label="全链路流程">
+        <div v-for="(step, i) in PIPE_STEPS" :key="step" class="pipe-step" :class="pipeState(i)">
+          <span class="pipe-dot" aria-hidden="true"></span>
+          <span class="pipe-label">{{ step }}</span>
+        </div>
+      </div>
     </section>
 
     <p v-if="error" ref="errorEl" class="error" role="alert">{{ error }}</p>
@@ -620,17 +706,20 @@ function docUrl(path: string | null): string {
         </dl>
       </section>
 
-      <section class="card" v-if="result">
-        <h2>执行结果</h2>
+      <section class="card card-result" v-if="result">
+        <div class="result-head">
+          <h2>执行结果</h2>
+          <span class="seal-stamp" aria-hidden="true">成稿</span>
+        </div>
         <div class="kpis">
-          <div class="kpi"><b>{{ result.fetched }}</b><span>抓取</span></div>
-          <div class="kpi kpi-good"><b>{{ result.fresh }}</b><span>新增</span></div>
-          <div class="kpi kpi-muted"><b>{{ result.deduplicated }}</b><span>去重</span></div>
+          <div class="kpi"><b>{{ kpi.fetched }}</b><span>抓取</span></div>
+          <div class="kpi kpi-good"><b>{{ kpi.fresh }}</b><span>新增</span></div>
+          <div class="kpi kpi-muted"><b>{{ kpi.dedup }}</b><span>去重</span></div>
           <div class="kpi kpi-good" :title="result.doc_path ? '' : '本轮没有生成 Word，正文补抓不参与执行'">
-            <b>{{ detailKpi }}</b><span>正文已补</span>
+            <b>{{ kpi.detail }}</b><span>正文已补</span>
           </div>
           <div class="kpi kpi-accent" :title="`按条计 ${result.items.length} 条；同一项目的招标/更正/中标/见证书归并为一个项目`">
-            <b>{{ resultGroups.length }}</b><span>项目（{{ result.items.length }} 条）</span>
+            <b>{{ kpi.groups }}</b><span>项目（{{ result.items.length }} 条）</span>
           </div>
         </div>
 
@@ -697,7 +786,7 @@ function docUrl(path: string | null): string {
             <tr><th>项目 / 标题</th><th class="col-src">来源</th><th class="col-date">最新日期</th><th class="col-state">状态</th></tr>
           </thead>
           <tbody>
-            <tr v-for="g in visibleGroups" :key="g.key">
+            <tr v-for="(g, idx) in visibleGroups" :key="g.key" :style="{ '--i': idx }">
               <td>
                 <a :href="g.stages[0]?.url" target="_blank" rel="noopener">{{ g.title }}</a>
                 <template v-if="g.count > 1">
