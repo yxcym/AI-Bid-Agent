@@ -1,2 +1,3 @@
+b771983fac5e161ca3fd890953fb92edff541ae03d604309a37e52fdf285a55c  AI-Bid-Agent.exe
 04ffb9f7b5b035318714e7b23824cce9a09ced651043b99bcd08fd01a0fe27e6  ai-bid-agent-images-v1.5.4.tar.gz
 ea36b0b64c8b7216d296329e453f1fdbd78fd7dcf3ecfa6d31f040dcfa777e73  frontend-dist-v1.5.4.tar.gz
