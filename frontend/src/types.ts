@@ -44,6 +44,29 @@ export interface SummaryResult {
   truncated: boolean
 }
 
+/** 同一项目下的一条公告（读侧聚合用） */
+export interface StageItem {
+  title: string
+  stage: string
+  date: string
+  url: string
+  fingerprint: string
+  is_new: boolean
+  source_name: string
+  content: string
+}
+
+/** 读侧聚合：同一项目的招标/更正/中标/见证书并成一组，只影响展示 */
+export interface ProjectGroup {
+  key: string
+  title: string
+  count: number
+  has_new: boolean
+  latest_date: string
+  sources: string[]
+  stages: StageItem[]
+}
+
 export interface PipelineResult {
   query: string
   intent: ParsedIntent
@@ -54,6 +77,8 @@ export interface PipelineResult {
   doc_path: string | null
   scheduled_job: string | null
   items: Notice[]
+  /** 按项目归并后的展示视图；items 仍按条计，去重与推送口径不变 */
+  groups?: ProjectGroup[]
   warnings: string[]
   /** 站点没抓到这类「本轮结果不完整」的问题：与 warnings 分开，界面才能按字段分色 */
   failures?: string[]

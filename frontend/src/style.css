@@ -1090,3 +1090,60 @@ body {
   border: 1px solid color-mix(in srgb, var(--gray-3) 72%, #fff);
 }
 /* === DESIGN-MIX END === */
+
+/* ---------------- 读侧聚合：一项目一行，行内列阶段 ---------------- */
+.group-count {
+  margin-left: 6px;
+  white-space: nowrap;
+}
+
+.stage-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.stage-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  padding: 1px 6px;
+  border: 1px solid var(--gray-3);
+  border-radius: var(--r-sm);
+  background: var(--gray-1);
+  color: var(--gray-4);
+  font-size: var(--fs-xs);
+  line-height: 18px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.stage-chip:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.stage-chip.is-new {
+  border-color: color-mix(in srgb, var(--good) 32%, var(--surface));
+  background: color-mix(in srgb, var(--good) 7%, var(--surface));
+  color: var(--good);
+}
+
+.stage-chip .stage-date {
+  color: var(--gray-4);
+  font-variant-numeric: tabular-nums;
+}
+
+.stage-detail {
+  margin-top: 6px;
+  padding-left: 8px;
+  border-left: 2px solid var(--gray-3);
+}
+
+.stage-detail-head {
+  margin: 0;
+  font-size: var(--fs-xs);
+  color: var(--gray-4);
+  line-height: 1.6;
+}

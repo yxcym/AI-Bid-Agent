@@ -25,6 +25,7 @@ from docx.shared import Pt, RGBColor
 
 from app.config import AppConfig
 from app.models import Notice, ParsedIntent
+from app.pipeline.aggregate import group_notices
 
 _ILLEGAL_FILENAME = re.compile(r'[\\/:*?"<>|\s]+')
 _LINK_COLOR = RGBColor(0x1F, 0x4E, 0x79)
@@ -49,13 +50,15 @@ class WordDocGenerator:
         self._setup_normal_style(doc)
         self._setup_heading_styles(doc)
 
+        # 读侧聚合：同一项目的招标/更正/中标候选人/中标结果/见证书收成一组，按项目出一条
+        groups = group_notices(notices)
         self._add_title(doc, intent.raw_query)
-        self._add_meta(doc, intent, notices, coverage)
+        self._add_meta(doc, intent, notices, coverage, group_count=len(groups))
         if summary:
             self._add_summary(doc, summary)
 
-        for i, notice in enumerate(notices, start=1):
-            self._add_item(doc, i, notice)
+        for i, group in enumerate(groups, start=1):
+            self._add_group(doc, i, group)
 
         target = self._out_dir / self._unique_name(_safe_name(intent.raw_query))
         doc.save(str(target))
@@ -125,14 +128,18 @@ class WordDocGenerator:
         intent: ParsedIntent,
         notices: list[Notice],
         coverage: list[str] | None = None,
+        group_count: int | None = None,
     ) -> None:
+        new_line = f"本轮新增：{len(notices)} 条"
+        if group_count is not None and group_count < len(notices):
+            new_line += f"（归并为 {group_count} 个项目，同项目的招标/更正/中标/见证书收在一组）"
         lines = [
             f"生成时间：{self._now():%Y-%m-%d %H:%M}",
             f"检索条件：关键词「{intent.keyword or '—'}」"
             f" / 区域「{intent.region or '不限'}」"
             f" / 时间「{intent.time_range_text or '—'}」",
             f"来源站点：{'、'.join(sorted({n.source_name for n in notices})) or '—'}",
-            f"本轮新增：{len(notices)} 条",
+            new_line,
         ]
         if coverage:
             # 「时间」写的是提问口径，「数据覆盖」才是这批条目真正的日期范围。
@@ -183,29 +190,54 @@ class WordDocGenerator:
         note.paragraph_format.space_before = Pt(8)
         self._add_divider(doc)
 
-    def _add_item(self, doc: Document, index: int, notice: Notice) -> None:
-        # Heading 2：导航窗格里每条公告是一个可点的节点，长文档不用一路往下翻
-        p = doc.add_heading(f"{index}. {notice.title}", level=2)
+    def _add_group(self, doc: Document, index: int, group: dict) -> None:
+        """一个项目一条 Heading 2（导航窗格按项目跳，不再按公告条数跳）。
+
+        单条成组就沿用原样（来源 + 发布日期一行、正文、原文链接）；
+        多条成组先列一行「阶段一览」，再按日期倒序逐条展开，正文一条不丢。
+        """
+        stages = group["stages"]
+        p = doc.add_heading(f"{index}. {group['title']}", level=2)
         self._style_run(p.runs[0], size=12, bold=True)
         p.paragraph_format.space_before = Pt(10)
         p.paragraph_format.space_after = Pt(3)
 
-        meta = doc.add_paragraph()
-        meta_run = meta.add_run(
-            f"来源：{notice.source_name}　发布日期：{notice.publish_date or '未标注'}"
-        )
-        self._style_run(meta_run, size=9, color=_GREY)
-        meta.paragraph_format.space_after = Pt(3)
+        if len(stages) == 1:
+            s = stages[0]
+            meta = doc.add_paragraph()
+            meta_run = meta.add_run(f"来源：{s['source_name']}　发布日期：{s['date'] or '未标注'}")
+            self._style_run(meta_run, size=9, color=_GREY)
+            meta.paragraph_format.space_after = Pt(3)
+            body = doc.add_paragraph()
+            body.paragraph_format.first_line_indent = Pt(21)
+            body_run = body.add_run(s["content"])
+            self._style_run(body_run, size=10.5)
+            link = doc.add_paragraph()
+            link_run = link.add_run("原文链接：")
+            self._style_run(link_run, size=9, color=_GREY)
+            self._add_hyperlink(link, s["url"], s["url"])
+            return
 
-        body = doc.add_paragraph()
-        body.paragraph_format.first_line_indent = Pt(21)
-        body_run = body.add_run(notice.content)
-        self._style_run(body_run, size=10.5)
+        line = doc.add_paragraph()
+        stages_txt = "；".join(f"{s['stage']} {s['date'] or '日期未标注'}" for s in stages)
+        run = line.add_run(f"同项目 {len(stages)} 条（按日期倒序）：{stages_txt}")
+        self._style_run(run, size=9, color=_GREY)
+        line.paragraph_format.space_after = Pt(3)
 
-        link = doc.add_paragraph()
-        link_run = link.add_run("原文链接：")
-        self._style_run(link_run, size=9, color=_GREY)
-        self._add_hyperlink(link, notice.url, notice.url)
+        for s in stages:
+            sp = doc.add_paragraph()
+            srun = sp.add_run(f"【{s['stage']}】{s['date'] or '日期未标注'}　来源：{s['source_name']}")
+            self._style_run(srun, size=10, bold=True)
+            sp.paragraph_format.space_before = Pt(4)
+            sp.paragraph_format.space_after = Pt(2)
+            body = doc.add_paragraph()
+            body.paragraph_format.first_line_indent = Pt(21)
+            body_run = body.add_run(s["content"])
+            self._style_run(body_run, size=10.5)
+            link = doc.add_paragraph()
+            link_run = link.add_run("原文链接：")
+            self._style_run(link_run, size=9, color=_GREY)
+            self._add_hyperlink(link, s["url"], s["url"])
 
     def _add_divider(self, doc: Document) -> None:
         p = doc.add_paragraph()

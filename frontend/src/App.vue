@@ -3,7 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } 
 import echarts from './echarts'
 import type { EChartsType } from 'echarts/core'
 import { api } from './api'
-import type { FileItem, Health, HistoryDaily, Job, ParsedIntent, PipelineResult } from './types'
+import type { FileItem, Health, HistoryDaily, Job, ParsedIntent, PipelineResult, ProjectGroup } from './types'
 
 const EXAMPLES = [
   '最近3个月的上海充电桩招标信息都有哪些，请汇总后每天9:00发送给我',
@@ -172,9 +172,35 @@ function dismissSetup() {
 // 列表墙是首屏最大的噪声源：50 条一屏只能看到 9 行，默认只铺 12 行，其余折叠。
 const TABLE_PAGE = 12
 const tableExpanded = ref(false)
-const visibleItems = computed(() => {
-  const items = result.value?.items ?? []
-  return tableExpanded.value ? items : items.slice(0, TABLE_PAGE)
+// 读侧聚合视图：一项目一行，行内列各阶段。老后端没有 groups 字段时退回按条平铺
+const resultGroups = computed<ProjectGroup[]>(() => {
+  const r = result.value
+  if (!r) return []
+  if (r.groups) return r.groups
+  return r.items.map((n) => ({
+    key: n.fingerprint,
+    title: n.title,
+    count: 1,
+    has_new: n.is_new,
+    latest_date: n.publish_date,
+    sources: [n.source_name],
+    stages: [
+      {
+        title: n.title,
+        stage: '公告',
+        date: n.publish_date,
+        url: n.url,
+        fingerprint: n.fingerprint,
+        is_new: n.is_new,
+        source_name: n.source_name,
+        content: n.content,
+      },
+    ],
+  }))
+})
+const visibleGroups = computed(() => {
+  const groups = resultGroups.value
+  return tableExpanded.value ? groups : groups.slice(0, TABLE_PAGE)
 })
 const freshCount = computed(() => (result.value?.items ?? []).filter((n) => n.is_new).length)
 const dupCount = computed(() => (result.value?.items.length ?? 0) - freshCount.value)
@@ -603,7 +629,9 @@ function docUrl(path: string | null): string {
           <div class="kpi kpi-good" :title="result.doc_path ? '' : '本轮没有生成 Word，正文补抓不参与执行'">
             <b>{{ detailKpi }}</b><span>正文已补</span>
           </div>
-          <div class="kpi kpi-accent"><b>{{ result.items.length }}</b><span>本轮条目</span></div>
+          <div class="kpi kpi-accent" :title="`按条计 ${result.items.length} 条；同一项目的招标/更正/中标/见证书归并为一个项目`">
+            <b>{{ resultGroups.length }}</b><span>项目（{{ result.items.length }} 条）</span>
+          </div>
         </div>
 
         <div class="charts" v-if="result.items.length" :class="{ 'charts-single': ringDegraded }">
@@ -666,21 +694,48 @@ function docUrl(path: string | null): string {
 
         <table v-if="result.items.length">
           <thead>
-            <tr><th>标题</th><th class="col-src">来源</th><th class="col-date">发布日期</th><th class="col-state">状态</th></tr>
+            <tr><th>项目 / 标题</th><th class="col-src">来源</th><th class="col-date">最新日期</th><th class="col-state">状态</th></tr>
           </thead>
           <tbody>
-            <tr v-for="n in visibleItems" :key="n.fingerprint">
+            <tr v-for="g in visibleGroups" :key="g.key">
               <td>
-                <a :href="n.url" target="_blank" rel="noopener">{{ n.title }}</a>
-                <details>
+                <a :href="g.stages[0]?.url" target="_blank" rel="noopener">{{ g.title }}</a>
+                <template v-if="g.count > 1">
+                  <span class="tag tag-muted group-count">同项目 {{ g.count }} 条</span>
+                  <div class="stage-chips">
+                    <a
+                      v-for="s in g.stages"
+                      :key="s.fingerprint"
+                      class="stage-chip"
+                      :class="{ 'is-new': s.is_new }"
+                      :href="s.url"
+                      target="_blank"
+                      rel="noopener"
+                      :title="`${s.title}（${s.date || '日期未知'}）`"
+                    >
+                      <span class="stage-name">{{ s.stage }}</span>
+                      <span class="stage-date">{{ s.date ? s.date.slice(5) : '—' }}</span>
+                    </a>
+                  </div>
+                  <details>
+                    <summary><span class="chev" aria-hidden="true">▸</span>展开逐条摘要</summary>
+                    <div v-for="s in g.stages" :key="s.fingerprint" class="stage-detail">
+                      <p class="stage-detail-head">
+                        <b>{{ s.stage }}</b> · {{ s.date || '—' }} · {{ shortSource(s.source_name) }} · {{ s.title }}
+                      </p>
+                      <p class="content">{{ s.content }}</p>
+                    </div>
+                  </details>
+                </template>
+                <details v-else>
                   <summary><span class="chev" aria-hidden="true">▸</span>展开摘要</summary>
-                  <p class="content">{{ n.content }}</p>
+                  <p class="content">{{ g.stages[0]?.content }}</p>
                 </details>
               </td>
-              <td class="col-src" :title="n.source_name">{{ shortSource(n.source_name) }}</td>
-              <td class="col-date">{{ n.publish_date || '—' }}</td>
+              <td class="col-src" :title="g.sources.join('、')">{{ g.sources.map(shortSource).join(' / ') }}</td>
+              <td class="col-date">{{ g.latest_date || '—' }}</td>
               <td class="col-state">
-                <span class="tag" :class="n.is_new ? 'tag-ok' : 'tag-muted'">{{ n.is_new ? '新增' : '重复' }}</span>
+                <span class="tag" :class="g.has_new ? 'tag-ok' : 'tag-muted'">{{ g.has_new ? '新增' : '重复' }}</span>
               </td>
             </tr>
           </tbody>
@@ -693,11 +748,11 @@ function docUrl(path: string | null): string {
           <b>本轮无新增条目</b>
           <span>增量推送语义：见过的不再推，也不产空文档。</span>
         </div>
-        <p v-if="result.items.length > TABLE_PAGE" class="more">
+        <p v-if="resultGroups.length > TABLE_PAGE" class="more">
           <button class="btn btn-sm" @click="tableExpanded = !tableExpanded">
-            {{ tableExpanded ? '收起' : `展开全部 ${result.items.length} 条` }}
+            {{ tableExpanded ? '收起' : `展开全部 ${resultGroups.length} 个项目` }}
           </button>
-          <span class="muted-xs" v-if="!tableExpanded">当前显示前 {{ TABLE_PAGE }} 条</span>
+          <span class="muted-xs" v-if="!tableExpanded">当前显示前 {{ TABLE_PAGE }} 个项目（共 {{ result.items.length }} 条）</span>
         </p>
       </section>
     </div>

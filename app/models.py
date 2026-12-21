@@ -96,6 +96,9 @@ class PipelineResult:
     # 模型摘要：{overview, picks[{index,title,url,source_name,publish_date,why,risk}], model, ...}
     # 未启用/失败/无新增时为 None，前端据此隐藏摘要卡
     summary: dict[str, Any] | None = None
+    # 读侧聚合：同一项目的多条公告归成一组（见 app/pipeline/aggregate.py）。
+    # 只影响展示，不改 items 里的条数、指纹与推送口径。
+    groups: list[dict[str, Any]] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -113,4 +116,5 @@ class PipelineResult:
             "pushed_to": self.pushed_to,
             "summary": self.summary,
             "items": [n.to_dict() for n in self.items],
+            "groups": self.groups,
         }

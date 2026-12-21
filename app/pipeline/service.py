@@ -21,6 +21,7 @@ from app.docx_gen.generator import WordDocGenerator
 from app.intent.base import IntentParser
 from app.models import Notice, ParsedIntent, PipelineResult, RawNotice
 from app.pipeline.cleaner import RuleCleaner
+from app.pipeline.aggregate import group_notices
 from app.pipeline.dedup import SqliteFingerprintStore
 from app.schedule.scheduler import TaskScheduler
 
@@ -168,6 +169,8 @@ class PipelineService:
         result.fresh = len(fresh)
         result.deduplicated = len(all_notices) - len(fresh)
         result.items = all_notices
+        # 读侧聚合：同一项目的招标/更正/中标/见证书收成一组，只影响展示与文档分组
+        result.groups = group_notices(all_notices)
 
         # ---- 正文补抓：只对新增条目、只在本轮真出文档时做（没有落点就不白花时间）----
         if write_doc and fresh:
