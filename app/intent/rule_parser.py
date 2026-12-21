@@ -10,6 +10,7 @@ from __future__ import annotations
 import re
 from datetime import date, timedelta
 
+from app.common.tz import DEFAULT_TZ, today_in
 from app.config import DEFAULT_WINDOW_DAYS, SiteConfig
 from app.models import ParsedIntent
 
@@ -58,6 +59,9 @@ _WEEKDAY_CRON = {"日": "0", "天": "0", "一": "1", "二": "2", "三": "3", "�
 class RuleIntentParser:
     name = NAME
 
+    def __init__(self, tz: str = DEFAULT_TZ) -> None:
+        self._tz = tz
+
     def parse(self, query: str, available_sites: list[SiteConfig]) -> ParsedIntent:
         text = _normalize(query)
 
@@ -65,7 +69,8 @@ class RuleIntentParser:
         if frequency_text:
             text = text.replace(frequency_text, " ")
 
-        time_text, start_date, end_date = _extract_time(text)
+        # 「今天/本周/最近3个月」以配置时区的当天为基准，容器沿用系统 UTC 会把凌晨的请求算到前一天
+        time_text, start_date, end_date = _extract_time(text, today_in(self._tz))
         if time_text:
             text = text.replace(time_text, " ")
 
@@ -140,10 +145,9 @@ def _extract_frequency(text: str) -> tuple[str | None, str | None]:
 
 # ---------------------------------------------------------------- 时间
 
-def _extract_time(text: str) -> tuple[str | None, date, date]:
+def _extract_time(text: str, today: date | None = None) -> tuple[str | None, date, date]:
     """返回 (时间原文, 起始日, 截止日)。没有明确时间就给最近 90 天。"""
-
-    today = date.today()
+    today = today or today_in()
 
     m = re.search(r"(?:最近|近|过去)\s*(\d+|[一二三四五六七八九十]+)\s*个?\s*月", text)
     if m:

@@ -1,6 +1,6 @@
 /** 薄 API 层：统一解包 {success, message, data}，非 2xx 或 success=false 一律抛错。 */
 
-import type { FileItem, Health, HistoryDaily, Job, ParsedIntent, PipelineResult } from './types'
+import type { FileItem, Health, HistoryDaily, HistoryRecent, Job, ParsedIntent, PipelineResult } from './types'
 
 /** 推送测试返回结构：多渠道聚合，sent/errors 各自成列 */
 export interface PushTestResult {
@@ -41,6 +41,16 @@ export const api = {
   tasks: () => request<Job[]>('/api/tasks'),
 
   removeTask: (id: string) => request<null>(`/api/tasks/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+
+  pauseTask: (id: string) => post<Job>(`/api/tasks/${encodeURIComponent(id)}/pause`, {}),
+
+  resumeTask: (id: string) => post<Job>(`/api/tasks/${encodeURIComponent(id)}/resume`, {}),
+
+  runTask: (id: string) => post<PipelineResult>(`/api/tasks/${encodeURIComponent(id)}/run`, {}),
+
+  historyRecent: (limit = 12) => request<HistoryRecent[]>(`/api/history/recent?limit=${limit}`),
+
+  historyResult: (id: number) => request<PipelineResult>(`/api/history/recent/${id}`),
 
   files: () => request<FileItem[]>('/api/files'),
 

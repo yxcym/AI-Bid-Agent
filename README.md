@@ -67,7 +67,10 @@ app 容器以非 root 用户（`app`，uid 1000）运行。Linux 主机上若容
 | POST | `/api/intent/parse` | 只解析不抓取，调解析规则用 |
 | POST | `/api/pipeline/run` | 全链路：解析→抓取→清洗→去重→出Word→挂定时。上一轮未结束时返回`409` |
 | POST | `/api/fingerprints/clear` | 清空指纹库（演示“首次全量/二次增量”） |
-| GET/DELETE | `/api/tasks`、`/api/tasks/{id}` | 查看/删除定时任务 |
+| GET | `/api/tasks` | 查看定时任务（含 `cron`、`next_run`、`paused` 与上次运行摘要） |
+| POST | `/api/tasks/{id}/pause`、`/resume`、`/run` | 暂停 / 恢复 / 立即执行一个订阅任务 |
+| DELETE | `/api/tasks/{id}` | 删除定时任务 |
+| GET | `/api/history/recent`、`/api/history/recent/{run_id}` | 最近运行列表（含快照标记）/ 取某轮完整结果快照用于回看 |
 | GET | `/api/files`、`/api/files/{name}` | 列出/下载生成的Word |
 
 ## 当前进度与边界
@@ -81,6 +84,11 @@ app 容器以非 root 用户（`app`，uid 1000）运行。Linux 主机上若容
 - [x] Docker 双容器门禁部署（secrets 只读挂载、审计脚本）
 - [x] PyInstaller 单文件 exe（双击即用，无需 Python/Docker/Node）
 - [x] 运行历史趋势（`run_history` 表＋`/api/history/daily` 按天聚合补零＋前端折线卡，按 Asia/Shanghai 计日）
+- [x] 结果留存与历史回看（`run_history.result_json` 保存最近 100 轮完整结果快照；前端「最近运行」可点「回看」重新打开当轮结果卡，旧轮自动置空快照但保留计数）
+- [x] 订阅任务可管理（列表带频率、下次执行、上次运行；支持暂停 / 恢复 / 立即执行 / 删除；暂停态持久化到 `bid_job.paused`，重启后保持暂停；系统提醒任务不出现在用户列表且不可删除）
+- [x] 公告关键字段抽取（预算 / 投标截止 / 开标时间 / 采购人 / 采购方式：规则优先，抽不到留空；结果卡、Word、推送与摘要都带一行「关键信息」；ccgp 公告概要只追加在正文尾部供字段抽取，不挤占 Word 正文前段）
+- [x] 投标截止提醒（`config.yaml` 的 `reminder` 段：默认每天 08:30 检查未来 7/3/1 天内截止的项目，按通道去重写入 `deadline_reminder_log`，同一天同一通道只提醒一次；`/api/health` 返回 `reminder` 配置状态）
+- [x] 时区口径统一（`app/common/tz.py`：用户可见日期时间、「今天/本周」解析、摘要 prompt、邮件/群消息生成时间、定时与落库时间全部走 `config.schedule.timezone` 默认 `Asia/Shanghai`，修复容器 UTC 下时间慢 8 小时与凌晨日期算到前一天的问题）
 - [x] 演示模式（`app.demo_mode`：禁推送自测/清指纹/删任务/定时注册，前端显示只读药丸）
 - [x] Playwright 渲染引擎（`engine: playwright`，中国政府采购网已启用并实测过 WAF；exe 形态缺包自动降级为 warning）
 - [x] Basic Auth 局域网形态（`docker-compose.auth.yml`＋`nginx-auth.conf`）＋容器镜像离线包（590.3MB，另附前端产物包，见`release/离线包说明.md`）
@@ -134,7 +142,7 @@ app 容器以非 root 用户（`app`，uid 1000）运行。Linux 主机上若容
 
 ## 数据与留存
 
-存储用的是 **SQLite**（Python 标准库自带，没有独立的数据库服务进程）：整个库就是一个文件 `data/bidagent.db`，里面三张表——`bid_fingerprint`（指纹库）、`bid_job`（定时任务）、`run_history`（运行历史）。不需要装 MySQL／PostgreSQL，也不需要连库账号。
+存储用的是 **SQLite**（Python 标准库自带，没有独立的数据库服务进程）：整个库就是一个文件 `data/bidagent.db`，里面四张表——`bid_fingerprint`（指纹库）、`bid_job`（定时任务，含暂停态）、`run_history`（运行历史与最近 100 轮结果快照）、`deadline_reminder_log`（截止提醒去重账本）。不需要装 MySQL／PostgreSQL，也不需要连库账号。
 
 运行一阵之后本机只会多三样东西，规则写清楚，免得靠猜：
 
@@ -149,7 +157,7 @@ app 容器以非 root 用户（`app`，uid 1000）运行。Linux 主机上若容
 ## 开发与测试
 
 ```powershell
-# 后端单测（189 项，全程假客户端：不启浏览器、不碰外网）
+# 后端单测（205 项，全程假客户端：不启浏览器、不碰外网）
 .venv\Scripts\python.exe -m pytest tests -q
 
 # 前端类型检查（含 .vue）与构建

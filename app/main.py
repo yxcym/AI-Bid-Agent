@@ -9,6 +9,7 @@ from __future__ import annotations
 import logging
 import sys
 from contextlib import asynccontextmanager
+from datetime import timedelta
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
@@ -19,6 +20,7 @@ from fastapi.staticfiles import StaticFiles
 from app import __version__
 from app.api.routes import router
 from app.common.errors import BizException, BusyException
+from app.common.tz import today_in
 from app.config import (
     BASE_DIR,
     RESOURCE_ROOT,
@@ -36,6 +38,7 @@ from app.intent.rule_parser import RuleIntentParser
 from app.pipeline.cleaner import RuleCleaner
 from app.pipeline.dedup import SqliteFingerprintStore
 from app.pipeline.history import SqliteRunHistory
+from app.pipeline.fields import brief_fields
 from app.pipeline.service import PipelineService
 from app.push.emailer import EmailPusher
 from app.push.webhook import WebhookPusher
@@ -86,8 +89,8 @@ class AppContext:
         self.parser: IntentParser = self._build_parser(config)
         self.crawler = build_crawler(config)
         self.cleaner = RuleCleaner(config)
-        self.dedup = SqliteFingerprintStore(config.db_path())
-        self.jobstore = SqliteJobStore(config.db_path())
+        self.dedup = SqliteFingerprintStore(config.db_path(), tz=config.schedule.timezone)
+        self.jobstore = SqliteJobStore(config.db_path(), tz=config.schedule.timezone)
         self.docgen = WordDocGenerator(config)
         self.scheduler = TaskScheduler(config, self.jobstore)
         self.pusher = EmailPusher(config)
@@ -108,21 +111,76 @@ class AppContext:
             history=self.history,
         )
         self.scheduler.bind(self._run_scheduled)
+        if config.schedule.enabled and config.reminder.enabled:
+            self.scheduler.add_reminder_job(
+                self._send_deadline_reminders, config.reminder.hour, config.reminder.minute
+            )
 
     @staticmethod
     def _build_parser(config: AppConfig) -> IntentParser:
+        tz = config.schedule.timezone
         if config.intent.parser == "hybrid":
-            llm = LlmIntentParser(config.intent.llm)
+            llm = LlmIntentParser(config.intent.llm, tz=tz)
             if not llm.enabled():
                 log.warning("intent.parser=hybrid 但未配置 LLM key（BIDAGENT_LLM_API_KEY 或 secrets.yaml intent.llm.api_key），当前等效 rule")
             # 无 key 时 HybridIntentParser 自身会退化为纯规则并改名 hybrid(no-llm)，health 可见
-            return HybridIntentParser(llm=llm)
+            return HybridIntentParser(llm=llm, tz=tz)
         if config.intent.parser == "llm":
-            llm = LlmIntentParser(config.intent.llm)
+            llm = LlmIntentParser(config.intent.llm, tz=tz)
             if llm.enabled():
                 return llm
             log.warning("intent.parser=llm 但未配置 BIDAGENT_LLM_API_KEY，自动回退 rule")
-        return RuleIntentParser()
+        return RuleIntentParser(tz=tz)
+
+    def _send_deadline_reminders(self) -> None:
+        """每天检查已见公告的投标截止日，按 T-7/T-3/T-1 提醒一次（同天同通道去重）。"""
+        cfg = self.config.reminder
+        if not cfg.enabled:
+            return
+        today = today_in(self.config.schedule.timezone)
+        wanted = set(cfg.days_before)
+        if not wanted:
+            return
+        try:
+            rows = self.dedup.upcoming_deadlines(today, today + timedelta(days=max(wanted)))
+        except Exception:
+            log.exception("读取截止提醒数据失败")
+            return
+        items = []
+        for r in rows:
+            days = (r["deadline_date"] - today).days
+            if days in wanted:
+                items.append((days, r))
+        if not items:
+            return
+        # 每个推送入口各自去重：邮件失败不影响群机器人收到，重启也不会重复轰炸同一天
+        for pusher, channel in ((self.pusher, "email"), (self.webhook, "webhook")):
+            if not getattr(pusher, "enabled", False):
+                continue
+            send_alert = getattr(pusher, "send_alert", None)
+            if send_alert is None:
+                continue
+            chosen = [
+                (days, r)
+                for days, r in items
+                if self.dedup.claim_reminder(r["fingerprint"], days, today.isoformat(), channel)
+            ]
+            if not chosen:
+                continue
+            chosen.sort(key=lambda x: (x[1]["deadline_date"], x[1]["title"]))
+            lines = ["以下公告即将到投标截止时间，请留意："]
+            for days, r in chosen:
+                fields = r["fields"]
+                lines.append(f"· 还有 {days} 天截止：{r['title']}")
+                brief = brief_fields(fields)
+                if brief:
+                    lines.append(f"  {brief}")
+                lines.append(f"  来源：{r['source'] or '—'}")
+                lines.append(f"  链接：{r['url']}")
+            try:
+                send_alert("投标截止提醒", "\n".join(lines))
+            except Exception as exc:
+                log.warning("截止提醒发送失败(%s): %s", channel, exc)
 
     def _run_scheduled(self, query: str) -> None:
         """定时触发的入口：跑一轮但不再注册新任务（否则自己套自己）。"""

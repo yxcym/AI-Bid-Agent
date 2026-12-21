@@ -333,6 +333,12 @@ body {
   border-color: var(--line);
 }
 
+.tag-fail {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 7%, var(--surface));
+  border-color: color-mix(in srgb, var(--accent) 28%, var(--surface));
+}
+
 .tag-click {
   cursor: pointer;
   user-select: none;
@@ -1423,6 +1429,181 @@ code {
   font-size: var(--fs-xs);
   color: var(--ink-3);
   line-height: 1.6;
+}
+
+.panel-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+/* ---------------- 关键字段与截止提醒 ---------------- */
+
+.deadline-chip {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-size: var(--fs-xs);
+  line-height: 18px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.deadline-chip.urgent {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--surface));
+  background: color-mix(in srgb, var(--accent) 9%, var(--surface));
+  color: var(--accent-deep);
+  font-weight: 600;
+}
+
+.deadline-chip.expired {
+  color: var(--ink-3);
+  text-decoration: line-through;
+}
+
+.field-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 4px 0 6px;
+}
+
+.field-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  padding: 1px 6px;
+  border: 1px solid var(--line-soft);
+  border-radius: 2px;
+  background: var(--surface);
+  color: var(--ink-2);
+  font-size: var(--fs-xs);
+  line-height: 18px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.field-chip i {
+  font-style: normal;
+  color: var(--ink-3);
+}
+
+.field-chip.is-empty {
+  border-style: dashed;
+  background: transparent;
+  color: var(--ink-3);
+}
+
+/* ---------------- 定时任务操作 ---------------- */
+
+.task-actions {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+}
+
+.task-paused td {
+  background: color-mix(in srgb, var(--surface-2) 55%, transparent);
+}
+
+.task-cron {
+  font-size: var(--fs-xs);
+  color: var(--ink-3);
+}
+
+.task-flag {
+  margin-left: 6px;
+}
+
+.task-last {
+  display: block;
+  margin-top: 2px;
+}
+
+.seal-stamp.archived {
+  opacity: 0.72;
+}
+
+/* 最近运行卡片：查询是主信息，小屏隐藏「查询」标签 */
+@media (max-width: 640px) {
+  .panel-recent thead,
+  .panel-tasks thead {
+    display: none;
+  }
+
+  .panel-recent table,
+  .panel-recent tbody,
+  .panel-recent tr,
+  .panel-recent td,
+  .panel-tasks table,
+  .panel-tasks tbody,
+  .panel-tasks tr,
+  .panel-tasks td {
+    display: block;
+    width: 100%;
+  }
+
+  .panel-recent tr,
+  .panel-tasks tr {
+    padding: 10px 0;
+    border-bottom: 1px solid var(--line-soft);
+  }
+
+  .panel-recent td,
+  .panel-tasks td {
+    border: none;
+    padding: 3px 0;
+    white-space: normal;
+    text-align: left;
+  }
+
+  .panel-recent td::before,
+  .panel-tasks td::before {
+    content: attr(data-label);
+    display: inline-block;
+    min-width: 58px;
+    color: var(--ink-3);
+    font-size: var(--fs-xs);
+    margin-right: 6px;
+  }
+
+  .panel-recent td[data-label=""]::before,
+  .panel-tasks td[data-label=""]::before,
+  .panel-recent td:first-child::before,
+  .panel-tasks td:first-child::before {
+    display: none;
+  }
+
+  .panel-recent td.recent-query,
+  .panel-tasks td.task-query {
+    font-weight: 600;
+    margin-bottom: 2px;
+  }
+
+  .panel-recent td.col-state,
+  .panel-recent td.col-date,
+  .panel-tasks td {
+    width: auto;
+  }
+
+  .panel-recent td:last-child,
+  .panel-tasks td:last-child {
+    margin-top: 6px;
+  }
+
+  .task-actions {
+    flex-wrap: wrap;
+  }
 }
 
 /* ---------------- 响应式 ---------------- */

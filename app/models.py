@@ -65,6 +65,8 @@ class Notice:
     content: str
     fingerprint: str = ""
     is_new: bool = True
+    # 规则抽取的关键字段：budget/deadline/open_time/buyer/method，抽不到就没有该键
+    fields: dict[str, str] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)

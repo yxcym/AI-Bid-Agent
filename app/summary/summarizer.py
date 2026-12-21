@@ -23,8 +23,10 @@ from datetime import date
 
 import httpx
 
+from app.common.tz import today_in
 from app.config import AppConfig, LlmSection
 from app.models import Notice, ParsedIntent
+from app.pipeline.fields import brief_fields
 
 log = logging.getLogger(__name__)
 
@@ -81,6 +83,7 @@ class NoticeSummarizer:
             or base.model
         )
         self.timeout = self._cfg.timeout_seconds or base.timeout_seconds
+        self._tz = config.schedule.timezone
 
     def enabled(self) -> bool:
         return bool(self._cfg.enabled and self.api_key)
@@ -103,17 +106,19 @@ class NoticeSummarizer:
         lines = []
         for i, n in enumerate(notices, start=1):
             body = re.sub(r"\s+", " ", (n.content or "").strip())[:_CONTENT_IN_PROMPT]
+            key = brief_fields(n.fields)
             lines.append(
                 f"[{i}] 标题：{n.title}\n"
                 f"    来源：{n.source_name}　日期：{n.publish_date or '未标注'}\n"
-                f"    节选：{body or '（无正文）'}"
+                + (f"    关键字段：{key}\n" if key else "")
+                + f"    节选：{body or '（无正文）'}"
             )
         return "\n".join(lines)
 
     def _call(self, intent: ParsedIntent, notices: list[Notice]) -> dict:
         url = self.base_url.rstrip("/") + "/chat/completions"
         system = _PROMPT_TEMPLATE.format(
-            today=date.today().isoformat(),
+            today=today_in(self._tz).isoformat(),
             count=len(notices),
             max_picks=self._cfg.max_picks,
             items=self._items_block(notices),

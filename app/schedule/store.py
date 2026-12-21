@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import sqlite3
 from datetime import datetime
+from app.common.tz import DEFAULT_TZ, now_in
 from pathlib import Path
 
 SCHEMA = """
@@ -16,15 +17,17 @@ CREATE TABLE IF NOT EXISTS bid_job (
     job_id     TEXT PRIMARY KEY,
     query      TEXT NOT NULL,
     cron       TEXT NOT NULL,
-    created_at TEXT NOT NULL
+    created_at TEXT NOT NULL,
+    paused     INTEGER NOT NULL DEFAULT 0
 );
 """
 
 
 class SqliteJobStore:
-    def __init__(self, db_path: Path) -> None:
+    def __init__(self, db_path: Path, tz: str = DEFAULT_TZ) -> None:
         db_path.parent.mkdir(parents=True, exist_ok=True)
         self._path = str(db_path)
+        self._tz = tz
         self._init_schema()
 
     def save(self, job_id: str, query: str, cron: str) -> None:
@@ -32,7 +35,7 @@ class SqliteJobStore:
             conn.execute(
                 "INSERT OR REPLACE INTO bid_job (job_id, query, cron, created_at) "
                 "VALUES (?, ?, ?, ?)",
-                (job_id, query, cron, datetime.now().isoformat(timespec="seconds")),
+                (job_id, query, cron, now_in(self._tz).isoformat(timespec="seconds")),
             )
 
     def delete(self, job_id: str) -> bool:
@@ -45,11 +48,23 @@ class SqliteJobStore:
             cur = conn.execute("SELECT job_id, query, cron FROM bid_job ORDER BY created_at")
             return [(r["job_id"], r["query"], r["cron"]) for r in cur.fetchall()]
 
+    def set_paused(self, job_id: str, paused: bool) -> None:
+        with self._connect() as conn, conn:
+            conn.execute("UPDATE bid_job SET paused = ? WHERE job_id = ?", (int(paused), job_id))
+
+    def paused_ids(self) -> set[str]:
+        with self._connect() as conn:
+            rows = conn.execute("SELECT job_id FROM bid_job WHERE paused = 1").fetchall()
+            return {r["job_id"] for r in rows}
+
     def _connect(self) -> sqlite3.Connection:
         conn = sqlite3.connect(self._path, timeout=10)
         conn.row_factory = sqlite3.Row
         return conn
 
     def _init_schema(self) -> None:
-        with self._connect() as conn:
+        with self._connect() as conn, conn:
             conn.executescript(SCHEMA)
+            have = {r["name"] for r in conn.execute("PRAGMA table_info(bid_job)")}
+            if "paused" not in have:
+                conn.execute("ALTER TABLE bid_job ADD COLUMN paused INTEGER NOT NULL DEFAULT 0")

@@ -30,14 +30,15 @@ CREATE TABLE IF NOT EXISTS run_history (
     parser      TEXT,
     warnings    INTEGER,
     status      TEXT,
-    error       TEXT
+    error       TEXT,
+    result_json TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_run_history_date ON run_history(run_date);
 """
 
 # 老库补列：CREATE TABLE IF NOT EXISTS 只建表不改表，已有的库不会自动长出新列，
 # 所以这里按 PRAGMA 逐列比对后 ALTER。必须幂等——每次启动都会走一遍。
-_ADDED_COLUMNS = (("status", "TEXT"), ("error", "TEXT"))
+_ADDED_COLUMNS = (("status", "TEXT"), ("error", "TEXT"), ("result_json", "TEXT"))
 
 # 历史上限：只为「最近有没有在失败」服务，不需要无限期。
 _TRAILING_SCAN = 50
@@ -65,13 +66,17 @@ class SqliteRunHistory:
         warnings: int,
         status: str = "ok",
         error: str | None = None,
+        result: dict | None = None,
     ) -> None:
+        import json
+
         now = datetime.now(self._tz)
+        payload = json.dumps(result, ensure_ascii=False) if result is not None else None
         with self._connect() as conn:
             conn.execute(
                 "INSERT INTO run_history (ts, run_date, query, keyword, region, fetched, fresh, "
-                "deduplicated, has_doc, parser, warnings, status, error) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "deduplicated, has_doc, parser, warnings, status, error, result_json) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     now.isoformat(timespec="seconds"),
                     now.date().isoformat(),
@@ -86,7 +91,13 @@ class SqliteRunHistory:
                     warnings,
                     status,
                     (error or "")[:300] or None,
+                    payload,
                 ),
+            )
+            # 只保留最近 100 轮的完整快照，更早的计数仍在，结果 JSON 置空防库无限膨胀
+            conn.execute(
+                "UPDATE run_history SET result_json = NULL WHERE result_json IS NOT NULL "
+                "AND id < (SELECT COALESCE(MAX(id), 0) FROM run_history) - 100"
             )
 
     def daily(self, days: int = 14) -> list[dict]:
@@ -124,11 +135,36 @@ class SqliteRunHistory:
     def recent(self, limit: int = 20) -> list[dict]:
         with self._connect() as conn:
             rows = conn.execute(
-                "SELECT ts, query, keyword, fetched, fresh, deduplicated, has_doc, parser, warnings, "
-                "status, error FROM run_history ORDER BY id DESC LIMIT ?",
+                "SELECT id, ts, query, keyword, fetched, fresh, deduplicated, has_doc, parser, warnings, "
+                "status, error, (result_json IS NOT NULL) AS has_result "
+                "FROM run_history ORDER BY id DESC LIMIT ?",
                 (max(1, min(limit, 100)),),
             ).fetchall()
         return [dict(r) for r in rows]
+
+    def get_result(self, run_id: int) -> dict | None:
+        """按运行记录 ID 取回完整结果快照；没有快照或已过期返回 None。"""
+        import json
+
+        with self._connect() as conn:
+            row = conn.execute("SELECT result_json FROM run_history WHERE id = ?", (run_id,)).fetchone()
+        if not row or not row["result_json"]:
+            return None
+        try:
+            return json.loads(row["result_json"])
+        except ValueError:
+            return None
+
+    def latest_for_query(self, query: str) -> dict | None:
+        """某个订阅（按原话精确匹配）最近一轮的结果摘要。"""
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT id, ts, fetched, fresh, has_doc, warnings, status, error, "
+                "(result_json IS NOT NULL) AS has_result "
+                "FROM run_history WHERE query = ? ORDER BY id DESC LIMIT 1",
+                (query,),
+            ).fetchone()
+        return dict(row) if row else None
 
     def latest(self) -> dict | None:
         """最近一次运行——界面上「昨天到底跑没跑、跑成什么样」就靠这一条。"""

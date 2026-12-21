@@ -13,6 +13,7 @@ from __future__ import annotations
 import sqlite3
 from contextlib import closing
 from datetime import datetime
+from app.common.tz import DEFAULT_TZ, now_in
 from pathlib import Path
 
 SCHEMA = """
@@ -23,13 +24,28 @@ CREATE TABLE IF NOT EXISTS bid_fingerprint (
     source      TEXT,
     first_seen  TEXT
 );
+CREATE TABLE IF NOT EXISTS deadline_reminder_log (
+    fingerprint TEXT NOT NULL,
+    days_left   INTEGER NOT NULL,
+    sent_date   TEXT NOT NULL,
+    channel     TEXT NOT NULL,
+    PRIMARY KEY (fingerprint, days_left, sent_date, channel)
+);
 """
+
+# 老库补列：存最近一次抓到的正文与关键字段，供截止提醒跨轮读取
+_ADDED_COLUMNS = (
+    ("publish_date", "TEXT"),
+    ("content", "TEXT"),
+    ("fields_json", "TEXT"),
+)
 
 
 class SqliteFingerprintStore:
-    def __init__(self, db_path: Path) -> None:
+    def __init__(self, db_path: Path, tz: str = DEFAULT_TZ) -> None:
         db_path.parent.mkdir(parents=True, exist_ok=True)
         self._path = str(db_path)
+        self._tz = tz
         self._init_schema()
 
     def add(self, fp: str, title: str, url: str, source: str) -> bool:
@@ -44,7 +60,7 @@ class SqliteFingerprintStore:
             cur = conn.execute(
                 "INSERT OR IGNORE INTO bid_fingerprint (fingerprint, title, url, source, first_seen) "
                 "VALUES (?, ?, ?, ?, ?)",
-                (fp, title, url, source, datetime.now().isoformat(timespec="seconds")),
+                (fp, title, url, source, now_in(self._tz).isoformat(timespec="seconds")),
             )
             return cur.rowcount == 1
 
@@ -52,6 +68,70 @@ class SqliteFingerprintStore:
         with closing(self._connect()) as conn:
             cur = conn.execute("SELECT COUNT(1) FROM bid_fingerprint")
             return int(cur.fetchone()[0])
+
+    def update_meta(
+        self,
+        fingerprint: str,
+        publish_date: str,
+        content: str,
+        fields: dict[str, str],
+    ) -> None:
+        """正文补抓与字段抽取完成后回填，供截止提醒跨轮读取。"""
+        import json
+
+        with closing(self._connect()) as conn, conn:
+            conn.execute(
+                "UPDATE bid_fingerprint SET publish_date = ?, content = ?, fields_json = ? "
+                "WHERE fingerprint = ?",
+                (publish_date or "", content or "", json.dumps(fields or {}, ensure_ascii=False), fingerprint),
+            )
+
+    def upcoming_deadlines(
+        self, start: "date", end: "date"
+    ) -> list[dict]:
+        """取截止日期落在 [start, end] 的已见公告（跨轮持久化在指纹表里）。"""
+        import json
+        from datetime import date as _date
+
+        out: list[dict] = []
+        with closing(self._connect()) as conn:
+            rows = conn.execute(
+                "SELECT fingerprint, title, url, source, publish_date, fields_json "
+                "FROM bid_fingerprint WHERE fields_json IS NOT NULL AND fields_json LIKE '%\"deadline\"%'"
+            ).fetchall()
+        for r in rows:
+            try:
+                fields = json.loads(r["fields_json"] or "{}")
+            except ValueError:
+                continue
+            raw = str(fields.get("deadline") or "")[:10]
+            try:
+                d = _date.fromisoformat(raw)
+            except ValueError:
+                continue
+            if start <= d <= end:
+                out.append(
+                    {
+                        "fingerprint": r["fingerprint"],
+                        "title": r["title"],
+                        "url": r["url"],
+                        "source": r["source"],
+                        "publish_date": r["publish_date"] or "",
+                        "fields": fields,
+                        "deadline_date": d,
+                    }
+                )
+        return out
+
+    def claim_reminder(self, fingerprint: str, days_left: int, sent_date: str, channel: str) -> bool:
+        """同一条公告、同一档提醒、同一天、同一通道只发一次（重启不重发）。"""
+        with closing(self._connect()) as conn, conn:
+            cur = conn.execute(
+                "INSERT OR IGNORE INTO deadline_reminder_log (fingerprint, days_left, sent_date, channel) "
+                "VALUES (?, ?, ?, ?)",
+                (fingerprint, days_left, sent_date, channel),
+            )
+            return cur.rowcount == 1
 
     def clear(self) -> int:
         """清空指纹库。演示“首次全量 vs 二次增量”时用。"""
@@ -71,3 +151,7 @@ class SqliteFingerprintStore:
         # `with conn` 只管提交/回滚、不关连接；外面再套 closing，长跑进程才不会攒句柄
         with closing(self._connect()) as conn, conn:
             conn.executescript(SCHEMA)
+            have = {r["name"] for r in conn.execute("PRAGMA table_info(bid_fingerprint)")}
+            for name, decl in _ADDED_COLUMNS:
+                if name not in have:
+                    conn.execute(f"ALTER TABLE bid_fingerprint ADD COLUMN {name} {decl}")

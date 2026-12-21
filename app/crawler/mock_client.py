@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 
+from app.common.tz import today_in
 from app.config import AppConfig, SiteConfig
 from app.models import ParsedIntent, RawNotice
 
@@ -37,13 +38,13 @@ class MockCrawlerClient:
 
         region = intent.region or ""
         keyword = intent.keyword or "招标"
-        today = date.today()
+        today = today_in(self._config.schedule.timezone)
 
         notices: list[RawNotice] = []
         for i, tpl in enumerate(_TEMPLATES):
             title = tpl.format(region=region, keyword=keyword)
             publish = today - timedelta(days=i * 7 + 2)
-            body = " ".join(
+            body = "\n".join(
                 [
                     f"项目名称：{title}。",
                     f"采购单位：{region or '某'}市公共资源交易中心。",

@@ -72,6 +72,9 @@ class SiteConfig(BaseModel):
     engine: str = "http"
     # 详情页正文容器的 CSS 选择器；留空则走通用抽取（常见命名 → 文本密度 → body 兜底）
     detail_selector: str = ""
+    # 可选的公告概要区选择器：只把「预算/采购人」等元数据追加到正文末尾供字段抽取，
+    # 不占用 Word 展示的正文前段（例：ccgp 的 div.vF_detail_main 含公告概要表）
+    detail_meta_selector: str = ""
     # 响应形态：html = 服务端直出网页（bs4 选择器）；json = AJAX 接口（字段映射）
     data_format: str = "html"
     # ---- html 模式 ----
@@ -186,6 +189,15 @@ class PushSection(BaseModel):
     dingtalk: WebhookChannelSection = Field(default_factory=WebhookChannelSection)
 
 
+class ReminderSection(BaseModel):
+    """投标截止提醒：每天定时检查已见公告，按配置的提前天数通过已有推送渠道提醒一次。"""
+
+    enabled: bool = True
+    hour: int = 8
+    minute: int = 30
+    days_before: list[int] = Field(default_factory=lambda: [7, 3, 1])
+
+
 class SummarySection(BaseModel):
     """新增条目的模型摘要。凭据沿用 intent.llm；这里的三个凭据字段留空即沿用，
     只有想「解析用便宜模型、摘要用强模型」时才需要填。"""
@@ -206,6 +218,7 @@ class AppConfig(BaseModel):
     doc: DocSection = Field(default_factory=DocSection)
     schedule: ScheduleSection = Field(default_factory=ScheduleSection)
     push: PushSection = Field(default_factory=PushSection)
+    reminder: ReminderSection = Field(default_factory=ReminderSection)
     summary: SummarySection = Field(default_factory=SummarySection)
 
     # ---- 路径解析：配置里写相对路径，统一落到项目根下 ----

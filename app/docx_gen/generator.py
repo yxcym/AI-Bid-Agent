@@ -26,6 +26,7 @@ from docx.shared import Pt, RGBColor
 from app.config import AppConfig
 from app.models import Notice, ParsedIntent
 from app.pipeline.aggregate import group_notices
+from app.pipeline.fields import FIELD_LABELS
 
 _ILLEGAL_FILENAME = re.compile(r'[\\/:*?"<>|\s]+')
 _LINK_COLOR = RGBColor(0x1F, 0x4E, 0x79)
@@ -208,6 +209,7 @@ class WordDocGenerator:
             meta_run = meta.add_run(f"来源：{s['source_name']}　发布日期：{s['date'] or '未标注'}")
             self._style_run(meta_run, size=9, color=_GREY)
             meta.paragraph_format.space_after = Pt(3)
+            self._add_fields_line(doc, s.get("fields") or {})
             body = doc.add_paragraph()
             body.paragraph_format.first_line_indent = Pt(21)
             body_run = body.add_run(s["content"])
@@ -230,6 +232,7 @@ class WordDocGenerator:
             self._style_run(srun, size=10, bold=True)
             sp.paragraph_format.space_before = Pt(4)
             sp.paragraph_format.space_after = Pt(2)
+            self._add_fields_line(doc, s.get("fields") or {})
             body = doc.add_paragraph()
             body.paragraph_format.first_line_indent = Pt(21)
             body_run = body.add_run(s["content"])
@@ -238,6 +241,20 @@ class WordDocGenerator:
             link_run = link.add_run("原文链接：")
             self._style_run(link_run, size=9, color=_GREY)
             self._add_hyperlink(link, s["url"], s["url"])
+
+    def _add_fields_line(self, doc: Document, fields: dict) -> None:
+        """把规则抽到的关键字段排在正文前；一个都没抽到就不占一行。"""
+        parts = []
+        for key, label in FIELD_LABELS.items():
+            value = str((fields or {}).get(key) or "").strip()
+            if value:
+                parts.append(f"{label}：{value}")
+        if not parts:
+            return
+        p = doc.add_paragraph()
+        run = p.add_run("关键信息：" + "　｜　".join(parts))
+        self._style_run(run, size=9, color=_GREY)
+        p.paragraph_format.space_after = Pt(4)
 
     def _add_divider(self, doc: Document) -> None:
         p = doc.add_paragraph()

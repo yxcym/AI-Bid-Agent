@@ -24,8 +24,10 @@ from datetime import datetime
 
 import httpx
 
+from app.common.tz import DEFAULT_TZ, now_in
 from app.config import WebhookChannelSection
 from app.models import Notice, ParsedIntent
+from app.pipeline.fields import brief_fields
 
 log = logging.getLogger(__name__)
 
@@ -76,9 +78,10 @@ def merge_query(url: str, query: dict) -> str:
 class WebhookChannel:
     """一个群机器人通道。kind 决定协议，其余配置通用。"""
 
-    def __init__(self, kind: str, cfg: WebhookChannelSection) -> None:
+    def __init__(self, kind: str, cfg: WebhookChannelSection, tz: str = DEFAULT_TZ) -> None:
         self.kind = kind  # feishu | dingtalk
         self._cfg = cfg
+        self._tz = tz
 
     @property
     def label(self) -> str:
@@ -114,12 +117,14 @@ class WebhookChannel:
         lines += [
             f"检索原话：{intent.raw_query}",
             f"关键词：{intent.keyword or '—'}　区域：{intent.region or '不限'}　时间：{intent.time_range_text or '不限'}",
-            f"本轮新增：{len(fresh)} 条　生成时间：{datetime.now().strftime('%Y-%m-%d %H:%M')}",
+            f"本轮新增：{len(fresh)} 条　生成时间：{now_in(self._tz):%Y-%m-%d %H:%M}",
             "",
         ]
         for i, n in enumerate(fresh[: c.max_items_in_digest], 1):
             lines.append(f"{i}. {n.title}")
             lines.append(f"   {n.publish_date or '—'} · {n.source_name}")
+            if brief_fields(n.fields):
+                lines.append(f"   {brief_fields(n.fields)}")
             lines.append(f"   {n.url}")
         if len(fresh) > c.max_items_in_digest:
             lines.append(f"…… 另有 {len(fresh) - c.max_items_in_digest} 条，完整明细见推送的 Word 文档")
@@ -236,9 +241,10 @@ class WebhookPusher:
     """按配置装配 0-2 个通道。enabled 为真才参与流水线推送。"""
 
     def __init__(self, config) -> None:
+        tz = config.schedule.timezone
         self.channels = [
-            WebhookChannel("feishu", config.push.feishu),
-            WebhookChannel("dingtalk", config.push.dingtalk),
+            WebhookChannel("feishu", config.push.feishu, tz=tz),
+            WebhookChannel("dingtalk", config.push.dingtalk, tz=tz),
         ]
 
     @property

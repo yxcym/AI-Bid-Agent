@@ -134,6 +134,7 @@ def group_notices(notices: list[Notice]) -> list[dict[str, Any]]:
                         "is_new": n.is_new,
                         "source_name": n.source_name,
                         "content": n.content,
+                        "fields": dict(n.fields),
                     }
                     for n in ordered
                 ],

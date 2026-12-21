@@ -15,7 +15,7 @@ import time
 
 from app.config import AppConfig, SiteConfig
 from app.crawler.base import CrawlError, PlaywrightUnavailableError
-from app.crawler.extract import extract_main_text
+from app.crawler.extract import extract_detail
 from app.crawler.http_client import HttpCrawlerClient
 from app.models import ParsedIntent, RawNotice
 
@@ -134,7 +134,9 @@ class PlaywrightCrawlerClient(HttpCrawlerClient):
                         if resp is None or resp.status >= 400:
                             continue
                         page.wait_for_timeout(600)
-                        text = extract_main_text(page.content(), site.detail_selector, cfg.detail_max_chars)
+                        text = extract_detail(
+                            page.content(), site.detail_selector, cfg.detail_max_chars, site.detail_meta_selector
+                        )
                         if text and len(text) > len(notice.content):
                             notice.content = text
                             done.append(notice.url)

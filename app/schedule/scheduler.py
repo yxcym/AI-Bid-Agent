@@ -18,6 +18,7 @@ from typing import Callable
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.cron import CronTrigger
 
+from app.common.tz import DEFAULT_TZ, now_in
 from app.common.errors import BizException
 from app.config import AppConfig
 from app.schedule.store import SqliteJobStore
@@ -27,6 +28,9 @@ log = logging.getLogger(__name__)
 # 标准 cron 周日=0，APScheduler 用 mon..sun 名称，这里显式映射，避免歧义
 _DOW = {"0": "sun", "1": "mon", "2": "tue", "3": "wed", "4": "thu", "5": "fri", "6": "sat", "7": "sun"}
 
+# 系统内置任务（截止提醒）不进用户任务表，也不落 bid_job；用户接口看不到也删不掉
+SYSTEM_PREFIX = "sys-"
+
 
 class TaskScheduler:
     def __init__(self, config: AppConfig, store: SqliteJobStore | None = None) -> None:
@@ -34,6 +38,8 @@ class TaskScheduler:
         self._store = store
         self._scheduler = BackgroundScheduler(timezone=config.schedule.timezone)
         self._job_func: Callable[[str], None] | None = None
+        # APScheduler 会把 kwargs 当参数传给任务函数，不能塞 cron；cron 只用于展示，进程内记一份
+        self._crons: dict[str, str] = {}
 
     def bind(self, job_func: Callable[[str], None]) -> None:
         self._job_func = job_func
@@ -58,43 +64,96 @@ class TaskScheduler:
             self._store.save(job_id, query, cron)
         return job_id
 
+    def add_reminder_job(self, func: Callable[[], None], hour: int = 8, minute: int = 30) -> str:
+        """每天固定时刻跑一次的系统任务（投标截止提醒）。不落库、不出现在用户任务列表。"""
+        job_id = SYSTEM_PREFIX + "deadline-reminder"
+        self._scheduler.add_job(
+            func,
+            trigger=CronTrigger(hour=hour, minute=minute, timezone=self._config.schedule.timezone),
+            id=job_id,
+            name="投标截止提醒",
+            replace_existing=True,
+            coalesce=True,
+            max_instances=1,
+            misfire_grace_time=300,
+        )
+        return job_id
+
     def restore(self) -> int:
         """进程启动后重放落盘任务。返回恢复条数；单条失败只记日志，不拖垮其余。"""
         if not self._config.schedule.enabled or self._store is None or self._job_func is None:
             return 0
         restored = 0
+        paused = self._store.paused_ids()
         for job_id, query, cron in self._store.all():
             try:
                 self._register(job_id, query, cron)
+                if job_id in paused:
+                    self._scheduler.pause_job(job_id)
                 restored += 1
             except Exception:
                 log.exception("定时任务恢复失败 job=%s query=%s", job_id, query)
         return restored
 
     def list_jobs(self) -> list[dict]:
-        return [
-            {
-                "id": job.id,
-                "query": job.args[0] if job.args else "",
-                "next_run": job.next_run_time.isoformat() if job.next_run_time else None,
-            }
-            for job in self._scheduler.get_jobs()
-        ]
+        out = []
+        for job in self._scheduler.get_jobs():
+            if job.id.startswith(SYSTEM_PREFIX):
+                continue
+            paused = job.next_run_time is None
+            out.append(
+                {
+                    "id": job.id,
+                    "query": job.args[0] if job.args else "",
+                    "cron": self._crons.get(job.id, ""),
+                    "next_run": job.next_run_time.isoformat() if job.next_run_time else None,
+                    "paused": paused,
+                }
+            )
+        return out
+
+    def pause(self, job_id: str) -> bool:
+        if self._scheduler.get_job(job_id) is None:
+            return False
+        self._scheduler.pause_job(job_id)
+        if self._store is not None:
+            self._store.set_paused(job_id, True)
+        return True
+
+    def resume(self, job_id: str) -> bool:
+        if self._scheduler.get_job(job_id) is None:
+            return False
+        self._scheduler.resume_job(job_id)
+        if self._store is not None:
+            self._store.set_paused(job_id, False)
+        return True
+
+    def get_job(self, job_id: str) -> dict | None:
+        if job_id.startswith(SYSTEM_PREFIX):
+            return None
+        for j in self.list_jobs():
+            if j["id"] == job_id:
+                return j
+        return None
 
     def remove(self, job_id: str) -> bool:
+        if job_id.startswith(SYSTEM_PREFIX):
+            return False
         in_memory = self._scheduler.get_job(job_id) is not None
         if in_memory:
             self._scheduler.remove_job(job_id)
+        self._crons.pop(job_id, None)
         in_store = self._store.delete(job_id) if self._store is not None else False
         return in_memory or in_store
 
     @staticmethod
-    def now() -> str:
-        return datetime.now().isoformat(timespec="seconds")
+    def now(tz: str = DEFAULT_TZ) -> str:
+        return now_in(tz).isoformat(timespec="seconds")
 
     # ------------------------------------------------------ 内部
 
     def _register(self, job_id: str, query: str, cron: str) -> None:
+        self._crons[job_id] = cron
         self._scheduler.add_job(
             self._job_func,
             trigger=to_trigger(cron, self._config.schedule.timezone),

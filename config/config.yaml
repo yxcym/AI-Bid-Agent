@@ -90,6 +90,8 @@ crawler:
       # 600 字额度会被它吃光；vF_detail_content 才是纯正文（项目概况/资格要求/中标结果），
       # 2026-12-01 实测 8 类公告全命中，选择器失效时自动退回通用抽取
       detail_selector: "div.vF_detail_content"
+      # 公告概要区只追加到正文尾部供关键字段（预算/采购人）抽取，不占正文前段展示
+      detail_meta_selector: "div.vF_detail_main"
       enabled: true
 
     # 全国公共资源交易平台：deal 子域名已停止解析（2026-11-27/28 两次实测 DNS 失败）。
@@ -171,6 +173,13 @@ push:
     secret: ""
     max_items_in_digest: 5
     timeout_seconds: 15
+
+# 投标截止提醒：对已抽取到「投标截止」字段的公告，提前 7/3/1 天通过已启用推送渠道提醒一次
+reminder:
+  enabled: true
+  hour: 8
+  minute: 30
+  days_before: [7, 3, 1]
 
 # 模型摘要：从本轮新增里挑最值得盯的几条（理由＋风险），进 Word 速览页、邮件正文与群消息
 # 失败/未配 key 一律降级为「无摘要」，文档与推送照常，不阻断主链路

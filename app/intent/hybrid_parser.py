@@ -19,6 +19,7 @@ from __future__ import annotations
 import logging
 import re
 
+from app.common.tz import DEFAULT_TZ
 from app.config import SiteConfig
 from app.intent.llm_parser import LlmIntentParser
 from app.intent.rule_parser import RuleIntentParser
@@ -40,9 +41,14 @@ _ACTIONISH = re.compile(r"给我|发我|帮我|推送|发送|整理|一份|盯�
 class HybridIntentParser:
     name = NAME
 
-    def __init__(self, rule: RuleIntentParser | None = None, llm: LlmIntentParser | None = None) -> None:
-        self._rule = rule or RuleIntentParser()
-        self._llm = llm or LlmIntentParser()
+    def __init__(
+        self,
+        rule: RuleIntentParser | None = None,
+        llm: LlmIntentParser | None = None,
+        tz: str = DEFAULT_TZ,
+    ) -> None:
+        self._rule = rule or RuleIntentParser(tz=tz)
+        self._llm = llm or LlmIntentParser(tz=tz)
         if not self._llm.enabled():
             # 无 key 时 hybrid 语义上等于 rule；保留名字便于从日志看出配置意图
             self.name = f"{NAME}(no-llm)"

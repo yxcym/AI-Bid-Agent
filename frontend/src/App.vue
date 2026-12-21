@@ -3,7 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } 
 import echarts from './echarts'
 import type { EChartsType } from 'echarts/core'
 import { api } from './api'
-import type { FileItem, Health, HistoryDaily, Job, ParsedIntent, PipelineResult, ProjectGroup } from './types'
+import type { FileItem, Health, HistoryDaily, HistoryRecent, Job, ParsedIntent, PipelineResult, ProjectGroup } from './types'
 
 const EXAMPLES = [
   '最近3个月的上海充电桩招标信息都有哪些，请汇总后每天9:00发送给我',
@@ -30,9 +30,13 @@ const intent = ref<ParsedIntent | null>(null)
 const result = ref<ParsedResult | null>(null)
 const tasks = ref<Job[]>([])
 const files = ref<FileItem[]>([])
+const recentRuns = ref<HistoryRecent[]>([])
+// 正在回看的历史轮次；null = 当前展示的是本轮刚跑出的结果
+const viewingRunId = ref<number | null>(null)
+const busyTask = ref<Record<string, string>>({})
 const writeDoc = ref(true)
 const schedule = ref(true)
-const loading = reactive({ parse: false, run: false, meta: false, push: false })
+const loading = reactive({ parse: false, run: false, meta: false, push: false, replay: false })
 const error = ref('')
 // 报错条在输入卡正下方（不在卡内）。点完按钮视线常已落到下面的结果区，而失败时结果区不会出现，
 // 所以条一出现就把它带进视野；已经在视野内就不动，免得页面无故跳动
@@ -206,6 +210,7 @@ const resultGroups = computed<ProjectGroup[]>(() => {
         is_new: n.is_new,
         source_name: n.source_name,
         content: n.content,
+        fields: n.fields,
       },
     ],
   }))
@@ -279,6 +284,61 @@ const SOURCE_SHORT: Record<string, string> = {
 }
 function shortSource(name: string): string {
   return SOURCE_SHORT[name] || (name.length > 8 ? name.slice(0, 8) + '…' : name)
+}
+
+// ---------------- 关键字段与截止提醒展示 ----------------
+const FIELD_LABELS: [string, string][] = [
+  ['budget', '预算'],
+  ['deadline', '投标截止'],
+  ['open_time', '开标时间'],
+  ['buyer', '采购人'],
+  ['method', '采购方式'],
+]
+function fieldEntries(fields?: Record<string, string>): { key: string; label: string; value: string }[] {
+  if (!fields) return []
+  const out: { key: string; label: string; value: string }[] = []
+  for (const [key, label] of FIELD_LABELS) {
+    const value = (fields[key] || '').trim()
+    if (value) out.push({ key, label, value })
+  }
+  return out
+}
+// 抽不到的字段明确写「未提取到」：列表里只占一条灰字，不替模型猜
+function missingFieldText(fields?: Record<string, string>): string {
+  const missing = FIELD_LABELS.filter(([key]) => !(fields?.[key] || '').trim()).map(([, label]) => label)
+  return missing.length ? `未提取到：${missing.join('、')}` : ''
+}
+
+// 同一项目多个阶段取最近的截止日；没有就不显示，不做推测
+function groupDeadline(g: ProjectGroup): { text: string; days: number; urgent: boolean; expired: boolean } | null {
+  let best: { raw: string; d: Date } | null = null
+  for (const s of g.stages) {
+    const raw = s.fields?.deadline?.slice(0, 10)
+    if (!raw) continue
+    const d = new Date(raw + 'T00:00:00')
+    if (isNaN(d.getTime())) continue
+    if (!best || d < best.d) best = { raw, d }
+  }
+  if (!best) return null
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+  const days = Math.round((best.d.getTime() - today.getTime()) / 86400000)
+  const full = g.stages.find((s) => s.fields?.deadline?.slice(0, 10) === best.raw)?.fields?.deadline || best.raw
+  return { text: full.slice(5, 16), days, urgent: days >= 0 && days <= 3, expired: days < 0 }
+}
+
+const STATUS_LABEL: Record<string, string> = { ok: '完成', partial: '部分站点失败', failed: '失败', skipped: '跳过' }
+function statusLabel(s?: string | null): string {
+  return s ? STATUS_LABEL[s] || s : '—'
+}
+function statusClass(s?: string | null): string {
+  if (s === 'ok') return 'tag-ok'
+  if (s === 'failed') return 'tag-fail'
+  if (s === 'partial' || s === 'skipped') return 'tag-warn'
+  return 'tag-muted'
+}
+function fmtHM(hour: number, minute: number): string {
+  return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`
 }
 
 // ---------------- 图表（echarts 按需注册，见 echarts.ts） ----------------
@@ -455,6 +515,7 @@ async function refreshMeta() {
     tasks.value = await api.tasks()
     files.value = await api.files()
     trendData.value = await api.historyDaily()
+    recentRuns.value = await api.historyRecent(8)
     nextTick(renderTrend)
   } catch (e) {
     backendDown.value = true
@@ -483,6 +544,7 @@ async function doParse() {
 async function doRun() {
   error.value = ''
   result.value = null
+  viewingRunId.value = null
   if (!query.value.trim()) {
     error.value = '先输入一句话需求'
     return
@@ -496,6 +558,60 @@ async function doRun() {
     error.value = (e as Error).message
   } finally {
     loading.run = false
+  }
+}
+
+async function replayRun(id: number) {
+  error.value = ''
+  loading.replay = true
+  try {
+    const snap = await api.historyResult(id)
+    result.value = snap
+    intent.value = snap.intent
+    viewingRunId.value = id
+    await nextTick()
+    document.querySelector('.card-result')?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' })
+  } catch (e) {
+    error.value = (e as Error).message
+  } finally {
+    loading.replay = false
+  }
+}
+
+async function toggleTask(j: Job) {
+  error.value = ''
+  const action = j.paused ? 'resume' : 'pause'
+  busyTask.value = { ...busyTask.value, [j.id]: action }
+  try {
+    if (j.paused) await api.resumeTask(j.id)
+    else await api.pauseTask(j.id)
+    tasks.value = await api.tasks()
+    if (health.value) health.value = await api.health()
+  } catch (e) {
+    error.value = (e as Error).message
+  } finally {
+    const next = { ...busyTask.value }
+    delete next[j.id]
+    busyTask.value = next
+  }
+}
+
+async function runTaskNow(j: Job) {
+  error.value = ''
+  viewingRunId.value = null
+  busyTask.value = { ...busyTask.value, [j.id]: 'run' }
+  try {
+    result.value = await api.runTask(j.id)
+    intent.value = result.value.intent
+    await refreshMeta()
+    await nextTick()
+    document.querySelector('.card-result')?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' })
+  } catch (e) {
+    error.value = (e as Error).message
+  } finally {
+    const next = { ...busyTask.value }
+    delete next[j.id]
+    busyTask.value = next
   }
 }
 
@@ -594,6 +710,7 @@ function docUrl(path: string | null): string {
       <span class="stat" :title="enabledSiteNames">站点 <b>{{ enabledSites }}</b>/{{ health.sites.length }}</span>
       <span class="stat">指纹 <b>{{ health.fingerprints }}</b></span>
       <span class="stat">定时 <b>{{ health.scheduled_jobs }}</b></span>
+      <span v-if="health.reminder?.enabled" class="stat" :title="`提前 ${health.reminder.days_before.join('/')} 天提醒`">截止提醒 <b>{{ fmtHM(health.reminder.hour, health.reminder.minute) }}</b></span>
       <span
         v-for="(c, i) in pushChannels"
         :key="c.name"
@@ -708,9 +825,12 @@ function docUrl(path: string | null): string {
 
       <section class="card card-result" v-if="result">
         <div class="result-head">
-          <h2>执行结果</h2>
-          <span class="seal-stamp" aria-hidden="true">成稿</span>
+          <h2>{{ viewingRunId ? `历史结果 #${viewingRunId}` : '执行结果' }}</h2>
+          <span class="seal-stamp" :class="{ archived: !!viewingRunId }" aria-hidden="true">{{ viewingRunId ? '存档' : '成稿' }}</span>
         </div>
+        <p v-if="viewingRunId" class="note">
+          正在回看历史快照；结果卡、字段与文档链接都来自那一轮，不会重新抓取。
+        </p>
         <div class="kpis">
           <div class="kpi"><b>{{ kpi.fetched }}</b><span>抓取</span></div>
           <div class="kpi kpi-good"><b>{{ kpi.fresh }}</b><span>新增</span></div>
@@ -789,6 +909,15 @@ function docUrl(path: string | null): string {
             <tr v-for="(g, idx) in visibleGroups" :key="g.key" :style="{ '--i': idx }">
               <td>
                 <a :href="g.stages[0]?.url" target="_blank" rel="noopener">{{ g.title }}</a>
+                <template v-if="groupDeadline(g)">
+                  <span
+                    class="deadline-chip"
+                    :class="{ urgent: groupDeadline(g)?.urgent, expired: groupDeadline(g)?.expired }"
+                    :title="`投标截止 ${g.stages.map((s) => s.fields?.deadline).find(Boolean) || ''}`"
+                  >
+                    {{ groupDeadline(g)?.expired ? '已截止 ' : '截止 ' }}{{ groupDeadline(g)?.text }}
+                  </span>
+                </template>
                 <template v-if="g.count > 1">
                   <span class="tag tag-muted group-count">同项目 {{ g.count }} 条</span>
                   <div class="stage-chips">
@@ -812,12 +941,24 @@ function docUrl(path: string | null): string {
                       <p class="stage-detail-head">
                         <b>{{ s.stage }}</b> · {{ s.date || '—' }} · {{ shortSource(s.source_name) }} · {{ s.title }}
                       </p>
+                      <p v-if="fieldEntries(s.fields).length || missingFieldText(s.fields)" class="field-chips">
+                        <span v-for="f in fieldEntries(s.fields)" :key="f.key" class="field-chip">
+                          <i>{{ f.label }}</i>{{ f.value }}
+                        </span>
+                        <span v-if="missingFieldText(s.fields)" class="field-chip is-empty">{{ missingFieldText(s.fields) }}</span>
+                      </p>
                       <p class="content">{{ s.content }}</p>
                     </div>
                   </details>
                 </template>
                 <details v-else>
                   <summary><span class="chev" aria-hidden="true">▸</span>展开摘要</summary>
+                  <p v-if="fieldEntries(g.stages[0]?.fields).length || missingFieldText(g.stages[0]?.fields)" class="field-chips">
+                    <span v-for="f in fieldEntries(g.stages[0]?.fields)" :key="f.key" class="field-chip">
+                      <i>{{ f.label }}</i>{{ f.value }}
+                    </span>
+                    <span v-if="missingFieldText(g.stages[0]?.fields)" class="field-chip is-empty">{{ missingFieldText(g.stages[0]?.fields) }}</span>
+                  </p>
                   <p class="content">{{ g.stages[0]?.content }}</p>
                 </details>
               </td>
@@ -846,18 +987,70 @@ function docUrl(path: string | null): string {
       </section>
     </div>
 
-    <section class="panel">
+    <section class="panel panel-recent">
+      <div class="panel-head">
+        <h2>最近运行</h2>
+        <span class="muted-xs">每轮结果落库保留最近 100 轮；点「回看」重新打开当轮结果卡</span>
+      </div>
+      <table v-if="recentRuns.length">
+        <thead>
+          <tr><th>时间</th><th>查询原话</th><th class="col-state">状态</th><th class="col-date">新增</th><th></th></tr>
+        </thead>
+        <tbody>
+          <tr v-for="r in recentRuns" :key="r.id">
+            <td class="nowrap" data-label="时间">{{ fmtTime(r.ts) }}</td>
+            <td class="wrap recent-query">{{ r.query }}</td>
+            <td class="col-state" data-label="状态">
+              <span class="tag" :class="statusClass(r.status)" :title="r.error || ''">{{ statusLabel(r.status) }}</span>
+            </td>
+            <td class="col-date" data-label="新增">{{ r.fresh }}</td>
+            <td class="nowrap" data-label="">
+              <button
+                v-if="r.has_result"
+                class="btn btn-sm"
+                :disabled="loading.replay"
+                @click="replayRun(r.id)"
+              >{{ viewingRunId === r.id ? '当前查看' : '回看' }}</button>
+              <span v-else class="muted-xs" :title="r.error || '这一轮没有生成可回看的结果'">无快照</span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      <p v-else class="empty-line">还没有运行记录 · 跑一轮全链路或等定时任务触发后会出现在这里</p>
+    </section>
+
+    <section class="panel panel-tasks">
       <h2>定时任务</h2>
       <table v-if="tasks.length">
         <thead>
-          <tr><th>任务ID</th><th>查询原话</th><th>下次执行</th><th></th></tr>
+          <tr><th>查询原话 / 频率</th><th>下次执行</th><th>上次运行</th><th></th></tr>
         </thead>
         <tbody>
-          <tr v-for="j in tasks" :key="j.id">
-            <td><code>{{ j.id }}</code></td>
-            <td class="wrap">{{ j.query }}</td>
-            <td>{{ fmtTime(j.next_run) }}</td>
-            <td><button class="btn btn-danger btn-sm" @click="deleteTask(j.id)">删除</button></td>
+          <tr v-for="j in tasks" :key="j.id" :class="{ 'task-paused': j.paused }">
+            <td class="wrap task-query">
+              {{ j.query }}
+              <br /><code class="task-cron">{{ j.cron }}</code>
+              <span v-if="j.paused" class="tag tag-warn task-flag">已暂停</span>
+            </td>
+            <td data-label="下次执行">{{ j.paused ? '已暂停' : fmtTime(j.next_run) }}</td>
+            <td data-label="上次运行">
+              <template v-if="j.last_run">
+                <span class="tag" :class="statusClass(j.last_run.status)" :title="j.last_run.error || ''">{{ statusLabel(j.last_run.status) }}</span>
+                <span class="muted-xs task-last">新增 {{ j.last_run.fresh }} 条 · {{ fmtTime(j.last_run.ts) }}</span>
+              </template>
+              <span v-else class="muted-xs">还没跑过</span>
+            </td>
+            <td class="nowrap" data-label="">
+              <span class="task-actions">
+                <button class="btn btn-sm" :disabled="!!busyTask[j.id] || loading.run" @click="runTaskNow(j)">
+                  {{ busyTask[j.id] === 'run' ? '执行中…' : '立即执行' }}
+                </button>
+                <button class="btn btn-sm" :disabled="!!busyTask[j.id]" @click="toggleTask(j)">
+                  {{ busyTask[j.id] === 'pause' ? '暂停中…' : busyTask[j.id] === 'resume' ? '恢复中…' : j.paused ? '恢复' : '暂停' }}
+                </button>
+                <button class="btn btn-danger btn-sm" :disabled="!!busyTask[j.id]" @click="deleteTask(j.id)">删除</button>
+              </span>
+            </td>
           </tr>
         </tbody>
       </table>

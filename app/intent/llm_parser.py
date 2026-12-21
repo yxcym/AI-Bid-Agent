@@ -23,6 +23,7 @@ from datetime import date, timedelta
 import httpx
 
 from app.common.errors import BizException
+from app.common.tz import DEFAULT_TZ, today_in
 from app.config import DEFAULT_WINDOW_DAYS, LlmSection, SiteConfig
 from app.intent.rule_parser import RuleIntentParser, _match_sites
 from app.models import ParsedIntent
@@ -56,14 +57,15 @@ _PROMPT_TEMPLATE = """你是招投标信息检索的意图解析器。把用户�
 class LlmIntentParser:
     name = NAME
 
-    def __init__(self, cfg: LlmSection | None = None) -> None:
+    def __init__(self, cfg: LlmSection | None = None, tz: str = DEFAULT_TZ) -> None:
         # cfg 未传时保持旧行为：纯环境变量（兼容脚本直接实例化）
         c = cfg or LlmSection()
+        self._tz = tz
         self.api_key = os.getenv("BIDAGENT_LLM_API_KEY", "").strip() or c.api_key.strip()
         self.base_url = os.getenv("BIDAGENT_LLM_BASE_URL", "").strip() or c.base_url
         self.model = os.getenv("BIDAGENT_LLM_MODEL", "").strip() or c.model
         self.timeout = float(os.getenv("BIDAGENT_LLM_TIMEOUT", "").strip() or c.timeout_seconds)
-        self._fallback = RuleIntentParser()
+        self._fallback = RuleIntentParser(tz=tz)
 
     def enabled(self) -> bool:
         return bool(self.api_key)
@@ -86,7 +88,7 @@ class LlmIntentParser:
         site_lines = "\n".join(
             f"- {s.code}: {s.name}" for s in available_sites if s.enabled
         ) or "- （无可用站点）"
-        return _PROMPT_TEMPLATE.format(today=date.today().isoformat(), sites=site_lines)
+        return _PROMPT_TEMPLATE.format(today=today_in(self._tz).isoformat(), sites=site_lines)
 
     def _call(self, query: str, available_sites: list[SiteConfig], strict_retry: bool = False) -> dict:
         url = self.base_url.rstrip("/") + "/chat/completions"
@@ -124,8 +126,9 @@ class LlmIntentParser:
     def _to_intent(self, query: str, payload: dict, available_sites: list[SiteConfig]) -> ParsedIntent:
         # 模型答 null 表示「用户没说时间」：跟规则解析器用同一个默认窗口，
         # 否则同一句话走两条路径会拿到不同宽度的时间窗（早先是「本月1日」）。
-        start = _parse_date(payload.get("start_date")) or date.today() - timedelta(days=DEFAULT_WINDOW_DAYS)
-        end = _parse_date(payload.get("end_date")) or date.today()
+        today = today_in(self._tz)
+        start = _parse_date(payload.get("start_date")) or today - timedelta(days=DEFAULT_WINDOW_DAYS)
+        end = _parse_date(payload.get("end_date")) or today
         return ParsedIntent(
             raw_query=query,
             keyword=str(payload.get("keyword") or "").strip(),

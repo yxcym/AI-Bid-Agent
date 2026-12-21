@@ -97,6 +97,12 @@ def health(request: Request) -> dict:
         "browsers": _browser_status(),
         "log_file": _log_file(),
         "summary": {"enabled": ctx.summarizer.enabled(), "model": ctx.summarizer.model if ctx.summarizer.enabled() else None},
+        "reminder": {
+            "enabled": cfg.reminder.enabled,
+            "hour": cfg.reminder.hour,
+            "minute": cfg.reminder.minute,
+            "days_before": cfg.reminder.days_before,
+        },
         "run_history": ctx.history.count(),
         # 最近一轮到底跑成什么样：失败、跳过与「今天没有公告」必须能分开看
         "last_run": ctx.history.latest(),
@@ -152,9 +158,19 @@ def history_daily(request: Request, days: int = 14) -> dict:
 
 @router.get("/history/recent")
 def history_recent(request: Request, limit: int = 20) -> dict:
-    """最近几轮流水线的原始记录。"""
+    """最近几轮流水线的原始记录（含是否有可回看的结果快照）。"""
     ctx = _ctx(request)
     return {"success": True, "data": ctx.history.recent(limit=limit)}
+
+
+@router.get("/history/recent/{run_id}")
+def history_result(run_id: int, request: Request) -> dict:
+    """取回某一轮运行的完整结果快照，供页面重新渲染结果卡。"""
+    ctx = _ctx(request)
+    snapshot = ctx.history.get_result(run_id)
+    if snapshot is None:
+        raise BizException(f"第 {run_id} 轮没有可回看的结果快照（可能已超过保留上限）", status_code=404)
+    return {"success": True, "data": snapshot}
 
 
 # ---------------------------------------------------------------- 推送
@@ -192,7 +208,39 @@ def test_push(request: Request) -> dict:
 @router.get("/tasks")
 def list_tasks(request: Request) -> dict:
     ctx = _ctx(request)
-    return {"success": True, "data": ctx.scheduler.list_jobs()}
+    jobs = ctx.scheduler.list_jobs()
+    for job in jobs:
+        job["last_run"] = ctx.history.latest_for_query(job["query"])
+    return {"success": True, "data": jobs}
+
+
+@router.post("/tasks/{job_id}/pause")
+def pause_task(job_id: str, request: Request) -> dict:
+    _forbid_demo(request, "暂停定时任务")
+    ctx = _ctx(request)
+    if not ctx.scheduler.pause(job_id):
+        raise BizException(f"任务不存在：{job_id}", status_code=404)
+    return {"success": True, "message": "已暂停", "data": ctx.scheduler.get_job(job_id)}
+
+
+@router.post("/tasks/{job_id}/resume")
+def resume_task(job_id: str, request: Request) -> dict:
+    _forbid_demo(request, "恢复定时任务")
+    ctx = _ctx(request)
+    if not ctx.scheduler.resume(job_id):
+        raise BizException(f"任务不存在：{job_id}", status_code=404)
+    return {"success": True, "message": "已恢复", "data": ctx.scheduler.get_job(job_id)}
+
+
+@router.post("/tasks/{job_id}/run")
+def run_task_now(job_id: str, request: Request) -> dict:
+    """立即执行某个订阅：与定时触发同语义（不重新注册任务），仍受全局限流/并发锁约束。"""
+    ctx = _ctx(request)
+    job = ctx.scheduler.get_job(job_id)
+    if job is None:
+        raise BizException(f"任务不存在：{job_id}", status_code=404)
+    result = ctx.pipeline.run(job["query"], write_doc=True, allow_schedule=False)
+    return {"success": True, "data": result.to_dict()}
 
 
 @router.delete("/tasks/{job_id}")

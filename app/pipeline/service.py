@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from app.common.errors import BizException, BusyException
+from app.common.tz import DEFAULT_TZ, today_in
 from app.config import BASE_DIR, DEFAULT_WINDOW_DAYS, AppConfig, SiteConfig
 from app.crawler.base import CrawlerClient, CrawlError, LoginRequiredError, PlaywrightUnavailableError
 from app.crawler.extract import count_meta_markers
@@ -22,6 +23,7 @@ from app.intent.base import IntentParser
 from app.models import Notice, ParsedIntent, PipelineResult, RawNotice
 from app.pipeline.cleaner import RuleCleaner
 from app.pipeline.aggregate import group_notices
+from app.pipeline.fields import extract_fields, merge_fields
 from app.pipeline.dedup import SqliteFingerprintStore
 from app.schedule.scheduler import TaskScheduler
 
@@ -44,14 +46,14 @@ def _norm_date(text: str) -> str | None:
     return f"{year}-{int(month):02d}-{int(day):02d}"
 
 
-def _window_start(intent: ParsedIntent) -> date:
+def _window_start(intent: ParsedIntent, tz: str = DEFAULT_TZ) -> date:
     """本轮实际查询的时间窗起点。
 
     用户说了就按用户说的；没说，抓取侧会兜底回溯 DEFAULT_WINDOW_DAYS 天
     （见 http_client._format_map）。判断「有没有被截断」必须用同一个起点，
     否则「没指定时间」这个窗口最宽、最容易被截断的场景反而一句提醒都没有。
     """
-    return intent.start_date or (date.today() - timedelta(days=DEFAULT_WINDOW_DAYS))
+    return intent.start_date or (today_in(tz) - timedelta(days=DEFAULT_WINDOW_DAYS))
 
 
 def _should_warn_clipped(fetched: int, cap: int, oldest: str | None, window_start: date) -> bool:
@@ -127,7 +129,7 @@ class PipelineService:
         coverage: list[str] = []
         clipped: list[str] = []  # 条数撞到上限、且没铺到窗口起点的站点
         cap = self._config.crawler.max_items_per_site
-        window_start = _window_start(intent)
+        window_start = _window_start(intent, self._config.schedule.timezone)
         for site in sites:
             raw_list, failed = self._safe_fetch(site, intent, result)
             if failed:
@@ -169,12 +171,15 @@ class PipelineService:
         result.fresh = len(fresh)
         result.deduplicated = len(all_notices) - len(fresh)
         result.items = all_notices
-        # 读侧聚合：同一项目的招标/更正/中标/见证书收成一组，只影响展示与文档分组
-        result.groups = group_notices(all_notices)
 
         # ---- 正文补抓：只对新增条目、只在本轮真出文档时做（没有落点就不白花时间）----
         if write_doc and fresh:
             self._enrich_details(fresh, sites, result)
+        # 关键字段：规则优先，详情补抓后能拿到更多上下文；抽不到就留空
+        # 重复条目也补一次内存字段（老指纹可能是在字段抽取功能之前入库的），但不覆盖已落库元数据
+        self._fill_fields(all_notices, fresh_ids={n.fingerprint for n in fresh})
+        # 读侧聚合放在补正文与字段之后：否则页面展开详情只能看到列表摘要、字段全空
+        result.groups = group_notices(all_notices)
 
         # ---- 出文档：只写增量，没有增量就不产空文档 ----
         if write_doc:
@@ -265,6 +270,7 @@ class PipelineService:
                 warnings=len(result.warnings) + len(result.failures),
                 status=status,
                 error=(result.failures[0] if result.failures else None),
+                result=result.to_dict(),
             )
         except Exception:
             log.exception("运行历史记录失败（不影响主链路）")
@@ -304,6 +310,17 @@ class PipelineService:
                 log.warning("失败告警发送失败：%s", exc)
 
     # ------------------------------------------------------ 内部
+
+    def _fill_fields(self, notices: list[Notice], fresh_ids: set[str] | None = None) -> None:
+        """抽取关键字段；新增条目回填指纹表，供截止提醒跨轮读取。"""
+        for notice in notices:
+            notice.fields = merge_fields(notice.fields, extract_fields(notice.title, notice.content))
+            if fresh_ids is not None and notice.fingerprint not in fresh_ids:
+                continue
+            try:
+                self._dedup.update_meta(notice.fingerprint, notice.publish_date, notice.content, notice.fields)
+            except Exception:
+                log.exception("关键字段回填失败（不影响主链路）fp=%s", notice.fingerprint)
 
     def _summarize(self, intent: ParsedIntent, fresh: list[Notice], result: PipelineResult) -> dict | None:
         """摘要失败不阻断：模型/网络问题只进 warnings，文档照常出。"""
@@ -370,8 +387,11 @@ class PipelineService:
                 if notice.url in hit:
                     # 清洗前先量「抓到外层容器」的症状：清洗会把「打印本页」这类样板行整行剔掉，
                     # 剔完就只剩一堆元数据字段，看着像正文，也没法再判断是抽取退化了。
-                    if count_meta_markers(notice.content):
+                    # 只量正文段（【公告概要】是刻意追加的元数据尾注，不算选择器失效）
+                    if count_meta_markers(notice.content.split("【公告概要】", 1)[0]):
                         suspect += 1
+                    # 字段抽取要在截断前做：预算/截止时间常靠前，但可能落在 600 字之后
+                    notice.fields = merge_fields(notice.fields, extract_fields(notice.title, notice.content))
                     # 正文同样过去广告与统一截断，保证文档与摘要口径一致
                     notice.content = self._cleaner.clean_block(notice.content)
             done += len(urls)

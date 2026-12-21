@@ -20,9 +20,10 @@ from urllib.parse import quote, urljoin
 import httpx
 from bs4 import BeautifulSoup
 
+from app.common.tz import DEFAULT_TZ, today_in
 from app.config import DEFAULT_WINDOW_DAYS, AppConfig, SiteConfig
 from app.crawler.base import CrawlError, LoginRequiredError
-from app.crawler.extract import extract_main_text
+from app.crawler.extract import extract_detail
 from app.models import ParsedIntent, RawNotice
 
 _PLACEHOLDER_RE = re.compile(r"\{(\w+)(?:\.(compact))?\}")
@@ -52,7 +53,7 @@ class HttpCrawlerClient:
             follow_redirects=True,
         ) as client:
             for page in range(1, cfg.max_pages + 1):
-                url = site.list_url.format(**self._format_map(site, intent, page))
+                url = site.list_url.format(**self._format_map(site, intent, page, self._config.schedule.timezone))
                 try:
                     resp = client.get(url)
                     resp.raise_for_status()
@@ -106,7 +107,9 @@ class HttpCrawlerClient:
                 try:
                     resp = client.get(notice.url)
                     resp.raise_for_status()
-                    text = extract_main_text(resp.text, site.detail_selector, cfg.detail_max_chars)
+                    text = extract_detail(
+                        resp.text, site.detail_selector, cfg.detail_max_chars, site.detail_meta_selector
+                    )
                 except httpx.HTTPError:
                     continue
                 if text and len(text) > len(notice.content):
@@ -118,7 +121,7 @@ class HttpCrawlerClient:
     # ------------------------------------------------------ 内部
 
     @staticmethod
-    def _format_map(site: SiteConfig, intent: ParsedIntent, page: int) -> dict[str, Any]:
+    def _format_map(site: SiteConfig, intent: ParsedIntent, page: int, tz: str = DEFAULT_TZ) -> dict[str, Any]:
         """list_url 模板的占位符取值。缺省的日期给空串，别让 format 炸键。
 
         start_date_colon / end_date_colon 给「日期用冒号分隔」的接口留的（ccgp 的
@@ -128,7 +131,7 @@ class HttpCrawlerClient:
         """
         start, end = intent.start_date, intent.end_date
         if start is None or end is None:
-            today = date.today()
+            today = today_in(tz)
             start = start or today - timedelta(days=DEFAULT_WINDOW_DAYS)
             end = end or today
         return {

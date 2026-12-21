@@ -22,6 +22,7 @@ export interface Notice {
   content: string
   fingerprint: string
   is_new: boolean
+  fields?: Record<string, string>
 }
 
 export interface SummaryPick {
@@ -54,6 +55,7 @@ export interface StageItem {
   is_new: boolean
   source_name: string
   content: string
+  fields?: Record<string, string>
 }
 
 /** 读侧聚合：同一项目的招标/更正/中标/见证书并成一组，只影响展示 */
@@ -124,6 +126,7 @@ export interface Health {
   push_webhook?: WebhookStatus[]
   /** 摘要模型是否启用；exe 未配密钥时为 { enabled: false, model: null } */
   summary?: { enabled: boolean; model: string | null }
+  reminder?: { enabled: boolean; hour: number; minute: number; days_before: number[] }
   /** 浏览器组件（ccgp 等 playwright 站点用）；exe 形态为 available: false */
   browsers?: { available: boolean; reason: string }
   /** 最近一轮运行：ok / partial（部分站没抓到）/ failed / skipped（撞锁让路） */
@@ -141,10 +144,41 @@ export interface Health {
   consecutive_failures?: number
 }
 
+export interface JobLastRun {
+  id: number
+  ts: string
+  fetched: number
+  fresh: number
+  has_doc: number
+  warnings: number
+  status: string | null
+  error: string | null
+  has_result: number
+}
+
 export interface Job {
   id: string
   query: string
+  cron: string
   next_run: string | null
+  paused: boolean
+  last_run?: JobLastRun | null
+}
+
+/** 最近一轮运行的持久化记录，has_result=1 时可点开回看完整快照 */
+export interface HistoryRecent {
+  id: number
+  ts: string
+  query: string
+  fetched: number
+  fresh: number
+  deduplicated: number
+  has_doc: number
+  parser: string
+  warnings: number
+  status: string | null
+  error: string | null
+  has_result: number
 }
 
 export interface FileItem {

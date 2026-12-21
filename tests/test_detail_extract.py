@@ -35,6 +35,27 @@ def test_selector_takes_main_block():
     assert "分享到" not in text
 
 
+def test_meta_selector_appends_summary_for_fields_only():
+    from app.crawler.extract import extract_detail
+    html = """
+    <html><body>
+      <div class="vF_detail_main">
+        <table>
+          <tr><td>预算金额</td><td>￥55.000000万元（人民币）</td></tr>
+          <tr><td>采购单位</td><td>某市数据局</td></tr>
+        </table>
+        <div class="vF_detail_content"><p>项目概况：本项目采购服务器一批，详见采购文件。投标人须在响应截止时间前提交响应文件，并满足资格要求。本项目不接受联合体投标，具体要求以采购文件为准。</p></div>
+      </div>
+    </body></html>
+    """
+    body_only = extract_detail(html, "div.vF_detail_content", 1200)
+    with_meta = extract_detail(html, "div.vF_detail_content", 1200, "div.vF_detail_main")
+    assert "预算金额" not in body_only
+    assert "【公告概要】" in with_meta
+    assert with_meta.startswith("项目概况")  # 正文仍在最前，Word 600 字截断不会被概要挤掉
+    assert "预算金额" in with_meta and "某市数据局" in with_meta
+
+
 def test_known_class_without_selector():
     """没配选择器时，靠常见命名（content/detail 等）也能命中正文。"""
     html = '<html><body><div class="nav">菜单</div><div class="content"><p>' + "正文内容。" * 30 + "</p></div></body></html>"

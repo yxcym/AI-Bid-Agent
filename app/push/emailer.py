@@ -19,8 +19,10 @@ from email.message import EmailMessage
 from email.utils import formataddr
 from pathlib import Path
 
+from app.common.tz import now_in
 from app.config import AppConfig
 from app.models import Notice, ParsedIntent
+from app.pipeline.fields import brief_fields
 
 log = logging.getLogger(__name__)
 
@@ -63,6 +65,7 @@ class EmailPusher:
 
     def __init__(self, config: AppConfig) -> None:
         self._cfg = config.push.email
+        self._tz = config.schedule.timezone
 
     # ------------------------------------------------------ 状态
 
@@ -132,7 +135,7 @@ class EmailPusher:
             f"检索原话：{intent.raw_query}",
             f"关键词：{intent.keyword or '—'}　区域：{intent.region or '不限'}"
             f"　时间：{intent.time_range_text or '不限'}",
-            f"生成时间：{datetime.now().strftime('%Y-%m-%d %H:%M')}",
+            f"生成时间：{now_in(self._tz):%Y-%m-%d %H:%M}",
             f"本轮新增：{len(fresh)} 条（完整明细见附件 Word）",
             "",
             f"条目速览（前 {min(c.max_items_in_digest, len(fresh))} 条）：",
@@ -140,6 +143,8 @@ class EmailPusher:
         for i, n in enumerate(fresh[: c.max_items_in_digest], 1):
             lines.append(f"{i}. {n.title}")
             lines.append(f"   发布：{n.publish_date or '—'}　来源：{n.source_name}")
+            if brief_fields(n.fields):
+                lines.append(f"   {brief_fields(n.fields)}")
             lines.append(f"   链接：{n.url}")
         lines.append("")
         lines.append("—— 由 AI-Bid-Agent 自动发送（增量语义：本轮无新增则不会有这封邮件）")
@@ -150,9 +155,12 @@ class EmailPusher:
         items = []
         for n in fresh[: c.max_items_in_digest]:
             date = n.publish_date or "—"
+            brief = brief_fields(n.fields)
             items.append(
                 f"<li><a href=\"{n.url}\">{n.title}</a>"
-                f"<br><small style=\"color:#64748b\">{date} · {n.source_name}</small></li>"
+                f"<br><small style=\"color:#64748b\">{date} · {n.source_name}</small>"
+                + (f"<br><small style=\"color:#334155\">{brief}</small>" if brief else "")
+                + "</li>"
             )
 
         brief = ""

@@ -50,6 +50,38 @@ _MIN_TEXT = 60  # 低于这个字数不认为抽到了正文
 _BLOCK_TAGS = ("div", "article", "section", "td", "body")
 
 
+def extract_detail(html: str, detail_selector: str, max_chars: int, meta_selector: str = "") -> str:
+    """详情页抽取总入口：正文优先，可选的公告概要只补在正文尾部供字段抽取。"""
+    if not meta_selector:
+        return extract_main_text(html, detail_selector, max_chars)
+    meta = extract_meta_text(html, meta_selector, min(650, max(200, max_chars // 2)))
+    base = extract_main_text(html, detail_selector, max_chars)
+    if not base or not meta:
+        return base
+    # 只追加正文里没有的概要行，避免重复；正文原本已含概要时整段跳过。
+    # 总长允许略超 detail_max_chars：正文仍在前段供 Word 600 字截断展示，
+    # 尾部概要只用于字段抽取，不会把正文本体挤掉。
+    new_lines = [line for line in meta.splitlines() if line and line not in base]
+    if sum(len(x) for x in new_lines) < 20:
+        return base
+    return f"{base}\n【公告概要】\n" + "\n".join(new_lines)
+
+
+def extract_meta_text(html: str, selector: str, max_chars: int = 650) -> str:
+    """只取公告概要区的元数据文本（预算/采购人/公告时间等），不做正文兜底。"""
+    if not html or not selector:
+        return ""
+    soup = BeautifulSoup(html, "lxml")
+    for tag in soup(_NOISE_TAGS):
+        tag.decompose()
+    _drop_noise_by_attr(soup)
+    _flatten_tables(soup)
+    node = soup.select_one(selector)
+    if node is None:
+        return ""
+    return _tidy(_node_text(node), max_chars)
+
+
 def extract_main_text(html: str, selector: str = "", max_chars: int = 2000) -> str:
     """从详情页 HTML 里取出正文纯文本。取不到返回空串（调用方保留列表页摘要）。"""
     if not html or not html.strip():
