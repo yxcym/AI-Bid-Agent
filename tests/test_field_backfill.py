@@ -1,1 +1,115 @@
-IiIiRDPvvJrpnZ7mlrDlop7ogIHmjIfnurnlrZfmrrXlm57loavjgIHmlLnmnJ/opobnm5bkuI7miKrmraLmj5DphpLpmLbmrrXov4fmu6TjgIIiIiIKCmZyb20gX19mdXR1cmVfXyBpbXBvcnQgYW5ub3RhdGlvbnMKCmltcG9ydCBoYXNobGliCmZyb20gZGF0ZXRpbWUgaW1wb3J0IGRhdGUsIHRpbWVkZWx0YQoKZnJvbSBhcHAubW9kZWxzIGltcG9ydCBOb3RpY2UKZnJvbSBhcHAucGlwZWxpbmUuZGVkdXAgaW1wb3J0IFNxbGl0ZUZpbmdlcnByaW50U3RvcmUKZnJvbSBhcHAucGlwZWxpbmUuc2VydmljZSBpbXBvcnQgUGlwZWxpbmVTZXJ2aWNlCgoKZGVmIF9zdmMoc3RvcmU6IFNxbGl0ZUZpbmdlcnByaW50U3RvcmUpIC0+IFBpcGVsaW5lU2VydmljZToKICAgIHN2YyA9IFBpcGVsaW5lU2VydmljZS5fX25ld19fKFBpcGVsaW5lU2VydmljZSkKICAgIHN2Yy5fZGVkdXAgPSBzdG9yZQogICAgcmV0dXJuIHN2YwoKCmRlZiBfbm90aWNlKHRpdGxlOiBzdHIsIHVybDogc3RyLCBjb250ZW50OiBzdHIsIGlzX25ldzogYm9vbCA9IEZhbHNlKSAtPiBOb3RpY2U6CiAgICByZXR1cm4gTm90aWNlKAogICAgICAgIHNvdXJjZV9jb2RlPSJoZl9nZ3p5IiwKICAgICAgICBzb3VyY2VfbmFtZT0i5ZCI6IKl5YWs5YWx6LWE5rqQ5Lqk5piT5Lit5b+DIiwKICAgICAgICB0aXRsZT10aXRsZSwKICAgICAgICB1cmw9dXJsLAogICAgICAgIHB1Ymxpc2hfZGF0ZT0iMjAyNi0xMi0yMCIsCiAgICAgICAgY29udGVudD1jb250ZW50LAogICAgICAgIGZpbmdlcnByaW50PWhhc2hsaWIubWQ1KHVybC5lbmNvZGUoInV0Zi04IikpLmhleGRpZ2VzdCgpWzoxNl0sCiAgICAgICAgaXNfbmV3PWlzX25ldywKICAgICkKCgpkZWYgdGVzdF9sZWdhY3lfZW1wdHlfZmllbGRzX2JhY2tmaWxsZWRfZnJvbV9zdG9yZWRfZGV0YWlsKHRtcF9wYXRoKSAtPiBOb25lOgogICAgc3RvcmUgPSBTcWxpdGVGaW5nZXJwcmludFN0b3JlKHRtcF9wYXRoIC8gInQuZGIiKQogICAgbiA9IF9ub3RpY2UoIuafkOmhueebruWFrOW8gOaLm+agh+WFrOWRiiIsICJodHRwczovL2V4YW1wbGUuY29tL2EuaHRtbCIsICLph4fotK3kurrvvJrmn5DluILmlbDmja7lsYBcbuaKleagh+aIquatouaXtumXtO+8mjIwOTktMDEtMDUgMDk6MzAiKQogICAgIyDmqKHmi58gdjEuNi4wIOS5i+WJjeWFpeW6k+eahOiAgeihjO+8muWPquacieaMh+e6ue+8jOayoeaciSBmaWVsZHNfanNvbgogICAgc3RvcmUuYWRkKG4uZmluZ2VycHJpbnQsIG4udGl0bGUsIG4udXJsLCBuLnNvdXJjZV9uYW1lKQogICAgIyDmqKHmi5/lupPph4zmraTliY3lt7LlrZjkuobmm7TlrozmlbTnmoTor6bmg4XmraPmlocKICAgIGxvbmdfY29udGVudCA9ICLkuIDjgIHpobnnm67mpoLlhrVcbumHh+i0reS6uu+8muafkOW4guaVsOaNruWxgFxu6aKE566X6YeR6aKd77yaODDkuIflhYNcbuaPkOS6pOaKleagh+aWh+S7tuaIquatouaXtumXtO+8mjIwOTnlubQx5pyINeaXpSAwOTozMCIKICAgIHN0b3JlLnVwZGF0ZV9tZXRhKG4uZmluZ2VycHJpbnQsIG4ucHVibGlzaF9kYXRlLCBsb25nX2NvbnRlbnQsIHt9KQoKICAgICMg5pys6L2u6Z2e5paw5aKe44CB5YiX6KGo5pGY6KaB5b6I55+tCiAgICBjaGFuZ2VzID0gX3N2YyhzdG9yZSkuX2ZpbGxfZmllbGRzKFtuXSwgZnJlc2hfaWRzPXNldCgpKQogICAgYXNzZXJ0IGNoYW5nZXMgPT0gW10KICAgIG1ldGEgPSBzdG9yZS5nZXRfbWV0YV9tYW55KFtuLmZpbmdlcnByaW50XSlbbi5maW5nZXJwcmludF0KICAgIGFzc2VydCBtZXRhWyJmaWVsZHMiXVsiZGVhZGxpbmUiXSA9PSAiMjA5OS0wMS0wNSAwOTozMCIKICAgIGFzc2VydCBtZXRhWyJmaWVsZHMiXVsiYnVkZ2V0Il0gPT0gIjgw5LiH5YWDIgogICAgYXNzZXJ0IG1ldGFbImZpZWxkcyJdWyJidXllciJdID09ICLmn5DluILmlbDmja7lsYAiCiAgICBhc3NlcnQgbWV0YVsiY29udGVudCJdID09IGxvbmdfY29udGVudCAgIyDkuI3nlKjnn63mkZjopoHopobnm5blupPlrZjplb/mraPmlocKICAgIGFzc2VydCBuLmZpZWxkc1siYnV5ZXIiXSA9PSAi5p+Q5biC5pWw5o2u5bGAIgoKICAgIHJvd3MgPSBzdG9yZS51cGNvbWluZ19kZWFkbGluZXMoZGF0ZSgyMDk5LCAxLCAxKSwgZGF0ZSgyMDk5LCAxLCAxMCkpCiAgICBhc3NlcnQgW3JbImZpbmdlcnByaW50Il0gZm9yIHIgaW4gcm93c10gPT0gW24uZmluZ2VycHJpbnRdCgoKZGVmIHRlc3Rfbm9uX2ZyZXNoX2ZpbGxzX2dhcHNfd2l0aG91dF9vdmVyd3JpdGluZ19ub25fZW1wdHkodG1wX3BhdGgpIC0+IE5vbmU6CiAgICBzdG9yZSA9IFNxbGl0ZUZpbmdlcnByaW50U3RvcmUodG1wX3BhdGggLyAidC5kYiIpCiAgICBuID0gX25vdGljZSgi5p+Q6aG555uu5YWs5byA5oub5qCH5YWs5ZGKIiwgImh0dHBzOi8vZXhhbXBsZS5jb20vYi5odG1sIiwgIumihOeul+mHkemine+8mjk5OeS4h+WFg1xu6YeH6LSt5Lq677ya5paw6YeH6LSt5Y2V5L2NXG7mipXmoIfmiKrmraLml7bpl7TvvJoyMDk5LTAyLTAxIikKICAgIHN0b3JlLmFkZChuLmZpbmdlcnByaW50LCBuLnRpdGxlLCBuLnVybCwgbi5zb3VyY2VfbmFtZSkKICAgIHN0b3JlLnVwZGF0ZV9tZXRhKG4uZmluZ2VycHJpbnQsIG4ucHVibGlzaF9kYXRlLCAi5pen5q2j5paHIiwgeyJidWRnZXQiOiAiMTAw5LiH5YWDIn0pCgogICAgX3N2YyhzdG9yZSkuX2ZpbGxfZmllbGRzKFtuXSwgZnJlc2hfaWRzPXNldCgpKQogICAgbWV0YSA9IHN0b3JlLmdldF9tZXRhX21hbnkoW24uZmluZ2VycHJpbnRdKVtuLmZpbmdlcnByaW50XVsiZmllbGRzIl0KICAgIGFzc2VydCBtZXRhWyJidWRnZXQiXSA9PSAiMTAw5LiH5YWDIiAgIyDpnZ7mm7TmraPlnLrmma/kuI3nlKjlkI7mipPnmoTlgLzopobnm5bpnZ7nqbrml6flgLwKICAgIGFzc2VydCBtZXRhWyJidXllciJdID09ICLmlrDph4fotK3ljZXkvY0iICAjIOepuue8uumUruiiq+ihpeS4igoKCmRlZiB0ZXN0X25vbl9mcmVzaF9yZXZpc2lvbl9vdmVyd3JpdGVzX2RlYWRsaW5lX2FuZF9yZXBvcnRzX2NoYW5nZSh0bXBfcGF0aCkgLT4gTm9uZToKICAgIHN0b3JlID0gU3FsaXRlRmluZ2VycHJpbnRTdG9yZSh0bXBfcGF0aCAvICJ0LmRiIikKICAgIG4gPSBfbm90aWNlKAogICAgICAgICLmn5Dpobnnm67mi5vmoIfmm7TmraPlhazlkYoiLAogICAgICAgICJodHRwczovL2V4YW1wbGUuY29tL2MuaHRtbCIsCiAgICAgICAgIuWOn+aKleagh+aIquatouaXtumXtO+8mjIwOTktMDItMDEgMDk6MzDvvIznjrDmipXmoIfmiKrmraLml7bpl7TkuLoyMDk5LTAyLTEwIDA5OjMwIiwKICAgICkKICAgIHN0b3JlLmFkZChuLmZpbmdlcnByaW50LCBuLnRpdGxlLCBuLnVybCwgbi5zb3VyY2VfbmFtZSkKICAgIHN0b3JlLnVwZGF0ZV9tZXRhKG4uZmluZ2VycHJpbnQsIG4ucHVibGlzaF9kYXRlLCAi5pen5q2j5paHIiwgeyJkZWFkbGluZSI6ICIyMDk5LTAyLTAxIDA5OjMwIiwgImJ1eWVyIjogIuafkOWxgCJ9KQoKICAgIGNoYW5nZXMgPSBfc3ZjKHN0b3JlKS5fZmlsbF9maWVsZHMoW25dLCBmcmVzaF9pZHM9c2V0KCkpCiAgICBhc3NlcnQgY2hhbmdlcyA9PSBbeyJ0aXRsZSI6IG4udGl0bGUsICJvbGQiOiAiMjA5OS0wMi0wMSAwOTozMCIsICJuZXciOiAiMjA5OS0wMi0xMCAwOTozMCJ9XQogICAgZmllbGRzID0gc3RvcmUuZ2V0X21ldGFfbWFueShbbi5maW5nZXJwcmludF0pW24uZmluZ2VycHJpbnRdWyJmaWVsZHMiXQogICAgYXNzZXJ0IGZpZWxkc1siZGVhZGxpbmUiXSA9PSAiMjA5OS0wMi0xMCAwOTozMCIKICAgIGFzc2VydCBmaWVsZHNbImJ1eWVyIl0gPT0gIuafkOWxgCIgICMg5YW25LuW5pen5a2X5q615L+d5oyB5LiN5YqoCgoKZGVmIHRlc3Rfbm9uX2ZyZXNoX3RlbmRlcl9kaWZmZXJlbnRfZGVhZGxpbmVfZG9lc19ub3Rfb3ZlcndyaXRlKHRtcF9wYXRoKSAtPiBOb25lOgogICAgc3RvcmUgPSBTcWxpdGVGaW5nZXJwcmludFN0b3JlKHRtcF9wYXRoIC8gInQuZGIiKQogICAgbiA9IF9ub3RpY2UoCiAgICAgICAgIuafkOmhueebruWFrOW8gOaLm+agh+WFrOWRiiIsCiAgICAgICAgImh0dHBzOi8vZXhhbXBsZS5jb20vZC5odG1sIiwKICAgICAgICAi5oqV5qCH5oiq5q2i5pe26Ze077yaMjA5OS0wMi0wNSAwOTozMCIsCiAgICApCiAgICBzdG9yZS5hZGQobi5maW5nZXJwcmludCwgbi50aXRsZSwgbi51cmwsIG4uc291cmNlX25hbWUpCiAgICBzdG9yZS51cGRhdGVfbWV0YShuLmZpbmdlcnByaW50LCBuLnB1Ymxpc2hfZGF0ZSwgIuaXp+ato+aWhyIsIHsiZGVhZGxpbmUiOiAiMjA5OS0wMi0wMSAwOTozMCJ9KQoKICAgIGNoYW5nZXMgPSBfc3ZjKHN0b3JlKS5fZmlsbF9maWVsZHMoW25dLCBmcmVzaF9pZHM9c2V0KCkpCiAgICBhc3NlcnQgY2hhbmdlcyA9PSBbXQogICAgZmllbGRzID0gc3RvcmUuZ2V0X21ldGFfbWFueShbbi5maW5nZXJwcmludF0pW24uZmluZ2VycHJpbnRdWyJmaWVsZHMiXQogICAgYXNzZXJ0IGZpZWxkc1siZGVhZGxpbmUiXSA9PSAiMjA5OS0wMi0wMSAwOTozMCIKCgpkZWYgdGVzdF91cGNvbWluZ19kZWFkbGluZXNfZXhjbHVkZXNfc3RhbGVfcmVzdWx0X3Jvd3NfaW5fbGVnYWN5X2RiKHRtcF9wYXRoKSAtPiBOb25lOgogICAgc3RvcmUgPSBTcWxpdGVGaW5nZXJwcmludFN0b3JlKHRtcF9wYXRoIC8gInQuZGIiKQogICAgZnV0dXJlID0gKGRhdGUudG9kYXkoKSArIHRpbWVkZWx0YShkYXlzPTMpKS5pc29mb3JtYXQoKQogICAgIyDmqKHmi58gdjEuNi4wIOiAgeW6k++8muagh+mimOaYr+S4reagh+e7k+aenC/nu4jmraLlhazlkYrvvIzkvYYgZmllbGRzX2pzb24g5bey5a2Y5LqGIGRlYWRsaW5lCiAgICBmb3IgZnAsIHRpdGxlIGluICgKICAgICAgICAoImZwX3JlcyIsICLmn5Dpobnnm67kuK3moIfnu5PmnpzlhazlkYoiKSwKICAgICAgICAoImZwX2NqIiwgIuafkOmhueebruaIkOS6pOWFrOWRiiIpLAogICAgICAgICgiZnBfdGVybSIsICLmn5Dpobnnm67nu4jmraLlhazlkYoiKSwKICAgICAgICAoImZwX2NlcnQiLCAi5p+Q6aG555uu5Lqk5piT6KeB6K+B5LmmIiksCiAgICAgICAgKCJmcF9vayIsICLmn5Dpobnnm67lhazlvIDmi5vmoIflhazlkYoiKSwKICAgICk6CiAgICAgICAgc3RvcmUuYWRkKGZwLCB0aXRsZSwgZiJodHRwczovL2V4YW1wbGUuY29tL3tmcH0uaHRtbCIsICLmtYvor5XmupAiKQogICAgICAgIHN0b3JlLnVwZGF0ZV9tZXRhKGZwLCAiMjAyNi0xMi0yMCIsICLmraPmlociLCB7ImRlYWRsaW5lIjogZnV0dXJlfSkKCiAgICByb3dzID0gc3RvcmUudXBjb21pbmdfZGVhZGxpbmVzKGRhdGUudG9kYXkoKSwgZGF0ZS50b2RheSgpICsgdGltZWRlbHRhKGRheXM9NykpCiAgICBhc3NlcnQgW3JbImZpbmdlcnByaW50Il0gZm9yIHIgaW4gcm93c10gPT0gWyJmcF9vayJdCg==
+"""D3：非新增老指纹字段回填、改期覆盖与截止提醒阶段过滤。"""
+
+from __future__ import annotations
+
+import hashlib
+from datetime import date, timedelta
+
+from app.models import Notice
+from app.pipeline.dedup import SqliteFingerprintStore
+from app.pipeline.service import PipelineService
+
+
+def _svc(store: SqliteFingerprintStore) -> PipelineService:
+    svc = PipelineService.__new__(PipelineService)
+    svc._dedup = store
+    return svc
+
+
+def _notice(title: str, url: str, content: str, is_new: bool = False) -> Notice:
+    return Notice(
+        source_code="hf_ggzy",
+        source_name="合肥公共资源交易中心",
+        title=title,
+        url=url,
+        publish_date="2026-12-20",
+        content=content,
+        fingerprint=hashlib.md5(url.encode("utf-8")).hexdigest()[:16],
+        is_new=is_new,
+    )
+
+
+def test_legacy_empty_fields_backfilled_from_stored_detail(tmp_path) -> None:
+    store = SqliteFingerprintStore(tmp_path / "t.db")
+    n = _notice("某项目公开招标公告", "https://example.com/a.html", "采购人：某市数据局\n投标截止时间：2099-01-05 09:30")
+    # 模拟 v1.6.0 之前入库的老行：只有指纹，没有 fields_json
+    store.add(n.fingerprint, n.title, n.url, n.source_name)
+    # 模拟库里此前已存了更完整的详情正文
+    long_content = "一、项目概况\n采购人：某市数据局\n预算金额：80万元\n提交投标文件截止时间：2099年1月5日 09:30"
+    store.update_meta(n.fingerprint, n.publish_date, long_content, {})
+
+    # 本轮非新增、列表摘要很短
+    changes = _svc(store)._fill_fields([n], fresh_ids=set())
+    assert changes == []
+    meta = store.get_meta_many([n.fingerprint])[n.fingerprint]
+    assert meta["fields"]["deadline"] == "2099-01-05 09:30"
+    assert meta["fields"]["budget"] == "80万元"
+    assert meta["fields"]["buyer"] == "某市数据局"
+    assert meta["content"] == long_content  # 不用短摘要覆盖库存长正文
+    assert n.fields["buyer"] == "某市数据局"
+
+    rows = store.upcoming_deadlines(date(2099, 1, 1), date(2099, 1, 10))
+    assert [r["fingerprint"] for r in rows] == [n.fingerprint]
+
+
+def test_non_fresh_fills_gaps_without_overwriting_non_empty(tmp_path) -> None:
+    store = SqliteFingerprintStore(tmp_path / "t.db")
+    n = _notice("某项目公开招标公告", "https://example.com/b.html", "预算金额：999万元\n采购人：新采购单位\n投标截止时间：2099-02-01")
+    store.add(n.fingerprint, n.title, n.url, n.source_name)
+    store.update_meta(n.fingerprint, n.publish_date, "旧正文", {"budget": "100万元"})
+
+    _svc(store)._fill_fields([n], fresh_ids=set())
+    meta = store.get_meta_many([n.fingerprint])[n.fingerprint]["fields"]
+    assert meta["budget"] == "100万元"  # 非更正场景不用后抓的值覆盖非空旧值
+    assert meta["buyer"] == "新采购单位"  # 空缺键被补上
+
+
+def test_non_fresh_revision_overwrites_deadline_and_reports_change(tmp_path) -> None:
+    store = SqliteFingerprintStore(tmp_path / "t.db")
+    n = _notice(
+        "某项目招标更正公告",
+        "https://example.com/c.html",
+        "原投标截止时间：2099-02-01 09:30，现投标截止时间为2099-02-10 09:30",
+    )
+    store.add(n.fingerprint, n.title, n.url, n.source_name)
+    store.update_meta(n.fingerprint, n.publish_date, "旧正文", {"deadline": "2099-02-01 09:30", "buyer": "某局"})
+
+    changes = _svc(store)._fill_fields([n], fresh_ids=set())
+    assert changes == [{"title": n.title, "old": "2099-02-01 09:30", "new": "2099-02-10 09:30"}]
+    fields = store.get_meta_many([n.fingerprint])[n.fingerprint]["fields"]
+    assert fields["deadline"] == "2099-02-10 09:30"
+    assert fields["buyer"] == "某局"  # 其他旧字段保持不动
+
+
+def test_non_fresh_tender_different_deadline_does_not_overwrite(tmp_path) -> None:
+    store = SqliteFingerprintStore(tmp_path / "t.db")
+    n = _notice(
+        "某项目公开招标公告",
+        "https://example.com/d.html",
+        "投标截止时间：2099-02-05 09:30",
+    )
+    store.add(n.fingerprint, n.title, n.url, n.source_name)
+    store.update_meta(n.fingerprint, n.publish_date, "旧正文", {"deadline": "2099-02-01 09:30"})
+
+    changes = _svc(store)._fill_fields([n], fresh_ids=set())
+    assert changes == []
+    fields = store.get_meta_many([n.fingerprint])[n.fingerprint]["fields"]
+    assert fields["deadline"] == "2099-02-01 09:30"
+
+
+def test_upcoming_deadlines_excludes_stale_result_rows_in_legacy_db(tmp_path) -> None:
+    store = SqliteFingerprintStore(tmp_path / "t.db")
+    future = (date.today() + timedelta(days=3)).isoformat()
+    # 模拟 v1.6.0 老库：标题是中标结果/终止公告，但 fields_json 已存了 deadline
+    for fp, title in (
+        ("fp_res", "某项目中标结果公告"),
+        ("fp_cj", "某项目成交公告"),
+        ("fp_term", "某项目终止公告"),
+        ("fp_cert", "某项目交易见证书"),
+        ("fp_ok", "某项目公开招标公告"),
+    ):
+        store.add(fp, title, f"https://example.com/{fp}.html", "测试源")
+        store.update_meta(fp, "2026-12-20", "正文", {"deadline": future})
+
+    rows = store.upcoming_deadlines(date.today(), date.today() + timedelta(days=7))
+    assert [r["fingerprint"] for r in rows] == ["fp_ok"]

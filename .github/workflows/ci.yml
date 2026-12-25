@@ -1,1 +1,134 @@
-bmFtZTogQ0kKCiMg5Zub5Lu25LqL5ZCE6Ieq5a6I5L2P5LiA5p2h5bqV57q/77yaCiMgICDlkI7nq68gIOKAlOKAlCBweXRlc3Qg5YWo6YeP5Y2V5rWL5YWo57u/5LiN6K646YCA77yI5LiN5Zyo5rOo6YeK5YaZ5q276aG55pWw77yJ77ybCiMgICDliY3nq68gIOKAlOKAlCAudnVlIOmHjOeahOexu+Wei+mUmeivr+S4jeiuuOa3t+i/m+adpe+8iEFwcC52dWUg5LiA55u05piv5pyA5aSn55qE5paH5Lu277yM5Y205piv5ZSv5LiA5rKh6KKr57G75Z6L5qOA5p+l6L+H55qE77yJ77ybCiMgICDniYjlj7cgIOKAlOKAlCBhcHAvX19pbml0X18ucHkg5piv5ZSv5LiA5p2l5rqQ77yM5omTIHRhZyDml7blv4XpobvkuI7lroPkuIDoh7TvvIzpgb/lhY3jgIx0YWcg5pivIHYxLjQuMeOAgWhlYWx0aCDmiqUgMS40LjDjgI3vvJsKIyAgIGV4ZSAgIOKAlOKAlCDmjqggdGFnIOaXtuWcqCB3aW5kb3dzLWxhdGVzdCDkuIrku47lkIzkuIDmj5DkuqTph43lu7ogQUktQmlkLUFnZW50LmV4Ze+8jOmZhOagoemqjOWSjOW9kyBhcnRpZmFjdO+8jAojICAgICAgICAgICAg5bm25YaZ5LiA5Lu9IFJlbGVhc2Ug6I2J56i/5oyC5LiK77yI6ZWc5YOP5YyF5LiO5YmN56uv5Lqn54mp5YyF5LuN5omL5bel5LiK5Lyg77yJ44CCCm9uOgogIHB1c2g6CiAgICBicmFuY2hlczogW21haW5dCiAgICB0YWdzOiBbInYqIl0KICBwdWxsX3JlcXVlc3Q6CiAgICBicmFuY2hlczogW21haW5dCiAgd29ya2Zsb3dfZGlzcGF0Y2g6Cgpjb25jdXJyZW5jeToKICBncm91cDogY2ktJHt7IGdpdGh1Yi5yZWYgfX0KICBjYW5jZWwtaW4tcHJvZ3Jlc3M6IHRydWUKCmpvYnM6CiAgYmFja2VuZDoKICAgIG5hbWU6IOWQjuerr+WNlea1iwogICAgcnVucy1vbjogdWJ1bnR1LWxhdGVzdAogICAgc3RlcHM6CiAgICAgIC0gdXNlczogYWN0aW9ucy9jaGVja291dEB2NAogICAgICAtIHVzZXM6IGFjdGlvbnMvc2V0dXAtcHl0aG9uQHY1CiAgICAgICAgd2l0aDoKICAgICAgICAgIHB5dGhvbi12ZXJzaW9uOiAiMy4xMiIKICAgICAgICAgIGNhY2hlOiBwaXAKICAgICAgLSBuYW1lOiDoo4Xkvp3otZbvvIhweXRlc3Qg5piv5byA5Y+R5L6d6LWW77yM5LiN5ZyoIHJlcXVpcmVtZW50cy50eHQg6YeM77yJCiAgICAgICAgcnVuOiBwaXAgaW5zdGFsbCAtciByZXF1aXJlbWVudHMudHh0IHB5dGVzdD09OC4zLjQKICAgICAgIyDljZXmtYvlhajnqIvnlKjlgYflrqLmiLfnq6/vvIzkuI3lkK/nnJ/mtY/op4jlmajjgIHkuI3norDlpJbnvZHvvIzmiYDku6XkuI3pnIDopoEgcGxheXdyaWdodCBpbnN0YWxsIGNocm9taXVtCiAgICAgIC0gbmFtZTogcHl0ZXN0CiAgICAgICAgcnVuOiBweXRob24gLW0gcHl0ZXN0IHRlc3RzIC1xCgogIGZyb250ZW5kOgogICAgbmFtZTog5YmN56uv57G75Z6L5LiO5p6E5bu6CiAgICBydW5zLW9uOiB1YnVudHUtbGF0ZXN0CiAgICBkZWZhdWx0czoKICAgICAgcnVuOgogICAgICAgIHdvcmtpbmctZGlyZWN0b3J5OiBmcm9udGVuZAogICAgc3RlcHM6CiAgICAgIC0gdXNlczogYWN0aW9ucy9jaGVja291dEB2NAogICAgICAtIHVzZXM6IGFjdGlvbnMvc2V0dXAtbm9kZUB2NAogICAgICAgIHdpdGg6CiAgICAgICAgICBub2RlLXZlcnNpb246ICIyMCIKICAgICAgICAgIGNhY2hlOiBucG0KICAgICAgICAgIGNhY2hlLWRlcGVuZGVuY3ktcGF0aDogZnJvbnRlbmQvcGFja2FnZS1sb2NrLmpzb24KICAgICAgLSBydW46IG5wbSBjaQogICAgICAtIG5hbWU6IHR5cGVjaGVja++8iOWQqyAudnVl77yJCiAgICAgICAgcnVuOiBucG0gcnVuIHR5cGVjaGVjawogICAgICAtIG5hbWU6IGJ1aWxkCiAgICAgICAgcnVuOiBucG0gcnVuIGJ1aWxkCgogIHZlcnNpb246CiAgICBuYW1lOiDniYjlj7fkuI4gdGFnIOS4gOiHtAogICAgaWY6IHN0YXJ0c1dpdGgoZ2l0aHViLnJlZiwgJ3JlZnMvdGFncy92JykKICAgIHJ1bnMtb246IHVidW50dS1sYXRlc3QKICAgIHN0ZXBzOgogICAgICAtIHVzZXM6IGFjdGlvbnMvY2hlY2tvdXRAdjQKICAgICAgLSB1c2VzOiBhY3Rpb25zL3NldHVwLXB5dGhvbkB2NQogICAgICAgIHdpdGg6CiAgICAgICAgICBweXRob24tdmVyc2lvbjogIjMuMTIiCiAgICAgIC0gbmFtZTog5qCh6aqMIF9fdmVyc2lvbl9fIC8gUkVBRE1FIC8g56a757q/5YyF6K+05piOIC8gdGFnCiAgICAgICAgcnVuOiBweXRob24gc2NyaXB0cy9jaGVja192ZXJzaW9uLnB5IC0tcmVmICIke3sgZ2l0aHViLnJlZiB9fSIKCiAgZXhlOgogICAgbmFtZTogV2luZG93cyDlj6/miafooYzmlofku7YKICAgICMg5o6oIHRhZyDml7bmnoTlu7rvvJt3b3JrZmxvd19kaXNwYXRjaCDkuZ/lj6/miYvliqjot5HkuIDpgY3pqozor4HohJrmnKzmsqHlnY8KICAgIGlmOiBzdGFydHNXaXRoKGdpdGh1Yi5yZWYsICdyZWZzL3RhZ3MvdicpIHx8IGdpdGh1Yi5ldmVudF9uYW1lID09ICd3b3JrZmxvd19kaXNwYXRjaCcKICAgIHJ1bnMtb246IHdpbmRvd3MtbGF0ZXN0CiAgICBwZXJtaXNzaW9uczoKICAgICAgY29udGVudHM6IHdyaXRlCiAgICBzdGVwczoKICAgICAgLSB1c2VzOiBhY3Rpb25zL2NoZWNrb3V0QHY0CiAgICAgIC0gdXNlczogYWN0aW9ucy9zZXR1cC1weXRob25AdjUKICAgICAgICB3aXRoOgogICAgICAgICAgcHl0aG9uLXZlcnNpb246ICIzLjEyIgogICAgICAgICAgY2FjaGU6IHBpcAogICAgICAtIHVzZXM6IGFjdGlvbnMvc2V0dXAtbm9kZUB2NAogICAgICAgIHdpdGg6CiAgICAgICAgICBub2RlLXZlcnNpb246ICIyMCIKICAgICAgICAgIGNhY2hlOiBucG0KICAgICAgICAgIGNhY2hlLWRlcGVuZGVuY3ktcGF0aDogZnJvbnRlbmQvcGFja2FnZS1sb2NrLmpzb24KICAgICAgLSBuYW1lOiDoo4Xkvp3otZbvvIhQeUluc3RhbGxlciDkuI7mnKzlnLDlkIzniYjvvIkKICAgICAgICBydW46IHwKICAgICAgICAgIHBpcCBpbnN0YWxsIC1yIHJlcXVpcmVtZW50cy50eHQgcHlpbnN0YWxsZXI9PTYuMTEuMQogICAgICAtIG5hbWU6IOaehOW7uuWJjeerrwogICAgICAgIHdvcmtpbmctZGlyZWN0b3J5OiBmcm9udGVuZAogICAgICAgIHJ1bjogfAogICAgICAgICAgbnBtIGNpCiAgICAgICAgICBucG0gcnVuIGJ1aWxkCiAgICAgIC0gbmFtZTog5omTIGV4ZQogICAgICAgIHNoZWxsOiBwd3NoCiAgICAgICAgcnVuOiBwd3NoIC1FeGVjdXRpb25Qb2xpY3kgQnlwYXNzIC1GaWxlIHNjcmlwdHMvYnVpbGRfZXhlLnBzMQogICAgICAtIG5hbWU6IOeul+agoemqjOWSjAogICAgICAgIHNoZWxsOiBwd3NoCiAgICAgICAgcnVuOiB8CiAgICAgICAgICAkaCA9IChHZXQtRmlsZUhhc2ggZGlzdFxBSS1CaWQtQWdlbnQuZXhlIC1BbGdvcml0aG0gU0hBMjU2KS5IYXNoLlRvTG93ZXIoKQogICAgICAgICAgJHNpemUgPSAoR2V0LUl0ZW0gZGlzdFxBSS1CaWQtQWdlbnQuZXhlKS5MZW5ndGgKICAgICAgICAgICIkaCAgQUktQmlkLUFnZW50LmV4ZSIgfCBPdXQtRmlsZSAtRW5jb2RpbmcgYXNjaWkgZGlzdFxTSEEyNTZTVU1TLnR4dAogICAgICAgICAgV3JpdGUtSG9zdCAiQUktQmlkLUFnZW50LmV4ZSAkc2l6ZSBieXRlcyIKICAgICAgICAgIEdldC1Db250ZW50IGRpc3RcU0hBMjU2U1VNUy50eHQKICAgICAgLSB1c2VzOiBhY3Rpb25zL3VwbG9hZC1hcnRpZmFjdEB2NAogICAgICAgIHdpdGg6CiAgICAgICAgICBuYW1lOiBBSS1CaWQtQWdlbnQtZXhlLSR7eyBnaXRodWIucmVmX25hbWUgfX0KICAgICAgICAgIHBhdGg6IHwKICAgICAgICAgICAgZGlzdC9BSS1CaWQtQWdlbnQuZXhlCiAgICAgICAgICAgIGRpc3QvU0hBMjU2U1VNUy50eHQKICAgICAgICAgIHJldGVudGlvbi1kYXlzOiAzMAogICAgICAtIG5hbWU6IOWGmSBSZWxlYXNlIOiNieeov++8iOS7hSB0YWfvvJvlt7LmnIkgUmVsZWFzZSDliJnooaXkvKDpmYTku7bvvIkKICAgICAgICBpZjogc3RhcnRzV2l0aChnaXRodWIucmVmLCAncmVmcy90YWdzL3YnKQogICAgICAgIHNoZWxsOiBwd3NoCiAgICAgICAgZW52OgogICAgICAgICAgR0hfVE9LRU46ICR7eyBnaXRodWIudG9rZW4gfX0KICAgICAgICBydW46IHwKICAgICAgICAgICR0YWcgPSAiJHt7IGdpdGh1Yi5yZWZfbmFtZSB9fSIKICAgICAgICAgICRub3RlcyA9IEAiCiAgICAgICAgICBXaW5kb3dzIOWPr+aJp+ihjOaWh+S7tueUsSBHaXRIdWIgQWN0aW9ucyDlnKggd2luZG93cy1sYXRlc3Qg5LiK5LuOIHRhZyAkdGFnIOeahOWQjOS4gOaPkOS6pOaehOW7uuOAggogICAgICAgICAg5qCh6aqM5ZKM6KeB6ZmE5Lu2IFNIQTI1NlNVTVMudHh077yb56a757q/6ZWc5YOP5YyF5LiO5YmN56uv5Lqn54mp5YyF6ZyA5Y+m6KGM5LiK5Lyg5ZCO5Y+R5biD44CCCiAgICAgICAgICAiQAogICAgICAgICAgJGV4aXN0cyA9ICRmYWxzZQogICAgICAgICAgdHJ5IHsKICAgICAgICAgICAgZ2ggcmVsZWFzZSB2aWV3ICR0YWcgLS1qc29uIHRhZ05hbWUgfCBPdXQtTnVsbAogICAgICAgICAgICAkZXhpc3RzID0gKCRMQVNURVhJVENPREUgLWVxIDApCiAgICAgICAgICB9IGNhdGNoIHsKICAgICAgICAgICAgJGV4aXN0cyA9ICRmYWxzZQogICAgICAgICAgfQogICAgICAgICAgaWYgKCRleGlzdHMpIHsKICAgICAgICAgICAgZ2ggcmVsZWFzZSB1cGxvYWQgJHRhZyBkaXN0L0FJLUJpZC1BZ2VudC5leGUgZGlzdC9TSEEyNTZTVU1TLnR4dCAtLWNsb2JiZXIKICAgICAgICAgIH0gZWxzZSB7CiAgICAgICAgICAgIGdoIHJlbGVhc2UgY3JlYXRlICR0YWcgZGlzdC9BSS1CaWQtQWdlbnQuZXhlIGRpc3QvU0hBMjU2U1VNUy50eHQgLS1kcmFmdCAtLXRpdGxlICJBSS1CaWQtQWdlbnQgJHRhZyIgLS1ub3RlcyAkbm90ZXMKICAgICAgICAgIH0=
+name: CI
+
+# 四件事各自守住一条底线：
+#   后端  —— pytest 全量单测全绿不许退（不在注释写死项数）；
+#   前端  —— .vue 里的类型错误不许混进来（App.vue 一直是最大的文件，却是唯一没被类型检查过的）；
+#   版号  —— app/__init__.py 是唯一来源，打 tag 时必须与它一致，避免「tag 是 v1.4.1、health 报 1.4.0」；
+#   exe   —— 推 tag 时在 windows-latest 上从同一提交重建 AI-Bid-Agent.exe，附校验和当 artifact，
+#            并写一份 Release 草稿挂上（镜像包与前端产物包仍手工上传）。
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: 后端单测
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: 装依赖（pytest 是开发依赖，不在 requirements.txt 里）
+        run: pip install -r requirements.txt pytest==8.3.4
+      # 单测全程用假客户端，不启真浏览器、不碰外网，所以不需要 playwright install chromium
+      - name: pytest
+        run: python -m pytest tests -q
+
+  frontend:
+    name: 前端类型与构建
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - name: typecheck（含 .vue）
+        run: npm run typecheck
+      - name: build
+        run: npm run build
+
+  version:
+    name: 版号与 tag 一致
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 校验 __version__ / README / 离线包说明 / tag
+        run: python scripts/check_version.py --ref "${{ github.ref }}"
+
+  exe:
+    name: Windows 可执行文件
+    # 推 tag 时构建；workflow_dispatch 也可手动跑一遍验证脚本没坏
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: 装依赖（PyInstaller 与本地同版）
+        run: |
+          pip install -r requirements.txt pyinstaller==6.11.1
+      - name: 构建前端
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+      - name: 打 exe
+        shell: pwsh
+        run: pwsh -ExecutionPolicy Bypass -File scripts/build_exe.ps1
+      - name: 算校验和
+        shell: pwsh
+        run: |
+          $h = (Get-FileHash dist\AI-Bid-Agent.exe -Algorithm SHA256).Hash.ToLower()
+          $size = (Get-Item dist\AI-Bid-Agent.exe).Length
+          "$h  AI-Bid-Agent.exe" | Out-File -Encoding ascii dist\SHA256SUMS.txt
+          Write-Host "AI-Bid-Agent.exe $size bytes"
+          Get-Content dist\SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AI-Bid-Agent-exe-${{ github.ref_name }}
+          path: |
+            dist/AI-Bid-Agent.exe
+            dist/SHA256SUMS.txt
+          retention-days: 30
+      - name: 写 Release 草稿（仅 tag；已有 Release 则补传附件）
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $notes = @"
+          Windows 可执行文件由 GitHub Actions 在 windows-latest 上从 tag $tag 的同一提交构建。
+          校验和见附件 SHA256SUMS.txt；离线镜像包与前端产物包需另行上传后发布。
+          "@
+          $exists = $false
+          try {
+            gh release view $tag --json tagName | Out-Null
+            $exists = ($LASTEXITCODE -eq 0)
+          } catch {
+            $exists = $false
+          }
+          if ($exists) {
+            gh release upload $tag dist/AI-Bid-Agent.exe dist/SHA256SUMS.txt --clobber
+          } else {
+            gh release create $tag dist/AI-Bid-Agent.exe dist/SHA256SUMS.txt --draft --title "AI-Bid-Agent $tag" --notes $notes
+          }

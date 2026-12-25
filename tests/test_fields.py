@@ -1,1 +1,182 @@
-IiIi5YWz6ZSu5a2X5q615oq95Y+W77ya5Y+q5Y+W5Y6f5paH5LqL5a6e77yM5oq95LiN5Yiw55WZ56m677yM5LiN54yc44CCIiIiCgpmcm9tIF9fZnV0dXJlX18gaW1wb3J0IGFubm90YXRpb25zCgpmcm9tIGRhdGV0aW1lIGltcG9ydCBkYXRlCgpmcm9tIGFwcC5waXBlbGluZS5maWVsZHMgaW1wb3J0IGJyaWVmX2ZpZWxkcywgY2xhc3NpZnlfc3RhZ2UsIGRlYWRsaW5lX2RhdGUsIGV4dHJhY3RfZmllbGRzLCBtZXJnZV9maWVsZHMKCgpkZWYgdGVzdF9leHRyYWN0X2FsbF9maWVsZHNfZnJvbV9ub3RpY2UoKSAtPiBOb25lOgogICAgY29udGVudCA9ICgKICAgICAgICAi5LiA44CB6aG555uu5Z+65pys5oOF5Ya1XG4iCiAgICAgICAgIumhueebrue8luWPt++8mjIwMjZIRkNHMDAxXG4iCiAgICAgICAgIumhueebruWQjeensO+8muWFheeUteahqeiuvuWkh+mHh+i0rVxuIgogICAgICAgICLpooTnrpfph5Hpop3vvJrkurrmsJHluIEgMSwyODAuNTAg5LiH5YWDXG4iCiAgICAgICAgIumHh+i0reS6uu+8muWQiOiCpeW4guicgOWxseWMuuWPkeWxleWSjOaUuemdqeWnlOWRmOS8miDlnLDlnYDvvJrlkIjogqXluILonIDlsbHljLpcbiIKICAgICAgICAi6YeH6LSt5pa55byP77ya5YWs5byA5oub5qCHXG4iCiAgICAgICAgIuaPkOS6pOaKleagh+aWh+S7tuaIquatouaXtumXtO+8mjIwMjblubQxMuaciDMw5pelIDA5OjMw77yI5YyX5Lqs5pe26Ze077yJXG4iCiAgICAgICAgIuW8gOagh+aXtumXtO+8mjIwMjblubQxMuaciDMw5pelIDA5OjMwXG4iCiAgICApCiAgICBmID0gZXh0cmFjdF9maWVsZHMoIuWFheeUteahqeiuvuWkh+mHh+i0reWFrOW8gOaLm+agh+WFrOWRiiIsIGNvbnRlbnQpCiAgICBhc3NlcnQgZlsiYnVkZ2V0Il0gPT0gIjEsMjgwLjUw5LiH5YWDIgogICAgYXNzZXJ0IGZbImRlYWRsaW5lIl0gPT0gIjIwMjYtMTItMzAgMDk6MzAiCiAgICBhc3NlcnQgZlsib3Blbl90aW1lIl0gPT0gIjIwMjYtMTItMzAgMDk6MzAiCiAgICBhc3NlcnQgZlsiYnV5ZXIiXSA9PSAi5ZCI6IKl5biC6JyA5bGx5Yy65Y+R5bGV5ZKM5pS56Z2p5aeU5ZGY5LyaIgogICAgYXNzZXJ0IGZbIm1ldGhvZCJdID09ICLlhazlvIDmi5vmoIciCiAgICBhc3NlcnQgZGVhZGxpbmVfZGF0ZShmKSA9PSBkYXRlKDIwMjYsIDEyLCAzMCkKCgpkZWYgdGVzdF9leHRyYWN0X2NvbWJpbmVkX2RlYWRsaW5lX29wZW5fbGluZSgpIC0+IE5vbmU6CiAgICBmID0gZXh0cmFjdF9maWVsZHMoIuafkOmHh+i0reWFrOWRiiIsICLmipXmoIfmiKrmraLml7bpl7TvvIjlvIDmoIfml7bpl7TvvInvvJoyMDI2LTEyLTA1IDE0OjAwXG7ph4fotK3kurrvvJrmn5DljZXkvY0iKQogICAgYXNzZXJ0IGZbImRlYWRsaW5lIl0gPT0gIjIwMjYtMTItMDUgMTQ6MDAiCiAgICBhc3NlcnQgZlsib3Blbl90aW1lIl0gPT0gIjIwMjYtMTItMDUgMTQ6MDAiCiAgICBhc3NlcnQgZlsiYnV5ZXIiXSA9PSAi5p+Q5Y2V5L2NIgoKCmRlZiB0ZXN0X21pc3NpbmdfZmllbGRzX2FyZV9ub3RfaW52ZW50ZWQoKSAtPiBOb25lOgogICAgZiA9IGV4dHJhY3RfZmllbGRzKCLkuIrmtbfluILlhYXnlLXmoanmi5vmoIflhazlkYoiLCAi5pys5YWs5ZGK5LuF55So5LqO5oSP5ZCR5YWs5byA77yM5YW35L2T5pe26Ze05Y+m6KGM6YCa55+l44CCIikKICAgIGFzc2VydCBmID09IHt9CgoKZGVmIHRlc3RfbWVyZ2VfZmllbGRzX29ubHlfZmlsbHNfZ2FwcygpIC0+IE5vbmU6CiAgICBhID0geyJidWRnZXQiOiAiMTAw5LiH5YWDIiwgImRlYWRsaW5lIjogIjIwMjYtMTItMzAifQogICAgYiA9IHsiYnVkZ2V0IjogIjk5OeS4h+WFgyIsICJidXllciI6ICLmn5DlsYAifQogICAgYXNzZXJ0IG1lcmdlX2ZpZWxkcyhhLCBiKSA9PSB7ImJ1ZGdldCI6ICIxMDDkuIflhYMiLCAiZGVhZGxpbmUiOiAiMjAyNi0xMi0zMCIsICJidXllciI6ICLmn5DlsYAifQoKCmRlZiB0ZXN0X2JyaWVmX2ZpZWxkc19yZWFkYWJsZSgpIC0+IE5vbmU6CiAgICBhc3NlcnQgYnJpZWZfZmllbGRzKHsiYnVkZ2V0IjogIjEwMOS4h+WFgyIsICJkZWFkbGluZSI6ICIyMDI2LTEyLTMwIiwgImJ1eWVyIjogIuafkOWxgCJ9KSA9PSAi6aKE566XIDEwMOS4h+WFg++8m+aKleagh+aIquatoiAyMDI2LTEyLTMw77yb6YeH6LSt5Lq6IOafkOWxgCIKICAgIGFzc2VydCBicmllZl9maWVsZHMoe30pID09ICIiCgoKZGVmIHRlc3RfYnVkZ2V0X211bHRpX3BhY2thZ2VfYW5kX3RhYmxlX3N0eWxlKCkgLT4gTm9uZToKICAgIG11bHRpID0gZXh0cmFjdF9maWVsZHMoIuafkOacjeWKoeWZqOmHh+i0reWFrOW8gOaLm+agh+WFrOWRiiIsICLpooTnrpfph5Hpop3vvJrnrKwx5YyFNDXkuIflhYPvvIznrKwy5YyFMzPkuIflhYNcbumHh+i0reS6uu+8muafkOWNleS9jSIpCiAgICBhc3NlcnQgbXVsdGlbImJ1ZGdldCJdID09ICLnrKwx5YyFNDXkuIflhYPvvIznrKwy5YyFMzPkuIflhYMiCiAgICB0YWJsZSA9IGV4dHJhY3RfZmllbGRzKCLmn5Dpobnnm64iLCAi6aKE566X6YeR6aKd77yI5LiH5YWD77yJOjc4LjBcbumHh+i0reS6uuWQjeensDrmn5DluILkuK3lv4PljLvpmaIg6LSi5pS/5aeU5omY57yW5Y+3OkpDMDAxXG7ph4fotK3mlrnlvI865YWs5byA5oub5qCHIikKICAgIGFzc2VydCB0YWJsZVsiYnVkZ2V0Il0gPT0gIjc4LjDkuIflhYMiCiAgICBhc3NlcnQgdGFibGVbImJ1eWVyIl0gPT0gIuafkOW4guS4reW/g+WMu+mZoiIKICAgIGFzc2VydCB0YWJsZVsibWV0aG9kIl0gPT0gIuWFrOW8gOaLm+aghyIKCgpkZWYgdGVzdF9idXllcl90YWJsZV9sYXlvdXRfYW5kX3ByZWZpeF9zdHJpcCgpIC0+IE5vbmU6CiAgICBmID0gZXh0cmFjdF9maWVsZHMoIuafkOWFrOWRiiIsICLph4fotK3ljZXkvY0gIOmHh+i0reS6uuafkOW4guaVsOaNruWxgFxu6aKE566X6YeR6aKdICDvv6U1NS4wMOS4h+WFg++8iOS6uuawkeW4ge+8iSIpCiAgICBhc3NlcnQgZlsiYnV5ZXIiXSA9PSAi5p+Q5biC5pWw5o2u5bGAIgogICAgYXNzZXJ0IGZbImJ1ZGdldCJdID09ICI1NS4wMOS4h+WFgyIKCgojIC0tLS0tLS0tLS0tLS0tLS0gRDHvvJrmipXmoIfmiKrmraLkuI3or6/mipPpnZ7mipXmoIfmiKrmraLml7bpl7QgLS0tLS0tLS0tLS0tLS0tLQoKZGVmIHRlc3RfZGVhZGxpbmVfaWdub3Jlc19kb3dubG9hZF9yZWdpc3Rlcl9hbmRfYmlkX2JvbmRfZGVhZGxpbmVzKCkgLT4gTm9uZToKICAgIGNvbnRlbnQgPSAoCiAgICAgICAgIuiOt+WPluaLm+agh+aWh+S7tuaIquatouaXtumXtO+8mjIwMjblubQxMuaciDI15pelIDE3OjAwXG4iCiAgICAgICAgIuaKpeWQjeaIquatouaXtumXtO+8mjIwMjblubQxMuaciDI25pelIDE3OjAwXG4iCiAgICAgICAgIuaPkOmXruaIquatouaXtumXtO+8mjIwMjblubQxMuaciDI35pelIDEyOjAwXG4iCiAgICAgICAgIui0qOeWkeaIquatouaXtumXtO+8mjIwMjblubQxMuaciDI35pelIDEyOjAwXG4iCiAgICAgICAgIuS/neivgemHkee8tOe6s+aIquatouaXtumXtO+8mjIwMjblubQxMuaciDI45pelIDE3OjAwXG4iCiAgICAgICAgIuaKleagh+aIquatouaXtumXtO+8mjIwMjblubQxMuaciDMw5pelIDA5OjMwXG4iCiAgICApCiAgICBmID0gZXh0cmFjdF9maWVsZHMoIuafkOmhueebruWFrOW8gOaLm+agh+WFrOWRiiIsIGNvbnRlbnQpCiAgICBhc3NlcnQgZlsiZGVhZGxpbmUiXSA9PSAiMjAyNi0xMi0zMCAwOTozMCIKCgpkZWYgdGVzdF9kZWFkbGluZV9uZXZlcl9tYXRjaGVzX2JhcmVfZGVhZGxpbmVfd29yZCgpIC0+IE5vbmU6CiAgICBmID0gZXh0cmFjdF9maWVsZHMoCiAgICAgICAgIuafkOmhueebrumHh+i0reWFrOWRiiIsCiAgICAgICAgIuiOt+WPluaLm+agh+aWh+S7tuaIquatouaXtumXtO+8mjIwMjblubQxMuaciDI15pelIDE3OjAwXG7lhaznpLrmiKrmraLml7bpl7TvvJoyMDI25bm0MTLmnIgyOOaXpVxu5oiq5q2i5pe26Ze077yaMjAyNuW5tDEy5pyIMjnml6UiLAogICAgKQogICAgYXNzZXJ0ICJkZWFkbGluZSIgbm90IGluIGYKCgpkZWYgdGVzdF9kZWFkbGluZV9kb2VzX25vdF9ib3Jyb3dfbmV4dF9saW5lX29wZW5fdGltZSgpIC0+IE5vbmU6CiAgICBmID0gZXh0cmFjdF9maWVsZHMoCiAgICAgICAgIuafkOmhueebruWFrOW8gOaLm+agh+WFrOWRiiIsCiAgICAgICAgIuaKleagh+aIquatouaXtumXtO+8muW+heWumlxu5byA5qCH5pe26Ze077yaMjAyNi0xMi0yNSAwOTozMCIsCiAgICApCiAgICBhc3NlcnQgImRlYWRsaW5lIiBub3QgaW4gZgogICAgYXNzZXJ0IGZbIm9wZW5fdGltZSJdID09ICIyMDI2LTEyLTI1IDA5OjMwIgoKCmRlZiB0ZXN0X2RlYWRsaW5lX3N1cHBvcnRzX2NvbXBldGl0aXZlX2NvbnN1bHRhdGlvbl9yZXNwb25zZV9kZWFkbGluZSgpIC0+IE5vbmU6CiAgICBmID0gZXh0cmFjdF9maWVsZHMoIuafkOmhueebruernuS6ieaAp+eji+WVhuWFrOWRiiIsICLlk43lupTmlofku7bpgJLkuqTmiKrmraLml7bpl7TvvJoyMDI35bm0MeaciDXml6UgMTQ6MDAiKQogICAgYXNzZXJ0IGZbImRlYWRsaW5lIl0gPT0gIjIwMjctMDEtMDUgMTQ6MDAiCgoKIyAtLS0tLS0tLS0tLS0tLS0tIEQy77ya5YWs5ZGK6Zi25q616ZqU56a75LiO6YeR6aKd5Y+j5b6EIC0tLS0tLS0tLS0tLS0tLS0KCmRlZiB0ZXN0X2NsYXNzaWZ5X3N0YWdlKCkgLT4gTm9uZToKICAgIGFzc2VydCBjbGFzc2lmeV9zdGFnZSgi5p+Q6aG555uu5YWs5byA5oub5qCH5YWs5ZGKIikgPT0gIuaLm+agh+S4rSIKICAgIGFzc2VydCBjbGFzc2lmeV9zdGFnZSgi5p+Q6aG555uu56ue5LqJ5oCn56OL5ZWG5YWs5ZGKIikgPT0gIuaLm+agh+S4rSIKICAgIGFzc2VydCBjbGFzc2lmeV9zdGFnZSgi5p+Q6aG555uu5oub5qCH5pu05q2j5YWs5ZGKIikgPT0gIuabtOato+etlOeWkSIKICAgIGFzc2VydCBjbGFzc2lmeV9zdGFnZSgi5p+Q6aG555uu5Lit5qCH57uT5p6c5YWs5ZGKIikgPT0gIue7k+aenOWFrOekuiIKICAgIGFzc2VydCBjbGFzc2lmeV9zdGFnZSgi5p+Q6aG555uu5Lqk5piT6KeB6K+B5LmmIikgPT0gIue7k+aenOWFrOekuiIKICAgIGFzc2VydCBjbGFzc2lmeV9zdGFnZSgi5p+Q6aG555uu57uI5q2i5YWs5ZGKIikgPT0gIue7iOatouW6n+aghyIKICAgIGFzc2VydCBjbGFzc2lmeV9zdGFnZSgi5p+Q6YOo6ZeoMjAyN+W5tOmHh+i0reaEj+WQkeWFrOW8gCIpID09ICLmhI/lkJHlhazlvIAiCiAgICBhc3NlcnQgY2xhc3NpZnlfc3RhZ2UoIuafkOmhueebruWQiOWQjOWFrOekuiIpID09ICLlkIjlkIzlhaznpLoiCgoKZGVmIHRlc3RfcmVzdWx0X25vdGljZV9leHRyYWN0c19kZWFsX2Ftb3VudF9hbmRfbm9fZGVhZGxpbmUoKSAtPiBOb25lOgogICAgZiA9IGV4dHJhY3RfZmllbGRzKAogICAgICAgICLmn5DmnI3liqHlmajph4fotK3kuK3moIfnu5PmnpzlhazlkYoiLAogICAgICAgICLpooTnrpfph5Hpop3vvJoxNTAuMOS4h+WFg1xu5Lit5qCH77yI5oiQ5Lqk77yJ6YeR6aKd77yaMTQ4LjXkuIflhYNcbiIKICAgICAgICAi5oqV5qCH5oiq5q2i5pe26Ze077yaMjAyNi0xMi0yMCAwOTozMFxu5byA5qCH5pe26Ze077yaMjAyNi0xMi0yMCAwOTozMFxu6YeH6LSt5pa55byP77ya5YWs5byA5oub5qCHIiwKICAgICkKICAgIGFzc2VydCBmWyJkZWFsX2Ftb3VudCJdID09ICIxNDguNeS4h+WFgyIKICAgIGFzc2VydCBmWyJidWRnZXQiXSA9PSAiMTUwLjDkuIflhYMiCiAgICBhc3NlcnQgImRlYWRsaW5lIiBub3QgaW4gZgogICAgYXNzZXJ0ICJvcGVuX3RpbWUiIG5vdCBpbiBmCiAgICBhc3NlcnQgYnJpZWZfZmllbGRzKGYpLnN0YXJ0c3dpdGgoIumihOeulyAxNTAuMOS4h+WFg++8m+aIkOS6pOmHkeminSAxNDguNeS4h+WFgyIpCgoKZGVmIHRlc3RfY29ycmVjdGlvbl9ub3RpY2VfcHJlZmVyc19uZXdfZGVhZGxpbmVfb3Zlcl9vcmlnaW5hbCgpIC0+IE5vbmU6CiAgICBmID0gZXh0cmFjdF9maWVsZHMoCiAgICAgICAgIuafkOmhueebruaLm+agh+abtOato+WFrOWRiiIsCiAgICAgICAgIuWOn+aKleagh+aIquatouaXtumXtO+8mjIwMjblubQxMuaciDIw5pelIDA5OjMw77yM546w5Y+Y5pu05Li6MjAyNuW5tDEy5pyIMjjml6UgMDk6MzBcbiIKICAgICAgICAi5byA5qCH5pe26Ze05ZCM5q2l6LCD5pW05Li6MjAyNuW5tDEy5pyIMjjml6UgMDk6MzAiLAogICAgKQogICAgYXNzZXJ0IGZbImRlYWRsaW5lIl0gPT0gIjIwMjYtMTItMjggMDk6MzAiCgogICAgZjIgPSBleHRyYWN0X2ZpZWxkcygKICAgICAgICAi5p+Q6aG555uu5pu05q2j5YWs5ZGKIiwKICAgICAgICAi5oqV5qCH5paH5Lu25o+Q5Lqk5oiq5q2i5pe26Ze055SxMjAyNuW5tDEy5pyIMjDml6UgMDk6MzDosIPmlbTkuLoyMDI25bm0MTLmnIgyOeaXpSAxNDowMCIsCiAgICApCiAgICBhc3NlcnQgZjJbImRlYWRsaW5lIl0gPT0gIjIwMjYtMTItMjkgMTQ6MDAiCgoKZGVmIHRlc3RfZGVhZGxpbmVfdXBsb2FkX2JyYWNrZXRfdmFyaWFudF9pbl9yZXZpc2lvbigpIC0+IE5vbmU6CiAgICBmID0gZXh0cmFjdF9maWVsZHMoCiAgICAgICAgIuWuieW+veecgeafkOacjeWKoeWZqOmHh+i0reesrDLljIXmm7TmraPlhazlkYoiLAogICAgICAgICIxLuacrOmhueebruesrDLljIXojrflj5bmi5vmoIfmlofku7bmiKrmraLml7bpl7Tlj5jmm7TkuLoyMDI25bm0MTLmnIgyNOaXpTE3OjMw44CCXG4iCiAgICAgICAgIjIu5pys6aG555uu56ysMuWMheaPkOS6pO+8iOS4iuS8oO+8ieaKleagh+aWh+S7tuaIquatouaXtumXtO+8iOW8gOagh+aXtumXtO+8ieWPmOabtOS4ujIwMjblubQxMuaciDMw5pelOe+8mjMw44CCIiwKICAgICkKICAgIGFzc2VydCBmWyJkZWFkbGluZSJdID09ICIyMDI2LTEyLTMwIDA5OjMwIgogICAgYXNzZXJ0IGZbIm9wZW5fdGltZSJdID09ICIyMDI2LTEyLTMwIDA5OjMwIgoKCmRlZiB0ZXN0X2RlYWRsaW5lX2NjZ3Bfb3ZlcnZpZXdfc3VibWl0X3BocmFzZSgpIC0+IE5vbmU6CiAgICBmID0gZXh0cmFjdF9maWVsZHMoCiAgICAgICAgIuafkOWFheeUteahqemHh+i0reWFrOW8gOaLm+agh+WFrOWRiiIsCiAgICAgICAgIumhueebruamguWGtSDmn5Dpobnnm67mi5vmoIfpobnnm67nmoTmvZzlnKjmipXmoIfkurrlupTlnKjmlL/ph4fkupHlubPlj7Dnur/kuIrojrflj5bmi5vmoIfmlofku7bvvIwiCiAgICAgICAgIuW5tuS6jjIwMjflubQwMeaciDE15pelIDA554K5MzDliIbvvIjljJfkuqzml7bpl7TvvInliY3mj5DkuqTlk43lupTmlofku7bjgILkuIDjgIHpobnnm67ln7rmnKzmg4XlhrUg6aKE566X6YeR6aKd77yaNTDkuIflhYMiLAogICAgKQogICAgYXNzZXJ0IGZbImRlYWRsaW5lIl0gPT0gIjIwMjctMDEtMTUgMDk6MzAiCgoKZGVmIHRlc3RfZGVhZGxpbmVfc3VibWl0X25vbl9iaWRfbWF0ZXJpYWxzX25vdF9tYXRjaGVkKCkgLT4gTm9uZToKICAgIGYgPSBleHRyYWN0X2ZpZWxkcygKICAgICAgICAi5p+Q6YeH6LSt5oSP5ZCR6K+05piOIiwKICAgICAgICAi6K+35LqOMjAyNuW5tDEy5pyIMjDml6UgMTc6MDDvvIjljJfkuqzml7bpl7TvvInliY3mj5DkuqTmiqXlkI3mnZDmlpnmiJbotYTmoLzpooTlrqHnlLPor7fjgIIiLAogICAgKQogICAgYXNzZXJ0ICJkZWFkbGluZSIgbm90IGluIGYKCgpkZWYgdGVzdF9jbGFzc2lmeV9zdGFnZV94dW5qaWFfbm90aWNlKCkgLT4gTm9uZToKICAgIGFzc2VydCBjbGFzc2lmeV9zdGFnZSgi5p+Q5Y2V5L2N5pyN5Yqh5Zmo56Gs55uY6YeH6LSt6aG555uu6K+i5Lu35YWs5ZGKIikgPT0gIuaLm+agh+S4rSIKCgpkZWYgdGVzdF9vcmlnaW5hbF9kZWFkbGluZV9vbmx5X3dpdGhvdXRfY2hhbmdlX2lzX25vdF91c2VkX2FzX2N1cnJlbnQoKSAtPiBOb25lOgogICAgZiA9IGV4dHJhY3RfZmllbGRzKAogICAgICAgICLmn5Dpobnnm67nrZTnlpHlhazlkYoiLAogICAgICAgICLljp/mipXmoIfmiKrmraLml7bpl7TvvJoyMDI25bm0MTLmnIgyMOaXpSAwOTozMFxu5oub5qCH5paH5Lu25YW25LuW5YaF5a655LiN5Y+Y44CCIiwKICAgICkKICAgIGFzc2VydCAiZGVhZGxpbmUiIG5vdCBpbiBm
+"""关键字段抽取：只取原文事实，抽不到留空，不猜。"""
+
+from __future__ import annotations
+
+from datetime import date
+
+from app.pipeline.fields import brief_fields, classify_stage, deadline_date, extract_fields, merge_fields
+
+
+def test_extract_all_fields_from_notice() -> None:
+    content = (
+        "一、项目基本情况\n"
+        "项目编号：2026HFCG001\n"
+        "项目名称：充电桩设备采购\n"
+        "预算金额：人民币 1,280.50 万元\n"
+        "采购人：合肥市蜀山区发展和改革委员会 地址：合肥市蜀山区\n"
+        "采购方式：公开招标\n"
+        "提交投标文件截止时间：2026年12月30日 09:30（北京时间）\n"
+        "开标时间：2026年12月30日 09:30\n"
+    )
+    f = extract_fields("充电桩设备采购公开招标公告", content)
+    assert f["budget"] == "1,280.50万元"
+    assert f["deadline"] == "2026-12-30 09:30"
+    assert f["open_time"] == "2026-12-30 09:30"
+    assert f["buyer"] == "合肥市蜀山区发展和改革委员会"
+    assert f["method"] == "公开招标"
+    assert deadline_date(f) == date(2026, 12, 30)
+
+
+def test_extract_combined_deadline_open_line() -> None:
+    f = extract_fields("某采购公告", "投标截止时间（开标时间）：2026-12-05 14:00\n采购人：某单位")
+    assert f["deadline"] == "2026-12-05 14:00"
+    assert f["open_time"] == "2026-12-05 14:00"
+    assert f["buyer"] == "某单位"
+
+
+def test_missing_fields_are_not_invented() -> None:
+    f = extract_fields("上海市充电桩招标公告", "本公告仅用于意向公开，具体时间另行通知。")
+    assert f == {}
+
+
+def test_merge_fields_only_fills_gaps() -> None:
+    a = {"budget": "100万元", "deadline": "2026-12-30"}
+    b = {"budget": "999万元", "buyer": "某局"}
+    assert merge_fields(a, b) == {"budget": "100万元", "deadline": "2026-12-30", "buyer": "某局"}
+
+
+def test_brief_fields_readable() -> None:
+    assert brief_fields({"budget": "100万元", "deadline": "2026-12-30", "buyer": "某局"}) == "预算 100万元；投标截止 2026-12-30；采购人 某局"
+    assert brief_fields({}) == ""
+
+
+def test_budget_multi_package_and_table_style() -> None:
+    multi = extract_fields("某服务器采购公开招标公告", "预算金额：第1包45万元，第2包33万元\n采购人：某单位")
+    assert multi["budget"] == "第1包45万元，第2包33万元"
+    table = extract_fields("某项目", "预算金额（万元）:78.0\n采购人名称:某市中心医院 财政委托编号:JC001\n采购方式:公开招标")
+    assert table["budget"] == "78.0万元"
+    assert table["buyer"] == "某市中心医院"
+    assert table["method"] == "公开招标"
+
+
+def test_buyer_table_layout_and_prefix_strip() -> None:
+    f = extract_fields("某公告", "采购单位  采购人某市数据局\n预算金额  ￥55.00万元（人民币）")
+    assert f["buyer"] == "某市数据局"
+    assert f["budget"] == "55.00万元"
+
+
+# ---------------- D1：投标截止不误抓非投标截止时间 ----------------
+
+def test_deadline_ignores_download_register_and_bid_bond_deadlines() -> None:
+    content = (
+        "获取招标文件截止时间：2026年12月25日 17:00\n"
+        "报名截止时间：2026年12月26日 17:00\n"
+        "提问截止时间：2026年12月27日 12:00\n"
+        "质疑截止时间：2026年12月27日 12:00\n"
+        "保证金缴纳截止时间：2026年12月28日 17:00\n"
+        "投标截止时间：2026年12月30日 09:30\n"
+    )
+    f = extract_fields("某项目公开招标公告", content)
+    assert f["deadline"] == "2026-12-30 09:30"
+
+
+def test_deadline_never_matches_bare_deadline_word() -> None:
+    f = extract_fields(
+        "某项目采购公告",
+        "获取招标文件截止时间：2026年12月25日 17:00\n公示截止时间：2026年12月28日\n截止时间：2026年12月29日",
+    )
+    assert "deadline" not in f
+
+
+def test_deadline_does_not_borrow_next_line_open_time() -> None:
+    f = extract_fields(
+        "某项目公开招标公告",
+        "投标截止时间：待定\n开标时间：2026-12-25 09:30",
+    )
+    assert "deadline" not in f
+    assert f["open_time"] == "2026-12-25 09:30"
+
+
+def test_deadline_supports_competitive_consultation_response_deadline() -> None:
+    f = extract_fields("某项目竞争性磋商公告", "响应文件递交截止时间：2027年1月5日 14:00")
+    assert f["deadline"] == "2027-01-05 14:00"
+
+
+# ---------------- D2：公告阶段隔离与金额口径 ----------------
+
+def test_classify_stage() -> None:
+    assert classify_stage("某项目公开招标公告") == "招标中"
+    assert classify_stage("某项目竞争性磋商公告") == "招标中"
+    assert classify_stage("某项目招标更正公告") == "更正答疑"
+    assert classify_stage("某项目中标结果公告") == "结果公示"
+    assert classify_stage("某项目交易见证书") == "结果公示"
+    assert classify_stage("某项目终止公告") == "终止废标"
+    assert classify_stage("某部门2027年采购意向公开") == "意向公开"
+    assert classify_stage("某项目合同公示") == "合同公示"
+
+
+def test_result_notice_extracts_deal_amount_and_no_deadline() -> None:
+    f = extract_fields(
+        "某服务器采购中标结果公告",
+        "预算金额：150.0万元\n中标（成交）金额：148.5万元\n"
+        "投标截止时间：2026-12-20 09:30\n开标时间：2026-12-20 09:30\n采购方式：公开招标",
+    )
+    assert f["deal_amount"] == "148.5万元"
+    assert f["budget"] == "150.0万元"
+    assert "deadline" not in f
+    assert "open_time" not in f
+    assert brief_fields(f).startswith("预算 150.0万元；成交金额 148.5万元")
+
+
+def test_correction_notice_prefers_new_deadline_over_original() -> None:
+    f = extract_fields(
+        "某项目招标更正公告",
+        "原投标截止时间：2026年12月20日 09:30，现变更为2026年12月28日 09:30\n"
+        "开标时间同步调整为2026年12月28日 09:30",
+    )
+    assert f["deadline"] == "2026-12-28 09:30"
+
+    f2 = extract_fields(
+        "某项目更正公告",
+        "投标文件提交截止时间由2026年12月20日 09:30调整为2026年12月29日 14:00",
+    )
+    assert f2["deadline"] == "2026-12-29 14:00"
+
+
+def test_deadline_upload_bracket_variant_in_revision() -> None:
+    f = extract_fields(
+        "安徽省某服务器采购第2包更正公告",
+        "1.本项目第2包获取招标文件截止时间变更为2026年12月24日17:30。\n"
+        "2.本项目第2包提交（上传）投标文件截止时间（开标时间）变更为2026年12月30日9：30。",
+    )
+    assert f["deadline"] == "2026-12-30 09:30"
+    assert f["open_time"] == "2026-12-30 09:30"
+
+
+def test_deadline_ccgp_overview_submit_phrase() -> None:
+    f = extract_fields(
+        "某充电桩采购公开招标公告",
+        "项目概况 某项目招标项目的潜在投标人应在政采云平台线上获取招标文件，"
+        "并于2027年01月15日 09点30分（北京时间）前提交响应文件。一、项目基本情况 预算金额：50万元",
+    )
+    assert f["deadline"] == "2027-01-15 09:30"
+
+
+def test_deadline_submit_non_bid_materials_not_matched() -> None:
+    f = extract_fields(
+        "某采购意向说明",
+        "请于2026年12月20日 17:00（北京时间）前提交报名材料或资格预审申请。",
+    )
+    assert "deadline" not in f
+
+
+def test_classify_stage_xunjia_notice() -> None:
+    assert classify_stage("某单位服务器硬盘采购项目询价公告") == "招标中"
+
+
+def test_original_deadline_only_without_change_is_not_used_as_current() -> None:
+    f = extract_fields(
+        "某项目答疑公告",
+        "原投标截止时间：2026年12月20日 09:30\n招标文件其他内容不变。",
+    )
+    assert "deadline" not in f

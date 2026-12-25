@@ -1,1 +1,181 @@
-IyBBSS1CaWQtQWdlbnQgfCDmi5vmipXmoIfkv6Hmga/mmbrog73ogZrlkIggQWdlbnQNCg0KWyFbQ0ldKGh0dHBzOi8vZ2l0aHViLmNvbS95eGN5bS9BSS1CaWQtQWdlbnQvYWN0aW9ucy93b3JrZmxvd3MvY2kueW1sL2JhZGdlLnN2ZyldKGh0dHBzOi8vZ2l0aHViLmNvbS95eGN5bS9BSS1CaWQtQWdlbnQvYWN0aW9ucy93b3JrZmxvd3MvY2kueW1sKQ0KWyFbTGljZW5zZV0oaHR0cHM6Ly9pbWcuc2hpZWxkcy5pby9iYWRnZS9saWNlbnNlLUFwYWNoZS0tMi4wLWJsdWUpXShMSUNFTlNFKQ0KDQrkuIDkuKrln7rkuo7oh6rnhLbor63oqIDpqbHliqjnmoTmi5vmipXmoIfkv6Hmga/ogZrlkIjlvJXmk47vvJrkuIDlj6Xor53ov5vvvIznu5PmnoTljJYgV29yZCDlh7rjgILopobnm5bjgIzmhI/lm77op6PmnpAg4oaSIOWkmua6kOaKk+WPliDihpIg5riF5rSX5Y676YeNIOKGkiDmlofmoaPnlJ/miJAg4oaSIOWumuaXtuaOqOmAgeOAjeWFqOmTvui3r+OAgg0KDQo+IDIwMjYgQUkg5YWI6ZSL5pyq5p2l5Lq65omN5aSn6LWb77yI6aOe5Lmm77yJ5Y+C6LWb6aG555uu44CC55yf5a6e56uZ54K55oqT5Y+W5bey5o6l5YWl77yIMyDkuKrlj6/nlKjnq5nngrnjgIHmnaXoh6ogMiDkuKrni6znq4vlubPlj7DvvJtleGUg5b2i5oCB5LiN5ZCr5rWP6KeI5Zmo57uE5Lu277yM5a6e6ZmF5Y+v5oqT5YW25LitIDEg5Liq5bmz5Y+w77yJ77yM5oyH57q55aKe6YeP5Y676YeN44CBY3JvbiDlrprml7bkuI7pgq7ku7Yv6aOe5LmmL+mSiemSieS4iemAmumBk+aOqOmAgem9kOWkh++8m+aEj+Wbvuino+aekOS4uiBoeWJyaWQg5qih5byP77yI6KeE5YiZ5omT5bqV77yMTExNIOihpeepuue8uuWtl+aute+8jOaXoCBrZXkg6Ieq5Yqo6ZmN57qn77yJ77yb5o+Q5L6bIERvY2tlciDlj4zlrrnlmajjgIHljZXmlofku7YgZXhl44CBcnVuLnBzMSDkuInnp43kuqTku5jlvaLmgIHjgILmioDmnK/moIjkuLogUHl0aG9u77yIRmFzdEFQSe+8ie+8iyBWdWUgM++8jOS4jeWQqyBKYXZh44CCDQoNCiMjIOW/q+mAn+W8gOWni++8iERvY2tlcu+8jOW9k+WJjem7mOiupOW9ouaAge+8iQ0KDQpgYGBwb3dlcnNoZWxsDQojIDEuIOmmluasoe+8muaehOW7uuWJjeerr++8iG5vZGUgMTgr77yM5Lqn54mp5ZyoIGZyb250ZW5kL2Rpc3TvvIkNCmNkIGZyb250ZW5kOyBucG0gaW5zdGFsbDsgbnBtIHJ1biBidWlsZDsgY2QgLi4NCg0KIyAyLiDotbfkuKTkuKrlrrnlmajvvJpuZ2lueCg4MCkg5omY566h5YmN56uv5bm25oqKIC9hcGkvIOWPjeS7o+WIsCBhcHAo5YaF572RODAwMCkNCmRvY2tlciBjb21wb3NlIC1mIGRlcGxveS9kb2NrZXItY29tcG9zZS55bWwgdXAgLWQgLS1idWlsZA0KDQojIDMuIOa1j+iniOWZqOaJk+W8gCBodHRwOi8vMTI3LjAuMC4xLyDigJTigJQg54K556S65L6L55+t6K+t44CB54K544CM5omn6KGM5YWo6ZO+6Lev44CN44CB55yL57uf6K6h5LiO5paH5qGjDQpgYGANCg0KKirml6DlpJbnvZEv5byx572RKirvvJrliY3nq6/kuI3lv4XnjrDlnLrmnoTlu7rvvIznlKggYHJlbGVhc2UvZnJvbnRlbmQtZGlzdC12MS42LjAudGFyLmd6YCDop6Plh7pgZnJvbnRlbmQvZGlzdGDljbPlj6/vvJvlkI7nq6/plZzlg4/nlKjnprvnur/ljIXlr7zlhaXvvIzlhY0gcGlw44CB5YWN5rWP6KeI5Zmo5LiL6L294oCU4oCU5rWB56iL6KeBYHJlbGVhc2Uv56a757q/5YyF6K+05piOLm1kYOOAgg0KDQpEb2NrZXIgRGVza3RvcCDlt7Lorr7kuLrnmbvlvZXoh6rlkK/vvIzlrrnlmajnrZbnlaVgcmVzdGFydDogdW5sZXNzLXN0b3BwZWRg4oCU4oCU6YeN5byA55S16ISR5ZCO5peg6ZyA5Lu75L2V5omL5Yqo5pON5L2c77yM562J5byV5pOO6LW35p2l57qm5Y2B5Yeg56eS5Y2z5Y+v6K6/6Zeu44CC5YGc5q2i77yaYGRvY2tlciBjb21wb3NlIC1mIGRlcGxveS9kb2NrZXItY29tcG9zZS55bWwgZG93bmDvvIjkuI3liqhgZGF0YS9g44CBYG91dHB1dC9g77yJ44CCDQoNCioq5pegIERvY2tlciDnmoTlpIfpgInot6/lvoQqKu+8mmAuXHJ1bi5wczFgIOWNlei/m+eoi+ebtOWHuu+8jOWJjeerr+eUsSBGYXN0QVBJIOWQjOa6kOaJmOeuoe+8jOiuv+mXriBgaHR0cDovLzEyNy4wLjAuMTo4MDAwL2DjgIIqKuS4pOadoei3r+W+hOWFseeUqGBkYXRhL2JpZGFnZW50LmRiYO+8jOS4jeWPr+WQjOaXtui/kOihjCoq77yI5Lya5Ye6546w5Lik5aWX6LCD5bqm5Zmo6YeN5aSN5o6o6YCB77yJ44CCDQoNCuWQjOS4gOWPpeivneeri+WNs+WGjeaJp+ihjCDihpIg5paw5aKeIDDjgIHkuI3kuqfmlrDmlofmoaPvvJrov5nlsLHmmK/lop7ph4/mjqjpgIHor63kuYnjgILliY3nq6/lvaLmgIHkuI4gbmdpbngvZG9ja2VyIOWPluiIjeingWBkb2NzL+WJjeerr+S4jumDqOe9suivtOaYji5tZGDjgIINCg0KYXBwIOWuueWZqOS7pemdniByb290IOeUqOaIt++8iGBhcHBg77yMdWlkIDEwMDDvvInov5DooYzjgIJMaW51eCDkuLvmnLrkuIroi6Xlrrnlmajlj43lpI3ph43lkK/jgIFgZG9ja2VyIGxvZ3NgIOmHjOaciSBgUGVybWlzc2lvbiBkZW5pZWRg77yM5piv57uR5a6a5oyC6L2955qEYGRhdGEvYOOAgWBvdXRwdXQvYOS4jeWxnuS6jiB1aWQgMTAwMO+8muaJp+ihjGBzdWRvIGNob3duIC1SIDEwMDA6MTAwMCBkYXRhIG91dHB1dGDlkI7ph43mlrBgdXAgLWRg44CCRG9ja2VyIERlc2t0b3DvvIhXaW5kb3dzL21hY09T77yJ5LiL5peg5q2k6Zeu6aKY44CCDQoNCiMjIOeVjOmdog0KDQohW+mmlumhte+8muS4gOWPpeivnemcgOaxguOAgei/kOihjOi2i+WKv++8jOWktOmDqOaYr+WQhOa4oOmBk+eahOWwsee7queKtuaAgV0oZG9jcy9pbWFnZXMvaG9tZS53ZWJwKQ0KDQohW+aJp+ihjOe7k+aenO+8muaMh+agh+W4puOAgeaWsOWinuWNoOavlOS4juadpea6kOWIhuW4g+OAgemAkOadoeWIl+ihqF0oZG9jcy9pbWFnZXMvcmVzdWx0LndlYnApDQoNCioq56ys5LiA5qyh5omT5byA77yI6L+Y5rKh5aGr5Yet5o2u77yJ6ZW/6L+Z5qC3KirvvJrpobbmoI/lj5Hpu4TkuI3mmK/mlYXpmpzvvIzpobXpnaLpobbpg6jnm7TmjqXmiorjgIznvLrlk6rpobnjgIHljrvlk6rkuKrmlofku7bnmoTlk6rkuKrplK7loavjgI3liJflh7rmnaXvvIzngrnjgIznn6XpgZPkuobjgI3mlLbotbfvvIzkuYvlkI7kuI3lho3lh7rnjrDjgIINCg0KIVvpppbmrKHov5DooYzvvJrphY3nva7lvJXlr7zmnaHliJflh7ogNSDpobnlvoXloavvvIzlubbnu5nlh7rlhbfkvZPplK7lkI1dKGRvY3MvaW1hZ2VzL2ZpcnN0cnVuLndlYnApDQoNCiMjIOS4gOWPpeivneezu+e7n+ivtOaYjg0KDQrnlKjmiLfovpPlhaXoh6rnhLbor63oqIDvvIjlpoLkuIrkvovvvInvvIzns7vnu5/mi4blh7oqKuWFs+mUruivje+8neWFheeUteahqeOAgeWMuuWfn++8neS4iua1t+OAgeaXtumXtO+8neacgOi/kTPkuKrmnIjjgIHpopHnjofvvJ3mr4/lpKk5OjAwKirvvJvmnInpopHnjoflsLHms6jlhozlrprml7bku7vliqHvvIzmsqHmnInlsLHnq4vljbPmiafooYzjgILmipPlj5bnu5Pmnpznu4/op4TliJnmuIXmtJfliaXlub/lkYrjgIFTUUxpdGXmjIfnurnljrvph43lkI7vvIzlj6rmiooqKuaWsOWinioq5p2h55uu5oyJYHvnlKjmiLfnmoTpl67poph9X3vml7bpl7R9LmRvY3hg5ZG95ZCN55Sf5oiQ57uT5p6E5YyWV29yZO+8iOagh+mimOWIhue6p+OAgeWOn+aWh+mTvuaOpeWPr+eCueWHu+OAgeWQjOS4gOenkuWHuuS4pOS7veS4jeS6kuebuOimhueblu+8ieOAguaMh+e6ueW6k+aYryoq5YWo5bGAKirnmoTvvJrlkIzkuIDmnaHlhazlkYrkuI3orrrlh7rnjrDlnKjlk6rmrKHmn6Xor6Lph4zvvIzlj6rkvJrorqHkuLrmlrDlop7kuIDmrKHvvIjljZXnlKjmiLflt6XlhbfnmoTlhY3miZPmibDorr7orqHvvJvpnIDopoHlkITorqLpmIXni6znq4vljrvph43ml7blj6blu7pgZGJfcGF0aGDvvInjgIINCg0K5bGV56S65bGC5oyJ6aG555uu5b2S5bm277ya5ZCM5LiA6aG555uu55qE5oub5qCHL+abtOatoy/kuK3moIflgJnpgInkurov5Lit5qCH57uT5p6cL+ingeivgeS5puWcqOeVjOmdouS4jiBXb3JkIOmHjOW5tuaIkOS4gOe7hO+8iOS7peW9kuS4gOWMluagh+mimOS4uumUru+8jOWOu+aOieepuueZveS4juS6i+S7tuWQjue8gO+8m+agh+mimOWPlue7hOWGheacgOefre+8jOihjOWGheaMieaXpeacn+WAkuW6j+WIl+WHuuWQhOmYtuaute+8ieOAguWPquW9seWTjeWxleekuu+8jOS4jeaUueaMh+e6ueWPo+W+hOOAgeS4jeaUueaOqOmAgeiuoeaVsO+8jOS5n+S4jeWBmui3qOe7hOaooeeziuWMuemFjeOAgg0KDQoqKuWQjOS4gOaXtumXtOWPqui3keS4gOi9rioq77ya5YWo6ZO+6Lev5piv5ZCM5q2l6K+35rGC77yM5Y2V6L2u5a6e5rWLIDEx772eMTYwIOenku+8iOmaj+ermeeCueWPr+eUqOaAp+S4jue9kee7nOazouWKqO+8ieOAguS4iuS4gOi9rui/mOWcqOaJp+ihjOaXtuWGjeeCueOAjOaJp+ihjOWFqOmTvui3r+OAje+8jOaOpeWPo+i/lOWbnmA0MDlg5bm25o+Q56S656iN5ZCO5YaN6K+V77yb5a6a5pe25Lu75Yqh5pKe5LiK6L+b6KGM5Lit55qE5LiA6L2u77yM5YiZ5pys6L2u6Lez6L+H5bm26K6w5LiA5p2h5pel5b+X44CC6L+Z5piv5Y2V55So5oi35bel5YW355qE5Y+W6IiN4oCU4oCU5LiN5YGa5o6S6Zif77yM5Lmf5LiN6K6p5Lik6L2u5ZCM5pe25oqT44CB5ZCM5pe25o6o44CCDQoNCiMjIOWbm+aooeWdl+aetuaehA0KDQp8IOaooeWdlyB8IOebruW9lSB8IOiBjOi0oyB8IOWFs+mUruWGs+etliB8DQp8LS0tfC0tLXwtLS18LS0tfA0KfCDmhI/lm77op6PmnpAgfCBgYXBwL2ludGVudC9gIHwg5Y6f6K+dIOKGkiDnu5PmnoTljJbmhI/lm74gfCDop4TliJnop6PmnpDmiZPlupXvvIxMTE3op6PmnpDlmajpooTnlZnkuJTlpLHotKXoh6rliqjlm57pgIAgfA0KfCDlpJrmupDph4fpm4YgfCBgYXBwL2NyYXdsZXIvYCB8IOermeeCueWIl+ihqOmhtSDihpIgUmF3Tm90aWNlIHwgSFRUUCDnm7Tov57kvJjlhYjjgIFQbGF5d3JpZ2h0IOa4suafk+WFnOW6le+8m+eZu+W9leaAgeermeeCueaYjuehruaKpemUmeS4jemdmem7mOWksei0pSB8DQp8IOa4hea0l+WOu+mHjSB8IGBhcHAvcGlwZWxpbmUvYCB8IOWJpeW5v+WRiuOAgeaIquaWreOAgeaMh+e6ueWinumHjyB8IOagh+mimO+8i+W9kuS4gOWMllVSTOWBmk1ENeaMh+e6uSB8DQp8IOaWh+aho+eUn+aIkCB8IGBhcHAvZG9jeF9nZW4vYCB8IOaWsOWinuadoeebriDihpIgV29yZCB8IOS4reaWh+Wui+S9k+OAgeiLseaWh1RpbWVzIE5ldyBSb21hbuWIhuW8gOiuvu+8m+agh+mimOi1sCBIZWFkaW5nIOagt+W8j++8jOWOn+aWh+mTvuaOpeaYr+ecn+i2hemTvuaOpSB8DQp8IOWJjeerryB8IGBmcm9udGVuZC9gIHwgVnVlM++8i1ZpdGXvvItUU+WNlemhteS7quihqOebmO+8iEVDaGFydHPlj6/op4bljJbvvIzmjInpnIDliIbljIXvvIkgfCDmnoTlu7rkuqfniannlLEgbmdpbngg5a655Zmo5omY566h77yIYC9hcGkvYCDlj43ku6PliLAgYXBw77yJ77yb5pegIERvY2tlciDml7bpgIDlm57lkI7nq6/lkIzmupDmiZjnrqEgfA0KDQrlpJbliqBgYXBwL3NjaGVkdWxlL2DvvIhBUFNjaGVkdWxlcuWumuaXtu+8ieS4jmBhcHAvYXBpL2DvvIhGYXN0QVBJ6JaE6Lev55Sx5bGC77yJ44CC6K6+6K6h57uG6IqC6KeBYGRvY3Mv6K+m6K6+5paH5qGjLm1kYO+8jOaKgOacr+agiOWvueavlOingWBkb2NzL+aetuaehOmAieWei+WvueavlC5tZGDvvIzliY3nq6/kuI7pg6jnvbLlhrPnrZbop4FgZG9jcy/liY3nq6/kuI7pg6jnvbLor7TmmI4ubWRg77yM5a6J5YWo6L6555WM5LiO6Zeo56aB6KeBYGRvY3Mv5a6J5YWo6L6555WM5LiO6Zeo56aBLm1kYO+8jOmAkOi9rui/m+WxleingWBkb2NzL+W8gOWPkeaXpeW/ly5tZGDjgIINCg0KIyMg5o6l5Y+j5LiA6KeIDQoNCnwg5pa55rOVIHwg6Lev5b6EIHwg55So6YCUIHwNCnwtLS18LS0tfC0tLXwNCnwgR0VUIHwgYC9hcGkvaGVhbHRoYCB8IOi/kOihjOeKtuaAgeOAgeermeeCuea4heWNleOAgeaMh+e6ueaVsO+8m+S5n+aYr+WuueWZqOeahCBoZWFsdGhjaGVjayDmjqLpkoggfA0KfCBQT1NUIHwgYC9hcGkvaW50ZW50L3BhcnNlYCB8IOWPquino+aekOS4jeaKk+WPlu+8jOiwg+ino+aekOinhOWImeeUqCB8DQp8IFBPU1QgfCBgL2FwaS9waXBlbGluZS9ydW5gIHwg5YWo6ZO+6Lev77ya6Kej5p6Q4oaS5oqT5Y+W4oaS5riF5rSX4oaS5Y676YeN4oaS5Ye6V29yZOKGkuaMguWumuaXtuOAguS4iuS4gOi9ruacque7k+adn+aXtui/lOWbnmA0MDlgIHwNCnwgUE9TVCB8IGAvYXBpL2ZpbmdlcnByaW50cy9jbGVhcmAgfCDmuIXnqbrmjIfnurnlupPvvIjmvJTnpLrigJzpppbmrKHlhajph48v5LqM5qyh5aKe6YeP4oCd77yJIHwNCnwgR0VUIHwgYC9hcGkvdGFza3NgIHwg5p+l55yL5a6a5pe25Lu75Yqh77yI5ZCrIGBjcm9uYOOAgWBuZXh0X3J1bmDjgIFgcGF1c2VkYCDkuI7kuIrmrKHov5DooYzmkZjopoHvvIkgfA0KfCBQT1NUIHwgYC9hcGkvdGFza3Mve2lkfS9wYXVzZWDjgIFgL3Jlc3VtZWDjgIFgL3J1bmAgfCDmmoLlgZwgLyDmgaLlpI0gLyDnq4vljbPmiafooYzkuIDkuKrorqLpmIXku7vliqEgfA0KfCBERUxFVEUgfCBgL2FwaS90YXNrcy97aWR9YCB8IOWIoOmZpOWumuaXtuS7u+WKoSB8DQp8IEdFVCB8IGAvYXBpL2hpc3RvcnkvcmVjZW50YOOAgWAvYXBpL2hpc3RvcnkvcmVjZW50L3tydW5faWR9YCB8IOacgOi/kei/kOihjOWIl+ihqO+8iOWQq+W/q+eFp+agh+iusO+8iS8g5Y+W5p+Q6L2u5a6M5pW057uT5p6c5b+r54Wn55So5LqO5Zue55yLIHwNCnwgR0VUIHwgYC9hcGkvZmlsZXNg44CBYC9hcGkvZmlsZXMve25hbWV9YCB8IOWIl+WHui/kuIvovb3nlJ/miJDnmoRXb3JkIHwNCg0KIyMg5b2T5YmN6L+b5bqm5LiO6L6555WMDQoNCi0gW3hdIOWbm+aooeWdl+mqqOaetuOAgeinhOWImeino+aekOOAgeecn+WunuermeeCueaKk+WPluOAgeaMh+e6ueWinumHj+OAgVdvcmTnlJ/miJDjgIFjcm9u5a6a5pe25oyB5LmF5YyWDQotIFt4XSBWdWUgMyDliY3nq6/ku6rooajnm5jvvIhuZ2lueCDmiZjnrqEgLyDlkI7nq6/lkIzmupDmiZjnrqHvvIkNCi0gW3hdIGh5YnJpZCDmhI/lm77op6PmnpDvvIjop4TliJnmiZPlupXvvIxMTE0g6KGl56m657y677yb5YW85a65IERlZXBTZWVrL+eBq+WxseaWueiIny/ljYPpl64v5pm66LCx562JIE9wZW5BSSDlhbzlrrkgQVBJ77yJDQotIFt4XSDpgq7ku7bmjqjpgIHvvIhTTVRQ77yM5Yet5o2u6LWwIHNlY3JldHMueWFtbO+8iQ0KLSBbeF0g576k5py65Zmo5Lq65o6o6YCB77yI6aOe5LmmIHBvc3QgLyDpkonpkokgbWFya2Rvd27vvIzlj4zpgJrpgZPlkIToh6rlvIDlhbPvvIzmlK/mjIHliqDnrb7kuI7ogZrlkIjoh6rmtYvvvIkNCi0gW3hdIOaooeWei+aRmOimge+8iOaWsOWinuadoeebrumHjOaMkemHjeeCue+8i+eQhueUse+8i+mjjumZqe+8m+WPquiuqeaooeWei+i+k+WHuue8luWPt++8jOagh+mimOmTvuaOpeeUseS7o+eggeWbnuWhq+mYsue8lumAoO+8iQ0KLSBbeF0gRG9ja2VyIOWPjOWuueWZqOmXqOemgemDqOe9su+8iHNlY3JldHMg5Y+q6K+75oyC6L2944CB5a6h6K6h6ISa5pys77yJDQotIFt4XSBQeUluc3RhbGxlciDljZXmlofku7YgZXhl77yI5Y+M5Ye75Y2z55So77yM5peg6ZyAIFB5dGhvbi9Eb2NrZXIvTm9kZe+8iQ0KLSBbeF0g6L+Q6KGM5Y6G5Y+y6LaL5Yq/77yIYHJ1bl9oaXN0b3J5YCDooajvvItgL2FwaS9oaXN0b3J5L2RhaWx5YCDmjInlpKnogZrlkIjooaXpm7bvvIvliY3nq6/mipjnur/ljaHvvIzmjIkgQXNpYS9TaGFuZ2hhaSDorqHml6XvvIkNCi0gW3hdIOe7k+aenOeVmeWtmOS4juWOhuWPsuWbnueci++8iGBydW5faGlzdG9yeS5yZXN1bHRfanNvbmAg5L+d5a2Y5pyA6L+RIDEwMCDova7lrozmlbTnu5Pmnpzlv6vnhafvvJvliY3nq6/jgIzmnIDov5Hov5DooYzjgI3lj6/ngrnjgIzlm57nnIvjgI3ph43mlrDmiZPlvIDlvZPova7nu5PmnpzljaHvvIzml6fova7oh6rliqjnva7nqbrlv6vnhafkvYbkv53nlZnorqHmlbDvvIkNCi0gW3hdIOiuoumYheS7u+WKoeWPr+euoeeQhu+8iOWIl+ihqOW4pumikeeOh+OAgeS4i+asoeaJp+ihjOOAgeS4iuasoei/kOihjO+8m+aUr+aMgeaaguWBnCAvIOaBouWkjSAvIOeri+WNs+aJp+ihjCAvIOWIoOmZpO+8m+aaguWBnOaAgeaMgeS5heWMluWIsCBgYmlkX2pvYi5wYXVzZWRg77yM6YeN5ZCv5ZCO5L+d5oyB5pqC5YGc77yb57O757uf5o+Q6YaS5Lu75Yqh5LiN5Ye6546w5Zyo55So5oi35YiX6KGo5LiU5LiN5Y+v5Yig6Zmk77yJDQotIFt4XSDlhazlkYrlhbPplK7lrZfmrrXmir3lj5bvvIjpooTnrpcgLyDmipXmoIfmiKrmraIgLyDlvIDmoIfml7bpl7QgLyDph4fotK3kurogLyDph4fotK3mlrnlvI/vvJrop4TliJnkvJjlhYjvvIzmir3kuI3liLDnlZnnqbrvvJvnu5PmnpzljaHjgIFXb3Jk44CB5o6o6YCB5LiO5pGY6KaB6YO95bim5LiA6KGM44CM5YWz6ZSu5L+h5oGv44CN77ybY2NncCDlhazlkYrmpoLopoHlj6rov73liqDlnKjmraPmloflsL7pg6jkvpvlrZfmrrXmir3lj5bvvIzkuI3mjKTljaAgV29yZCDmraPmlofliY3mrrXvvIkNCi0gW3hdIOaKleagh+aIquatouaPkOmGku+8iGBjb25maWcueWFtbGAg55qEIGByZW1pbmRlcmAg5q6177ya6buY6K6k5q+P5aSpIDA4OjMwIOajgOafpeacquadpSA3LzMvMSDlpKnlhoXmiKrmraLnmoTpobnnm67vvIzmjInpgJrpgZPljrvph43lhpnlhaUgYGRlYWRsaW5lX3JlbWluZGVyX2xvZ2DvvIzlkIzkuIDlpKnlkIzkuIDpgJrpgZPlj6rmj5DphpLkuIDmrKHvvJtgL2FwaS9oZWFsdGhgIOi/lOWbniBgcmVtaW5kZXJgIOmFjee9rueKtuaAge+8iQ0KLSBbeF0g5pe25Yy65Y+j5b6E57uf5LiA77yIYGFwcC9jb21tb24vdHoucHlg77ya55So5oi35Y+v6KeB5pel5pyf5pe26Ze044CB44CM5LuK5aSpL+acrOWRqOOAjeino+aekOOAgeaRmOimgSBwcm9tcHTjgIHpgq7ku7Yv576k5raI5oGv55Sf5oiQ5pe26Ze044CB5a6a5pe25LiO6JC95bqT5pe26Ze05YWo6YOo6LWwIGBjb25maWcuc2NoZWR1bGUudGltZXpvbmVgIOm7mOiupCBgQXNpYS9TaGFuZ2hhaWDvvIzkv67lpI3lrrnlmaggVVRDIOS4i+aXtumXtOaFoiA4IOWwj+aXtuS4juWHjOaZqOaXpeacn+eul+WIsOWJjeS4gOWkqeeahOmXrumimO+8iQ0KLSBbeF0g5ryU56S65qih5byP77yIYGFwcC5kZW1vX21vZGVg77ya56aB5o6o6YCB6Ieq5rWLL+a4heaMh+e6uS/liKDku7vliqEv5a6a5pe25rOo5YaM77yM5YmN56uv5pi+56S65Y+q6K+76I2v5Li477yJDQotIFt4XSBQbGF5d3JpZ2h0IOa4suafk+W8leaTju+8iGBlbmdpbmU6IHBsYXl3cmlnaHRg77yM5Lit5Zu95pS/5bqc6YeH6LSt572R5bey5ZCv55So5bm25a6e5rWL6L+HIFdBRu+8m2V4ZSDlvaLmgIHnvLrljIXoh6rliqjpmY3nuqfkuLogd2FybmluZ++8iQ0KLSBbeF0gQmFzaWMgQXV0aCDlsYDln5/nvZHlvaLmgIHvvIhgZG9ja2VyLWNvbXBvc2UuYXV0aC55bWxg77yLYG5naW54LWF1dGguY29uZmDvvInvvIvlrrnlmajplZzlg4/nprvnur/ljIXvvIg1OTAuM01C77yM5Y+m6ZmE5YmN56uv5Lqn54mp5YyF77yM6KeBYHJlbGVhc2Uv56a757q/5YyF6K+05piOLm1kYO+8iQ0KLSBbeF0g6K+m5oOF6aG15q2j5paH5oq95Y+W77yI5LiJ5bGC6ZmN57qn77ya56uZ54K56YCJ5oup5ZmoIOKGkiDluLjop4Hlkb3lkI0g4oaSIOaWh+acrOWvhuW6pu+8m+WPquWvueaWsOWinuS4lOWHuuaWh+aho+eahOadoeebruihpeaKk++8jOavj+ermemZkCAyNCDmnaHjgIHpooTnrpfkvJjlhYjnu5nliJfooajmkZjopoHmnIDnn63nmoTmnaHnm67vvIzmraPmlofmjIkgNjAwIOWtl+aIquaWreWFpeaho+S4lOaIquaWreiQveWcqOaNouihjC/lj6XmnKvovrnnlYzvvJvpgInmi6nlmajlpLHmlYjml7bkvJrpgIDlm57lpJblsYLlrrnlmajvvIzmraTml7YgYHdhcm5pbmdzYCDmj5DnpLrjgIzor6bmg4XmraPmlocgTi9NIOadoeW4puermeeCueWFg+aVsOaNruagt+adv+ihjOOAje+8jOeUqOS6juWwveaXqeWPkeeOsOermeeCueaUueeJiO+8iQ0KLSBbeF0g5pe26Ze056qX6JC95Yiw5oqT5Y+W77yI5o+Q6Zeu6YeM55qE5pe26Ze05ou86L+b56uZ54K55Y+C5pWw77ya5ZCI6IKl5Lik56uZIGBnZ3N0YXJ0ZGF0ZS9nZ2VuZGRhdGVg44CBY2NncCBgc3RhcnRfdGltZS9lbmRfdGltZSZ0aW1lVHlwZT02YO+8m+WNleermSAyMCDmnaHkuIrpmZDmiKrmlq3ml7YgYG5vdGVzYCDmmI7or7TvvIxXb3JkIOWktOmDqOmZhOOAjOaVsOaNruimhuebluOAjeWIl+WHuuavj+ermeecn+WunuaXpeacn+WMuumXtO+8iQ0KLSBbeF0g5pel5b+X6JC955uY77yIZXhlIOW9ouaAgeWGmeWQjOebruW9lSBgZGF0YS9hcHAubG9nYO+8jDJNQsOXMyDmu5rliqjvvJtgL2FwaS9oZWFsdGhgIOeahCBgbG9nX2ZpbGVgIOe7meWHuui3r+W+hO+8iQ0KLSBbeF0g6K+75L6n6aG555uu6IGa5ZCI77yIYGFwcC9waXBlbGluZS9hZ2dyZWdhdGUucHlg77ya5ZCM5LiA6aG555uu55qE5aSa5p2h5YWs5ZGK5bm25oiQ5LiA57uE77yM5o6l5Y+j6L+U5ZueIGBncm91cHNg44CBV29yZCDlkIzpobnnm67kuIDmnaEgSGVhZGluZ+OAgeWJjeerr+S4gOmhueebruS4gOihjOW4pumYtuauteW+veagh++8m+ecn+W6k+Wbnua1iyAyOTMg5p2hIOKGkiAyMjgg57uE77yMMzIg5Liq5aSa5p2h55uu57uE77yJDQotIFt4XSDlubblj5Hkv53miqTvvIjlkIzkuIDml7bpl7Tlj6rot5HkuIDova7vvJrov5vooYzkuK3lho3op6blj5Hov5Tlm55gNDA5YO+8jOWumuaXtuS7u+WKoeaSnuS4iuWImeacrOi9rui3s+i/h++8iQ0KLSBbeF0gV29yZCDmiJDoibLvvIjmoIfpopjliIbnuqflj6/ov5vlr7zoiKrnqpfmoLzjgIHljp/mlofpk77mjqXlj6/ngrnlh7vjgIHmlofku7blkI3luKbnp5LpmLLopobnm5bjgIHmraPmlofkuI3lho3ooqvlvLrliqDlj6Xlj7fvvIkNCi0gW3hdIOaPkOekuuS4ieaho++8iOe7k+aenOS4jeWujOaVtCAvIOWKn+iDvemZjee6pyAvIOS4reaAp+ivtOaYju+8jOaOpeWPo+WIhuWtl+autei/lOWbnuOAgeeVjOmdouWIhuiJsu+8iQ0KLSBbeF0g6L+Q6KGM54q25oCB55WZ55eV77yIYHJ1bl9oaXN0b3J5YCDlop4gYHN0YXR1c2AvYGVycm9yYO+8mmBva2AvYHBhcnRpYWxgL2BmYWlsZWRgL2Bza2lwcGVkYO+8jOiAgeW6k+WQr+WKqOaXtuW5guetieihpeWIl++8m2AvYXBpL2hlYWx0aGAg5pq06ZyyIGBsYXN0X3J1bmAg5LiOIGBjb25zZWN1dGl2ZV9mYWlsdXJlc2DvvJvnlYzpnaLlnKjlpLHotKUv6YOo5YiGL+i3s+i/h+aXtue7meS4gOihjOivtOaYju+8m+i/nue7rSAzIOasoeWksei0pee7j+aOqOmAgemAmumBk+egtOS4gOasoeOAjOWFjeaJk+aJsOOAjeKAlOKAlOOAjOS7iuWkqeayoeacieWFrOWRiuOAjeWSjOOAjOS4ieS4quermeWFqOaMguOAjeS4jeWGjeWQjOW9ou+8iQ0KLSBbeF0g5a655Zmo5Yqg5Zu677yI6Z2eIHJvb3Qg6L+Q6KGM44CBaGVhbHRoY2hlY2vjgIFgL2FwaWAg5Y+N5Luj6LaF5pe2IDMwMHPvvIkNCi0gW3hdIOeVjOmdouS/oeaBr+WvhuW6pu+8iOWIl+ihqOm7mOiupCAxMiDooYzvvIvjgIzlsZXlvIDlhajpg6jjgI3jgIHmnaXmupDnn63lkI3lm7rlrprlrr3jgIHml6XmnJ/kuI3mipjooYzjgIHpm7bkv6Hmga/ph4/lm77ooajpmY3nuqfmiJDkuIDooYzjgIHnqbrmgIHmlLbkuIDooYzjgIFLUEnjgIzigJTjgI3or63kuYnvvIkNCi0gW3hdIOW3peeoi+WMlu+8iGBucG0gcnVuIHR5cGVjaGVja2Ag6KaG55uWIGAudnVlYOOAgUdpdEh1YiBBY3Rpb25zIOi3keWNlea1i+S4juaehOW7uuOAgeaOqCB0YWcg5pe26Ieq5Yqo5qC45a+554mI5Y+35LiA6Ie05oCn44CB5o6oIHRhZyDml7blnKggd2luZG93cy1sYXRlc3Qg6YeN5bu6IGV4ZSDlubbpmYTmoKHpqozlkozlhpkgUmVsZWFzZSDojYnnqL/vvIkNCi0gWyBdIOeZu+W9leaAgeermeeCueecn+aOpeWFpe+8iGBkZW1vX2xvZ2luYCDkuLrljaDkvY3ln5/lkI3vvJvnu4/moLjmn6Ui6Iez5bCRMeS4queZu+W9leermeeCuSLlh7roh6rmlrnmoYjnqL/oh6rorr7mjIfmoIfvvIzpnZ7otZvpopjnoazmgKfopoHmsYLvvIzmjInlj6/pgInlop7lvLrlpITnkIbvvIzop4FgZG9jcy/ov5vluqbkuI7pgInlnosubWRg56ys5YWt6IqC77yJDQoNCuaYjuehrui+ueeVjO+8mum7mOiupOS7hee7kSAxMjcuMC4wLjEg5Zue546v5Zyw5Z2A77yb5peg6Ym05p2D77yM5LiU5LiN5pSv5oyB5aSa5Lq65ZCM5pe25L2/55So77yI5ZCM5LiA5pe26Ze05Y+q6LeR5LiA6L2u77yJ77yM5LiN5bu66K6u55u05o6l5pq06Zyy5YWs572R77yI6KaB57uZ5bGA5Z+f572R6K6/6Zeu6K+35ZCv55SoIEJhc2ljIEF1dGgg5b2i5oCB5LiO5ryU56S65qih5byP77yJ44CCDQoNCiMjIOaKk+WPlui+ueeVjOS4juekvOiyjA0KDQrov5nkuKrpobnnm67kvJrljrvliKvkurrnmoTnvZHnq5nkuIrlj5bmlbDmja7vvIzmiYDku6XmiorjgIzmipPku4DkuYjjgIHkuI3mipPku4DkuYjjgIHmipPlpJrlv6vjgI3lhpnmuIXmpZrvvIzmr5TloIblip/og73ph43opoHjgIINCg0KKirnm67moIfnq5nngrkqKu+8mum7mOiupOWPquW8gOS4ieS4quKAlOKAlOS4reWbveaUv+W6nOmHh+i0ree9ke+8iGBjY2dwYO+8ieOAgeWQiOiCpeWFrOWFsei1hOa6kOS6pOaYk+S4reW/g+W3peeoi+W7uuiuvuS4juaUv+W6nOmHh+i0re+8iGBoZWZlaV9nY2DvvI9gaGVmZWlfY2dg77yJ44CCYGdnenlg77yI5YWo5Zu95YWs5YWx6LWE5rqQ5Lqk5piT5bmz5Y+w77yJ6buY6K6k5YWz6Zet77yM6ZyA6KaB5pe25ZyoIGBjb25maWcvY29uZmlnLnlhbWxgIOmHjOaJi+WKqOWQr+eUqOOAgg0KDQoqKnJvYm90cy50eHQqKu+8muS4iui/sOS4pOermeeahCBgL3JvYm90cy50eHRgIOWcqCAyMDI2LTEyLTExIOWunua1i+Wdh+i/lOWbniA0MDTvvIzljbPnq5nngrnmnKrlhazlvIDlo7DmmI7niKzomavop4TliJnjgILpobnnm67mja7mraTlj6rmipMqKuWFrOW8gOWPr+WMv+WQjeiuv+mXrioq55qE5YiX6KGo6aG15LiO6K+m5oOF6aG177yM5LiN6LaK6L+H5Lu75L2V55m75b2V5aKZ44CCDQoNCioq5piO56Gu5LiN5YGaKirvvJoNCg0KLSDkuI3nu5Xov4fnmbvlvZXjgIHkuI3or4bliKvmiJbnoLTop6Ppqozor4HnoIHjgIHkuI3kvKrpgKAgQ29va2llIOS4jiBSZWZlcmVyIOS7peWklueahOi6q+S7veS/oeaBr++8mw0KLSDkuI3mipPph4fotK3kurrogZTns7vkurrkuI7kuKrkurrmiYvmnLrlj7fvvIjliJfooajpobXph4zmt7fnnYDov5nnsbvlrZfmrrXvvIzmir3lj5bml7blj6rlj5blhazlkYrmraPmlofvvInvvJsNCi0g5LiN5YGa5YWo56uZ6ZWc5YOP77yM5LiN5YGa6LaF5Ye65o+Q6Zeu5pe26Ze056qX55qE5Y6G5Y+y5YWo6YeP5Zue5rqv77ybDQotIOS4jeWcqOiiq+aLkue7neWQjuWPjeWkjemHjeivleKAlOKAlDQwMyDkuI4gV0FGIOaLpuaIquiusOS4uuOAjOermeeCueWksei0peOAje+8jOS6pOe7meeVjOmdouaPkOekuu+8jOS4jeehrOaSnuOAgg0KDQoqKumZkOmAn+S4jueUqOmHjyoq77yIYGNvbmZpZy9jb25maWcueWFtbGAg55qEIGBjcmF3bGVyYCDmrrXvvInvvJoNCg0KfCDpobkgfCDpu5jorqTlgLwgfCDor7TmmI4gfA0KfCAtLS0gfCAtLS0gfCAtLS0gfA0KfCBgbWF4X3BhZ2VzYCB8IDIgfCDmr4/nq5nmr4/ova7mnIDlpJrnv7sgMiDpobXliJfooaggfA0KfCBgbWF4X2l0ZW1zX3Blcl9zaXRlYCB8IDIwIHwg5q+P56uZ5q+P6L2u5pyA5aSa5Y+WIDIwIOadoe+8jOaSnuS4iumZkOS8muWcqCBgbm90ZXNgIOmHjOivtOaYjiB8DQp8IGBkZXRhaWxfbWF4X3Blcl9zaXRlYCB8IDI0IHwg6K+m5oOF6aG16KGl5oqT5LiK6ZmQ77yM5Y+q5a+55paw5aKe5p2h55uu5YGaIHwNCnwgYGRldGFpbF9kZWxheV9zZWNvbmRzYCB8IDAuMjUgfCDor6bmg4Xor7fmsYLkuYvpl7TnmoTpl7TpmpQgfA0KfCBgdGltZW91dF9zZWNvbmRzYCB8IDIw77yIY2NncCAxNe+8iSB8IOWNleivt+axgui2heaXtiB8DQoNCuWFqOmDqOivt+axgioq5Liy6KGMKirvvIzmsqHmnInlubblj5HmipPlj5bjgILmjInpu5jorqTphY3nva7ot5HkuIDova7vvIzlr7nljZXkuKrnq5nngrnnmoTor7fmsYLph4/mmK/kuKrkvY3liLDkuozljYHlh6DmnaHph4/nuqfjgIINCg0KKipVQSoq77ya5Zu65a6a5Li6IENocm9tZS8xMjLvvIzkuI7mma7pgJrmtY/op4jlmajkuIDoh7TigJTigJTkvKroo4UgVUEg5Y+q5piv5Li65LqG5LiN6KKrIFdBRiDor6/liKTmiJDohJrmnKzmtYHph4/vvIzkuI3mmK/kuLrkuobpmpDol4/ouqvku73jgILoi6XkvaDnu7TmiqTnmoTnq5nngrnkuI3luIzmnJvooqvorr/pl67vvIzmioror6Xnq5kgYGVuYWJsZWRgIOaUueaIkCBgZmFsc2VgIOWNs+WPr+OAgg0KDQoqKuWBnOatouaKk+WPlioq77ya5a655Zmo5b2i5oCBIGBkb2NrZXIgY29tcG9zZSAtZiBkZXBsb3kvZG9ja2VyLWNvbXBvc2UueW1sIGRvd25g77yb5pys5Zyw5oiWIGV4ZSDnm7TmjqXlhbPov5vnqIvvvJvlrprml7bku7vliqHlnKjnlYzpnaLjgIzlrprml7bku7vliqHjgI3ph4zpgJDmnaHliKDpmaTjgIINCg0KKirmlbDmja7ljrvlkJEqKu+8muaKk+WIsOeahOWGheWuueWPquiQveacrOacuiBgZGF0YS9g77yI5oyH57q55bqT77yJ5LiOIGBvdXRwdXQvYO+8iFdvcmQg5paH5qGj77yJ77yM5LiN5LiK5Lyg5Lu75L2V56ys5LiJ5pa55pyN5Yqh77yb5o6l5LqG5qih5Z6L5pGY6KaB5pe277yM5Y+q5pyJ5qCH6aKY5LiO5pGY6KaB54mH5q615Lya5Y+R57uZ5L2g6Ieq5bex6YWN572u55qE5qih5Z6L5o6l5Y+j44CCDQoNCiMjIOaVsOaNruS4jueVmeWtmA0KDQrlrZjlgqjnlKjnmoTmmK8gKipTUUxpdGUqKu+8iFB5dGhvbiDmoIflh4blupPoh6rluKbvvIzmsqHmnInni6znq4vnmoTmlbDmja7lupPmnI3liqHov5vnqIvvvInvvJrmlbTkuKrlupPlsLHmmK/kuIDkuKrmlofku7YgYGRhdGEvYmlkYWdlbnQuZGJg77yM6YeM6Z2i5Zub5byg6KGo4oCU4oCUYGJpZF9maW5nZXJwcmludGDvvIjmjIfnurnlupPvvInjgIFgYmlkX2pvYmDvvIjlrprml7bku7vliqHvvIzlkKvmmoLlgZzmgIHvvInjgIFgcnVuX2hpc3Rvcnlg77yI6L+Q6KGM5Y6G5Y+y5LiO5pyA6L+RIDEwMCDova7nu5Pmnpzlv6vnhafvvInjgIFgZGVhZGxpbmVfcmVtaW5kZXJfbG9nYO+8iOaIquatouaPkOmGkuWOu+mHjei0puacrO+8ieOAguS4jemcgOimgeijhSBNeVNRTO+8j1Bvc3RncmVTUUzvvIzkuZ/kuI3pnIDopoHov57lupPotKblj7fjgIINCg0K6L+Q6KGM5LiA6Zi15LmL5ZCO5pys5py65Y+q5Lya5aSa5LiJ5qC35Lic6KW/77yM6KeE5YiZ5YaZ5riF5qWa77yM5YWN5b6X6Z2g54yc77yaDQoNCnwg5L2N572uIHwg5YaF5a65IHwg6KeE5YiZIHwg5oCO5LmI5aSE55CGIHwNCnwgLS0tIHwgLS0tIHwgLS0tIHwgLS0tIHwNCnwgYG91dHB1dC8qLmRvY3hgIHwg5q+P5qyh6L+Q6KGM55Sf5oiQ55qEIFdvcmQg5paH5qGjIHwg5bu66K6u5L+d55WZIDMwIOWkqe+8jOi2heWHuuWPr+WIoO+8iOaWh+S7tuacrOi6q+WwseaYr+WFqOmDqOS/oeaBr++8jOWIoOS6huS4jeW9seWTjeWOu+mHje+8iSB8IGBweXRob24gc2NyaXB0c1xob3VzZWtlZXBpbmcucHlgIOWPquWIl+WHuui2heacn+aWh+aho++8m+WKoCBgLS1vdXRwdXQtZGF5cyAzMCAtLWFwcGx5YCDmiY3nnJ/liKAgfA0KfCBgZGF0YS9iaWRhZ2VudC5kYmAgfCDov5DooYzljoblj7LjgIHlrprml7bku7vliqHjgIHmjIfnurnlupMgfCDnlKggc3FsaXRlMyDlnKjnur/lpIfku73mjqXlj6PlgZrkuIDoh7TmgKflv6vnhafvvIxgZGF0YS9iYWNrdXBzL2Ag6buY6K6k55WZ5pyA6L+RIDcg5Lu9IHwgYHB5dGhvbiBzY3JpcHRzXGhvdXNla2VlcGluZy5weSAtLWJhY2t1cGAgfA0KfCBgZGF0YS9iaWRfZmluZ2VycHJpbnRgIOihqCB8IOOAjOi/meadoeWFrOWRiuaOqOi/h+ayoeacieOAjeeahOi0puacrCB8ICoq5LiN6Ieq5Yqo5riF55CGKirvvJrmr4/mnaHlh6DljYHlrZfoioLvvIgyOTMg5p2h57qmIDIwS0LvvInvvIzliKDmjonkvJrmiorml6flhazlkYrlvZPmlrDlop7lho3mjqjkuIDpgY0gfCDnnJ/opoHph43mnaXvvIznlYzpnaLjgIzmjIfnurnlupPjgI3mnInmuIXnqbrmjInpkq7vvIhgL2FwaS9maW5nZXJwcmludHMvY2xlYXJg77yJIHwNCg0KYHNjcmlwdHNcaG91c2VrZWVwaW5nLnB5YCDpu5jorqTlj6rkvZPmo4DjgIHkuI3liKDpmaTvvJtgLS1hcHBseWAg5Y+q5Zyo5piO56Gu5Lyg5Y+C5pe25omN5Yqo5omL44CC5aSH5Lu95LiO5riF55CG6YO95Y+q56Kw5pys5py6IGBkYXRhL2DjgIFgb3V0cHV0L2DvvIzkuI3ogZTnvZHjgIINCg0KIyMg5byA5Y+R5LiO5rWL6K+VDQoNCmBgYHBvd2Vyc2hlbGwNCiMg5ZCO56uv5Y2V5rWL77yI6aG55pWw5LulIHB5dGVzdCDlrp7pmYXmlLbpm4bkuLrlh4bvvIzlhajnqIvlgYflrqLmiLfnq6/vvJrkuI3lkK/mtY/op4jlmajjgIHkuI3norDlpJbnvZHvvIkNCi52ZW52XFNjcmlwdHNccHl0aG9uLmV4ZSAtbSBweXRlc3QgdGVzdHMgLXENCg0KIyDliY3nq6/nsbvlnovmo4Dmn6XvvIjlkKsgLnZ1Ze+8ieS4juaehOW7ug0KY2QgZnJvbnRlbmQ7IG5wbSBydW4gdHlwZWNoZWNrOyBucG0gcnVuIGJ1aWxkDQoNCiMg54mI5Y+36Ieq5rS977yaYXBwL19faW5pdF9fLnB5IOaYr+WUr+S4gOadpea6kO+8jOaUueWujOWGjeaguOWvuSBSRUFETUUgLyDnprvnur/ljIXor7TmmI4gLyB0YWcNCnB5dGhvbiBzY3JpcHRzXGNoZWNrX3ZlcnNpb24ucHkgLS1yZWYgcmVmcy90YWdzL3YxLjYuMA0KcHl0aG9uIHNjcmlwdHNcYnVtcF92ZXJzaW9uLnB5IDEuNC4yICAgICAgIyDkuIDlpITmlLnniYjlj7fvvIzlr7nlpJbokL3ngrnot5/nnYDotbANCmBgYA0KDQpDSe+8iGAuZ2l0aHViL3dvcmtmbG93cy9jaS55bWxg77yJ5Zyo5q+P5qyh5o6o6YCB5LiOIFBSIOS4iui3keOAjOWQjuerr+WNlea1iyArIOWJjeerryB0eXBlY2hlY2svYnVpbGTjgI3vvIzmjqggYHYqYCB0YWcg5pe26aKd5aSW6LeR54mI5Y+35LiA6Ie05oCn77yM5bm25ZyoIGB3aW5kb3dzLWxhdGVzdGAg5LiK5LuO5ZCM5LiA5o+Q5Lqk6YeN5bu6IGBBSS1CaWQtQWdlbnQuZXhlYO+8iGBzY3JpcHRzL2J1aWxkX2V4ZS5wczFg77yJ77yM5Lqn54mp6L+e5ZCMIGBTSEEyNTZTVU1TLnR4dGAg5L2c5Li6IGFydGlmYWN0IOS4iuS8oO+8iOS/neeVmSAzMCDlpKnvvInvvIzlkIzml7boh6rliqjlu7rkuIDku70gUmVsZWFzZSDojYnnqL/mjILkuIrov5nkuKTkuKrpmYTku7bigJTigJTplZzlg4/ljIXkuI7liY3nq6/kuqfnianljIXkvZPph4/lpKfvvIzku43miYvlt6XkuIrkvKDlkI7lj5HluIPjgIJgd29ya2Zsb3dfZGlzcGF0Y2hgIOWPr+aJi+WKqOi3keS4gOmBjSBleGUgam9iIOmqjOivgeiEmuacrOayoeWdj+OAgg0KDQojIyBMaWNlbnNlDQoNCuacrOmhueebruS7pSBBcGFjaGUgTGljZW5zZSAyLjAg5byA5rqQ77yM6K+m6KeBIFtgTElDRU5TRWBdKExJQ0VOU0Up44CC5L6d6LWW57uE5Lu25Z2H5Li65a695p2+6K645Y+v5oiW5bim5YiG5Y+R5L6L5aSW5p2h5qy+44CCDQoNCiMjIENvZGUgc2lnbmluZyBwb2xpY3kNCg0KLSDlvZPliY0gUmVsZWFzZSDpmYTluKbnmoQgYEFJLUJpZC1BZ2VudC5leGVgIOacquWBmiBBdXRoZW50aWNvZGUg562+5ZCN77ybDQotIOetvuWQjeiuoeWIku+8muaLn+mAmui/hyBTaWduUGF0aCBGb3VuZGF0aW9uIOW8gOa6kOmhueebruWFjei0ueetvuWQjeiuoeWIkuWujOaIkOetvuWQje+8mw0KLSDlj5HluIPkuozov5vliLbkuI4gVGFnIOS4gOS4gOWvueW6lO+8muaOqCB0YWcg5pe255SxIENJIOWcqCBgd2luZG93cy1sYXRlc3RgIOS4iuS7juWQjOS4gOaPkOS6pOaehOW7uuW5tumZhCBgU0hBMjU2U1VNUy50eHRg77yb5pys5Zyw5Lmf5Y+v55SoIGBzY3JpcHRzXGJ1aWxkX2V4ZS5wczFgIOmHjeW7uuOAguS4i+i9veWQjuivt+aguOWvuSBSZWxlYXNlIOmhtemZhOW4pueahCBTSEEtMjU2IOWTiOW4jOOAgg0K
+# AI-Bid-Agent | 招投标信息智能聚合 Agent
+
+[![CI](https://github.com/yxcym/AI-Bid-Agent/actions/workflows/ci.yml/badge.svg)](https://github.com/yxcym/AI-Bid-Agent/actions/workflows/ci.yml)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
+
+一个基于自然语言驱动的招投标信息聚合引擎：一句话进，结构化 Word 出。覆盖「意图解析 → 多源抓取 → 清洗去重 → 文档生成 → 定时推送」全链路。
+
+> 2026 AI 先锋未来人才大赛（飞书）参赛项目。真实站点抓取已接入（3 个可用站点、来自 2 个独立平台；exe 形态不含浏览器组件，实际可抓其中 1 个平台），指纹增量去重、cron 定时与邮件/飞书/钉钉三通道推送齐备；意图解析为 hybrid 模式（规则打底，LLM 补空缺字段，无 key 自动降级）；提供 Docker 双容器、单文件 exe、run.ps1 三种交付形态。技术栈为 Python（FastAPI）＋ Vue 3，不含 Java。
+
+## 快速开始（Docker，当前默认形态）
+
+```powershell
+# 1. 首次：构建前端（node 18+，产物在 frontend/dist）
+cd frontend; npm install; npm run build; cd ..
+
+# 2. 起两个容器：nginx(80) 托管前端并把 /api/ 反代到 app(内网8000)
+docker compose -f deploy/docker-compose.yml up -d --build
+
+# 3. 浏览器打开 http://127.0.0.1/ —— 点示例短语、点「执行全链路」、看统计与文档
+```
+
+**无外网/弱网**：前端不必现场构建，用 `release/frontend-dist-v1.6.0.tar.gz` 解出`frontend/dist`即可；后端镜像用离线包导入，免 pip、免浏览器下载——流程见`release/离线包说明.md`。
+
+Docker Desktop 已设为登录自启，容器策略`restart: unless-stopped`——重开电脑后无需任何手动操作，等引擎起来约十几秒即可访问。停止：`docker compose -f deploy/docker-compose.yml down`（不动`data/`、`output/`）。
+
+**无 Docker 的备选路径**：`.\run.ps1` 单进程直出，前端由 FastAPI 同源托管，访问 `http://127.0.0.1:8000/`。**两条路径共用`data/bidagent.db`，不可同时运行**（会出现两套调度器重复推送）。
+
+同一句话立即再执行 → 新增 0、不产新文档：这就是增量推送语义。前端形态与 nginx/docker 取舍见`docs/前端与部署说明.md`。
+
+app 容器以非 root 用户（`app`，uid 1000）运行。Linux 主机上若容器反复重启、`docker logs` 里有 `Permission denied`，是绑定挂载的`data/`、`output/`不属于 uid 1000：执行`sudo chown -R 1000:1000 data output`后重新`up -d`。Docker Desktop（Windows/macOS）下无此问题。
+
+## 界面
+
+![首页：一句话需求、运行趋势，头部是各渠道的就绪状态](docs/images/home.webp)
+
+![执行结果：指标带、新增占比与来源分布、逐条列表](docs/images/result.webp)
+
+**第一次打开（还没填凭据）长这样**：顶栏发黄不是故障，页面顶部直接把「缺哪项、去哪个文件的哪个键填」列出来，点「知道了」收起，之后不再出现。
+
+![首次运行：配置引导条列出 5 项待填，并给出具体键名](docs/images/firstrun.webp)
+
+## 一句话系统说明
+
+用户输入自然语言（如上例），系统拆出**关键词＝充电桩、区域＝上海、时间＝最近3个月、频率＝每天9:00**；有频率就注册定时任务，没有就立即执行。抓取结果经规则清洗剥广告、SQLite指纹去重后，只把**新增**条目按`{用户的问题}_{时间}.docx`命名生成结构化Word（标题分级、原文链接可点击、同一秒出两份不互相覆盖）。指纹库是**全局**的：同一条公告不论出现在哪次查询里，只会计为新增一次（单用户工具的免打扰设计；需要各订阅独立去重时另建`db_path`）。
+
+展示层按项目归并：同一项目的招标/更正/中标候选人/中标结果/见证书在界面与 Word 里并成一组（以归一化标题为键，去掉空白与事件后缀；标题取组内最短，行内按日期倒序列出各阶段）。只影响展示，不改指纹口径、不改推送计数，也不做跨组模糊匹配。
+
+**同一时间只跑一轮**：全链路是同步请求，单轮实测 11～160 秒（随站点可用性与网络波动）。上一轮还在执行时再点「执行全链路」，接口返回`409`并提示稍后再试；定时任务撞上进行中的一轮，则本轮跳过并记一条日志。这是单用户工具的取舍——不做排队，也不让两轮同时抓、同时推。
+
+## 四模块架构
+
+| 模块 | 目录 | 职责 | 关键决策 |
+|---|---|---|---|
+| 意图解析 | `app/intent/` | 原话 → 结构化意图 | 规则解析打底，LLM解析器预留且失败自动回退 |
+| 多源采集 | `app/crawler/` | 站点列表页 → RawNotice | HTTP 直连优先、Playwright 渲染兜底；登录态站点明确报错不静默失败 |
+| 清洗去重 | `app/pipeline/` | 剥广告、截断、指纹增量 | 标题＋归一化URL做MD5指纹 |
+| 文档生成 | `app/docx_gen/` | 新增条目 → Word | 中文宋体、英文Times New Roman分开设；标题走 Heading 样式，原文链接是真超链接 |
+| 前端 | `frontend/` | Vue3＋Vite＋TS单页仪表盘（ECharts可视化，按需分包） | 构建产物由 nginx 容器托管（`/api/` 反代到 app）；无 Docker 时退回后端同源托管 |
+
+外加`app/schedule/`（APScheduler定时）与`app/api/`（FastAPI薄路由层）。设计细节见`docs/详设文档.md`，技术栈对比见`docs/架构选型对比.md`，前端与部署决策见`docs/前端与部署说明.md`，安全边界与门禁见`docs/安全边界与门禁.md`，逐轮进展见`docs/开发日志.md`。
+
+## 接口一览
+
+| 方法 | 路径 | 用途 |
+|---|---|---|
+| GET | `/api/health` | 运行状态、站点清单、指纹数；也是容器的 healthcheck 探针 |
+| POST | `/api/intent/parse` | 只解析不抓取，调解析规则用 |
+| POST | `/api/pipeline/run` | 全链路：解析→抓取→清洗→去重→出Word→挂定时。上一轮未结束时返回`409` |
+| POST | `/api/fingerprints/clear` | 清空指纹库（演示“首次全量/二次增量”） |
+| GET | `/api/tasks` | 查看定时任务（含 `cron`、`next_run`、`paused` 与上次运行摘要） |
+| POST | `/api/tasks/{id}/pause`、`/resume`、`/run` | 暂停 / 恢复 / 立即执行一个订阅任务 |
+| DELETE | `/api/tasks/{id}` | 删除定时任务 |
+| GET | `/api/history/recent`、`/api/history/recent/{run_id}` | 最近运行列表（含快照标记）/ 取某轮完整结果快照用于回看 |
+| GET | `/api/files`、`/api/files/{name}` | 列出/下载生成的Word |
+
+## 当前进度与边界
+
+- [x] 四模块骨架、规则解析、真实站点抓取、指纹增量、Word生成、cron定时持久化
+- [x] Vue 3 前端仪表盘（nginx 托管 / 后端同源托管）
+- [x] hybrid 意图解析（规则打底，LLM 补空缺；兼容 DeepSeek/火山方舟/千问/智谱等 OpenAI 兼容 API）
+- [x] 邮件推送（SMTP，凭据走 secrets.yaml）
+- [x] 群机器人推送（飞书 post / 钉钉 markdown，双通道各自开关，支持加签与聚合自测）
+- [x] 模型摘要（新增条目里挑重点＋理由＋风险；只让模型输出编号，标题链接由代码回填防编造）
+- [x] Docker 双容器门禁部署（secrets 只读挂载、审计脚本）
+- [x] PyInstaller 单文件 exe（双击即用，无需 Python/Docker/Node）
+- [x] 运行历史趋势（`run_history` 表＋`/api/history/daily` 按天聚合补零＋前端折线卡，按 Asia/Shanghai 计日）
+- [x] 结果留存与历史回看（`run_history.result_json` 保存最近 100 轮完整结果快照；前端「最近运行」可点「回看」重新打开当轮结果卡，旧轮自动置空快照但保留计数）
+- [x] 订阅任务可管理（列表带频率、下次执行、上次运行；支持暂停 / 恢复 / 立即执行 / 删除；暂停态持久化到 `bid_job.paused`，重启后保持暂停；系统提醒任务不出现在用户列表且不可删除）
+- [x] 公告关键字段抽取（预算 / 投标截止 / 开标时间 / 采购人 / 采购方式：规则优先，抽不到留空；结果卡、Word、推送与摘要都带一行「关键信息」；ccgp 公告概要只追加在正文尾部供字段抽取，不挤占 Word 正文前段）
+- [x] 投标截止提醒（`config.yaml` 的 `reminder` 段：默认每天 08:30 检查未来 7/3/1 天内截止的项目，按通道去重写入 `deadline_reminder_log`，同一天同一通道只提醒一次；`/api/health` 返回 `reminder` 配置状态）
+- [x] 时区口径统一（`app/common/tz.py`：用户可见日期时间、「今天/本周」解析、摘要 prompt、邮件/群消息生成时间、定时与落库时间全部走 `config.schedule.timezone` 默认 `Asia/Shanghai`，修复容器 UTC 下时间慢 8 小时与凌晨日期算到前一天的问题）
+- [x] 演示模式（`app.demo_mode`：禁推送自测/清指纹/删任务/定时注册，前端显示只读药丸）
+- [x] Playwright 渲染引擎（`engine: playwright`，中国政府采购网已启用并实测过 WAF；exe 形态缺包自动降级为 warning）
+- [x] Basic Auth 局域网形态（`docker-compose.auth.yml`＋`nginx-auth.conf`）＋容器镜像离线包（590.3MB，另附前端产物包，见`release/离线包说明.md`）
+- [x] 详情页正文抽取（三层降级：站点选择器 → 常见命名 → 文本密度；只对新增且出文档的条目补抓，每站限 24 条、预算优先给列表摘要最短的条目，正文按 600 字截断入档且截断落在换行/句末边界；选择器失效时会退回外层容器，此时 `warnings` 提示「详情正文 N/M 条带站点元数据样板行」，用于尽早发现站点改版）
+- [x] 时间窗落到抓取（提问里的时间拼进站点参数：合肥两站 `ggstartdate/ggenddate`、ccgp `start_time/end_time&timeType=6`；单站 20 条上限截断时 `notes` 明说，Word 头部附「数据覆盖」列出每站真实日期区间）
+- [x] 日志落盘（exe 形态写同目录 `data/app.log`，2MB×3 滚动；`/api/health` 的 `log_file` 给出路径）
+- [x] 读侧项目聚合（`app/pipeline/aggregate.py`：同一项目的多条公告并成一组，接口返回 `groups`、Word 同项目一条 Heading、前端一项目一行带阶段徽标；真库回测 293 条 → 228 组，32 个多条目组）
+- [x] 并发保护（同一时间只跑一轮：进行中再触发返回`409`，定时任务撞上则本轮跳过）
+- [x] Word 成色（标题分级可进导航窗格、原文链接可点击、文件名带秒防覆盖、正文不再被强加句号）
+- [x] 提示三档（结果不完整 / 功能降级 / 中性说明，接口分字段返回、界面分色）
+- [x] 运行状态留痕（`run_history` 增 `status`/`error`：`ok`/`partial`/`failed`/`skipped`，老库启动时幂等补列；`/api/health` 暴露 `last_run` 与 `consecutive_failures`；界面在失败/部分/跳过时给一行说明；连续 3 次失败经推送通道破一次「免打扰」——「今天没有公告」和「三个站全挂」不再同形）
+- [x] 容器加固（非 root 运行、healthcheck、`/api` 反代超时 300s）
+- [x] 界面信息密度（列表默认 12 行＋「展开全部」、来源短名固定宽、日期不折行、零信息量图表降级成一行、空态收一行、KPI「—」语义）
+- [x] 工程化（`npm run typecheck` 覆盖 `.vue`、GitHub Actions 跑单测与构建、推 tag 时自动核对版号一致性、推 tag 时在 windows-latest 重建 exe 并附校验和写 Release 草稿）
+- [ ] 登录态站点真接入（`demo_login` 为占位域名；经核查"至少1个登录站点"出自方案稿自设指标，非赛题硬性要求，按可选增强处理，见`docs/进度与选型.md`第六节）
+
+明确边界：默认仅绑 127.0.0.1 回环地址；无鉴权，且不支持多人同时使用（同一时间只跑一轮），不建议直接暴露公网（要给局域网访问请启用 Basic Auth 形态与演示模式）。
+
+## 抓取边界与礼貌
+
+这个项目会去别人的网站上取数据，所以把「抓什么、不抓什么、抓多快」写清楚，比堆功能重要。
+
+**目标站点**：默认只开三个——中国政府采购网（`ccgp`）、合肥公共资源交易中心工程建设与政府采购（`hefei_gc`／`hefei_cg`）。`ggzy`（全国公共资源交易平台）默认关闭，需要时在 `config/config.yaml` 里手动启用。
+
+**robots.txt**：上述两站的 `/robots.txt` 在 2026-12-11 实测均返回 404，即站点未公开声明爬虫规则。项目据此只抓**公开可匿名访问**的列表页与详情页，不越过任何登录墙。
+
+**明确不做**：
+
+- 不绕过登录、不识别或破解验证码、不伪造 Cookie 与 Referer 以外的身份信息；
+- 不抓采购人联系人与个人手机号（列表页里混着这类字段，抽取时只取公告正文）；
+- 不做全站镜像，不做超出提问时间窗的历史全量回溯；
+- 不在被拒绝后反复重试——403 与 WAF 拦截记为「站点失败」，交给界面提示，不硬撞。
+
+**限速与用量**（`config/config.yaml` 的 `crawler` 段）：
+
+| 项 | 默认值 | 说明 |
+| --- | --- | --- |
+| `max_pages` | 2 | 每站每轮最多翻 2 页列表 |
+| `max_items_per_site` | 20 | 每站每轮最多取 20 条，撞上限会在 `notes` 里说明 |
+| `detail_max_per_site` | 24 | 详情页补抓上限，只对新增条目做 |
+| `detail_delay_seconds` | 0.25 | 详情请求之间的间隔 |
+| `timeout_seconds` | 20（ccgp 15） | 单请求超时 |
+
+全部请求**串行**，没有并发抓取。按默认配置跑一轮，对单个站点的请求量是个位到二十几条量级。
+
+**UA**：固定为 Chrome/122，与普通浏览器一致——伪装 UA 只是为了不被 WAF 误判成脚本流量，不是为了隐藏身份。若你维护的站点不希望被访问，把该站 `enabled` 改成 `false` 即可。
+
+**停止抓取**：容器形态 `docker compose -f deploy/docker-compose.yml down`；本地或 exe 直接关进程；定时任务在界面「定时任务」里逐条删除。
+
+**数据去向**：抓到的内容只落本机 `data/`（指纹库）与 `output/`（Word 文档），不上传任何第三方服务；接了模型摘要时，只有标题与摘要片段会发给你自己配置的模型接口。
+
+## 数据与留存
+
+存储用的是 **SQLite**（Python 标准库自带，没有独立的数据库服务进程）：整个库就是一个文件 `data/bidagent.db`，里面四张表——`bid_fingerprint`（指纹库）、`bid_job`（定时任务，含暂停态）、`run_history`（运行历史与最近 100 轮结果快照）、`deadline_reminder_log`（截止提醒去重账本）。不需要装 MySQL／PostgreSQL，也不需要连库账号。
+
+运行一阵之后本机只会多三样东西，规则写清楚，免得靠猜：
+
+| 位置 | 内容 | 规则 | 怎么处理 |
+| --- | --- | --- | --- |
+| `output/*.docx` | 每次运行生成的 Word 文档 | 建议保留 30 天，超出可删（文件本身就是全部信息，删了不影响去重） | `python scripts\housekeeping.py` 只列出超期文档；加 `--output-days 30 --apply` 才真删 |
+| `data/bidagent.db` | 运行历史、定时任务、指纹库 | 用 sqlite3 在线备份接口做一致性快照，`data/backups/` 默认留最近 7 份 | `python scripts\housekeeping.py --backup` |
+| `data/bid_fingerprint` 表 | 「这条公告推过没有」的账本 | **不自动清理**：每条几十字节（293 条约 20KB），删掉会把旧公告当新增再推一遍 | 真要重来，界面「指纹库」有清空按钮（`/api/fingerprints/clear`） |
+
+`scripts\housekeeping.py` 默认只体检、不删除；`--apply` 只在明确传参时才动手。备份与清理都只碰本机 `data/`、`output/`，不联网。
+
+## 开发与测试
+
+```powershell
+# 后端单测（项数以 pytest 实际收集为准，全程假客户端：不启浏览器、不碰外网）
+.venv\Scripts\python.exe -m pytest tests -q
+
+# 前端类型检查（含 .vue）与构建
+cd frontend; npm run typecheck; npm run build
+
+# 版号自洽：app/__init__.py 是唯一来源，改完再核对 README / 离线包说明 / tag
+python scripts\check_version.py --ref refs/tags/v1.6.0
+python scripts\bump_version.py 1.4.2      # 一处改版号，对外落点跟着走
+```
+
+CI（`.github/workflows/ci.yml`）在每次推送与 PR 上跑「后端单测 + 前端 typecheck/build」，推 `v*` tag 时额外跑版号一致性，并在 `windows-latest` 上从同一提交重建 `AI-Bid-Agent.exe`（`scripts/build_exe.ps1`），产物连同 `SHA256SUMS.txt` 作为 artifact 上传（保留 30 天），同时自动建一份 Release 草稿挂上这两个附件——镜像包与前端产物包体量大，仍手工上传后发布。`workflow_dispatch` 可手动跑一遍 exe job 验证脚本没坏。
+
+## License
+
+本项目以 Apache License 2.0 开源，详见 [`LICENSE`](LICENSE)。依赖组件均为宽松许可或带分发例外条款。
+
+## Code signing policy
+
+- 当前 Release 附带的 `AI-Bid-Agent.exe` 未做 Authenticode 签名；
+- 签名计划：拟通过 SignPath Foundation 开源项目免费签名计划完成签名；
+- 发布二进制与 Tag 一一对应：推 tag 时由 CI 在 `windows-latest` 上从同一提交构建并附 `SHA256SUMS.txt`；本地也可用 `scripts\build_exe.ps1` 重建。下载后请核对 Release 页附带的 SHA-256 哈希。

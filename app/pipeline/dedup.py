@@ -1,1 +1,189 @@
-IiIi5oyH57q55Y676YeN77yaU1FMaXRlIOS4gOW8oOihqO+8jOWkn+eUqOS4lOmbtui/kOe7tOOAggoK6LWb6aKY6KaB55qE5piv4oCc5a6a5pe25Lu75Yqh5Y+q5o6o6YCB5aKe6YeP4oCd77yM5omA5Lul6L+Z6YeM55qE6K+t5LmJ5piv77yaCiAgLSDop4Hov4fnmoTmjIfnurkgLT4g5LiN566X5paw5aKe77yM5LiN6L+b5pys5qyh5paH5qGjCiAgLSDnrKzkuIDmrKHop4HnmoTmjIfnurkgLT4g5YWl5bqT5bm26K6h5YWl5paw5aKeCgrmjIfnurnlupPmmK8qKuWFqOWxgCoq55qE77yI5LiN5YiG5p+l6K+i44CB5LiN5YiG6K6i6ZiF77yJ77ya5ZCM5LiA5p2h5YWs5ZGK5LiN6K665Ye6546w5Zyo5ZOq5qyh5p+l6K+i6YeM77yMCuWPquS8muiiq+iuoeS4uuaWsOWinuS4gOasoeOAgui/meaYr+WNleeUqOaIt+W3peWFt+eahOWFjeaJk+aJsOiuvuiuoe+8jFJFQURNRSDmnInlhpnmmI7jgIIKIiIiCgpmcm9tIF9fZnV0dXJlX18gaW1wb3J0IGFubm90YXRpb25zCgppbXBvcnQgc3FsaXRlMwpmcm9tIGNvbnRleHRsaWIgaW1wb3J0IGNsb3NpbmcKZnJvbSBkYXRldGltZSBpbXBvcnQgZGF0ZXRpbWUKZnJvbSBhcHAuY29tbW9uLnR6IGltcG9ydCBERUZBVUxUX1RaLCBub3dfaW4KZnJvbSBwYXRobGliIGltcG9ydCBQYXRoCgpTQ0hFTUEgPSAiIiIKQ1JFQVRFIFRBQkxFIElGIE5PVCBFWElTVFMgYmlkX2ZpbmdlcnByaW50ICgKICAgIGZpbmdlcnByaW50IFRFWFQgUFJJTUFSWSBLRVksCiAgICB0aXRsZSAgICAgICBURVhULAogICAgdXJsICAgICAgICAgVEVYVCwKICAgIHNvdXJjZSAgICAgIFRFWFQsCiAgICBmaXJzdF9zZWVuICBURVhUCik7CkNSRUFURSBUQUJMRSBJRiBOT1QgRVhJU1RTIGRlYWRsaW5lX3JlbWluZGVyX2xvZyAoCiAgICBmaW5nZXJwcmludCBURVhUIE5PVCBOVUxMLAogICAgZGF5c19sZWZ0ICAgSU5URUdFUiBOT1QgTlVMTCwKICAgIHNlbnRfZGF0ZSAgIFRFWFQgTk9UIE5VTEwsCiAgICBjaGFubmVsICAgICBURVhUIE5PVCBOVUxMLAogICAgUFJJTUFSWSBLRVkgKGZpbmdlcnByaW50LCBkYXlzX2xlZnQsIHNlbnRfZGF0ZSwgY2hhbm5lbCkKKTsKIiIiCgojIOiAgeW6k+ihpeWIl++8muWtmOacgOi/keS4gOasoeaKk+WIsOeahOato+aWh+S4juWFs+mUruWtl+aute+8jOS+m+aIquatouaPkOmGkui3qOi9ruivu+WPlgpfQURERURfQ09MVU1OUyA9ICgKICAgICgicHVibGlzaF9kYXRlIiwgIlRFWFQiKSwKICAgICgiY29udGVudCIsICJURVhUIiksCiAgICAoImZpZWxkc19qc29uIiwgIlRFWFQiKSwKKQoKCmNsYXNzIFNxbGl0ZUZpbmdlcnByaW50U3RvcmU6CiAgICBkZWYgX19pbml0X18oc2VsZiwgZGJfcGF0aDogUGF0aCwgdHo6IHN0ciA9IERFRkFVTFRfVFopIC0+IE5vbmU6CiAgICAgICAgZGJfcGF0aC5wYXJlbnQubWtkaXIocGFyZW50cz1UcnVlLCBleGlzdF9vaz1UcnVlKQogICAgICAgIHNlbGYuX3BhdGggPSBzdHIoZGJfcGF0aCkKICAgICAgICBzZWxmLl90eiA9IHR6CiAgICAgICAgc2VsZi5faW5pdF9zY2hlbWEoKQoKICAgIGRlZiBhZGQoc2VsZiwgZnA6IHN0ciwgdGl0bGU6IHN0ciwgdXJsOiBzdHIsIHNvdXJjZTogc3RyKSAtPiBib29sOgogICAgICAgICIiIuWIpOaWsOS4juWFpeW6k+S4gOatpeWujOaIkO+8jOi/lOWbnuOAjOaYr+WQpuS4uuaWsOWinuOAjeOAggoKICAgICAgICDpnaAgSU5TRVJUIE9SIElHTk9SRSDnmoQgcm93Y291bnQg5Yik5paw77ya5Yik5LiO5YaZ5Zyo5ZCM5LiA5p2h6K+t5Y+l6YeM77yMU1FMaXRlIOeahOWGmemUgeS/neivgQogICAgICAgIOS4pOS4quW5tuWPkSBydW7vvIjlrprml7YgKyDmiYvliqjvvInlkIzml7bpgYfliLDlkIzkuIDmjIfnurnml7blj6rmnInkuIDovrnlvpfliLAgMeOAggogICAgICAgIOWOn+WFiOOAjOWFiCBTRUxFQ1Qg5YaNIElOU0VSVOOAjei1sOS4pOasoeeLrOeri+i/nuaOpe+8jOS4remXtOeahOeql+WPo+WPr+iiq+W5tuWPkeaPkumYn+KAlOKAlAogICAgICAgIOS4pOi+uemDveWIpOaWsO+8jOmHjeWkjeWHuuaWh+aho+OAgemHjeWkjeaOqOmAgeOAggogICAgICAgICIiIgogICAgICAgIHdpdGggY2xvc2luZyhzZWxmLl9jb25uZWN0KCkpIGFzIGNvbm4sIGNvbm46CiAgICAgICAgICAgIGN1ciA9IGNvbm4uZXhlY3V0ZSgKICAgICAgICAgICAgICAgICJJTlNFUlQgT1IgSUdOT1JFIElOVE8gYmlkX2ZpbmdlcnByaW50IChmaW5nZXJwcmludCwgdGl0bGUsIHVybCwgc291cmNlLCBmaXJzdF9zZWVuKSAiCiAgICAgICAgICAgICAgICAiVkFMVUVTICg/LCA/LCA/LCA/LCA/KSIsCiAgICAgICAgICAgICAgICAoZnAsIHRpdGxlLCB1cmwsIHNvdXJjZSwgbm93X2luKHNlbGYuX3R6KS5pc29mb3JtYXQodGltZXNwZWM9InNlY29uZHMiKSksCiAgICAgICAgICAgICkKICAgICAgICAgICAgcmV0dXJuIGN1ci5yb3djb3VudCA9PSAxCgogICAgZGVmIGNvdW50KHNlbGYpIC0+IGludDoKICAgICAgICB3aXRoIGNsb3Npbmcoc2VsZi5fY29ubmVjdCgpKSBhcyBjb25uOgogICAgICAgICAgICBjdXIgPSBjb25uLmV4ZWN1dGUoIlNFTEVDVCBDT1VOVCgxKSBGUk9NIGJpZF9maW5nZXJwcmludCIpCiAgICAgICAgICAgIHJldHVybiBpbnQoY3VyLmZldGNob25lKClbMF0pCgogICAgZGVmIHVwZGF0ZV9tZXRhKAogICAgICAgIHNlbGYsCiAgICAgICAgZmluZ2VycHJpbnQ6IHN0ciwKICAgICAgICBwdWJsaXNoX2RhdGU6IHN0ciwKICAgICAgICBjb250ZW50OiBzdHIsCiAgICAgICAgZmllbGRzOiBkaWN0W3N0ciwgc3RyXSwKICAgICkgLT4gTm9uZToKICAgICAgICAiIiLmraPmlofooaXmipPkuI7lrZfmrrXmir3lj5blrozmiJDlkI7lm57loavvvIzkvpvmiKrmraLmj5DphpLot6jova7or7vlj5bjgIIiIiIKICAgICAgICBpbXBvcnQganNvbgoKICAgICAgICB3aXRoIGNsb3Npbmcoc2VsZi5fY29ubmVjdCgpKSBhcyBjb25uLCBjb25uOgogICAgICAgICAgICBjb25uLmV4ZWN1dGUoCiAgICAgICAgICAgICAgICAiVVBEQVRFIGJpZF9maW5nZXJwcmludCBTRVQgcHVibGlzaF9kYXRlID0gPywgY29udGVudCA9ID8sIGZpZWxkc19qc29uID0gPyAiCiAgICAgICAgICAgICAgICAiV0hFUkUgZmluZ2VycHJpbnQgPSA/IiwKICAgICAgICAgICAgICAgIChwdWJsaXNoX2RhdGUgb3IgIiIsIGNvbnRlbnQgb3IgIiIsIGpzb24uZHVtcHMoZmllbGRzIG9yIHt9LCBlbnN1cmVfYXNjaWk9RmFsc2UpLCBmaW5nZXJwcmludCksCiAgICAgICAgICAgICkKCiAgICBkZWYgZ2V0X21ldGFfbWFueShzZWxmLCBmaW5nZXJwcmludHM6IGxpc3Rbc3RyXSkgLT4gZGljdFtzdHIsIGRpY3RdOgogICAgICAgICIiIuaJuemHj+ivu+WPluW3suiQveW6k+eahOWFg+aVsOaNru+8jOS+m+mdnuaWsOWinuadoeebruWIpOaWreWTquS6m+Wtl+auteepuue8uumcgOWbnuWhq+OAgiIiIgogICAgICAgIGltcG9ydCBqc29uCgogICAgICAgIG91dDogZGljdFtzdHIsIGRpY3RdID0ge30KICAgICAgICBpZiBub3QgZmluZ2VycHJpbnRzOgogICAgICAgICAgICByZXR1cm4gb3V0CiAgICAgICAgd2l0aCBjbG9zaW5nKHNlbGYuX2Nvbm5lY3QoKSkgYXMgY29ubjoKICAgICAgICAgICAgZm9yIGkgaW4gcmFuZ2UoMCwgbGVuKGZpbmdlcnByaW50cyksIDUwMCk6CiAgICAgICAgICAgICAgICBjaHVuayA9IGZpbmdlcnByaW50c1tpIDogaSArIDUwMF0KICAgICAgICAgICAgICAgIHBsYWNlaG9sZGVycyA9ICIsIi5qb2luKCI/IiBmb3IgXyBpbiBjaHVuaykKICAgICAgICAgICAgICAgIHJvd3MgPSBjb25uLmV4ZWN1dGUoCiAgICAgICAgICAgICAgICAgICAgZiJTRUxFQ1QgZmluZ2VycHJpbnQsIHB1Ymxpc2hfZGF0ZSwgY29udGVudCwgZmllbGRzX2pzb24gRlJPTSBiaWRfZmluZ2VycHJpbnQgIgogICAgICAgICAgICAgICAgICAgIGYiV0hFUkUgZmluZ2VycHJpbnQgSU4gKHtwbGFjZWhvbGRlcnN9KSIsCiAgICAgICAgICAgICAgICAgICAgY2h1bmssCiAgICAgICAgICAgICAgICApLmZldGNoYWxsKCkKICAgICAgICAgICAgICAgIGZvciByIGluIHJvd3M6CiAgICAgICAgICAgICAgICAgICAgdHJ5OgogICAgICAgICAgICAgICAgICAgICAgICBmaWVsZHMgPSBqc29uLmxvYWRzKHJbImZpZWxkc19qc29uIl0gb3IgInt9Iikgb3Ige30KICAgICAgICAgICAgICAgICAgICBleGNlcHQgVmFsdWVFcnJvcjoKICAgICAgICAgICAgICAgICAgICAgICAgZmllbGRzID0ge30KICAgICAgICAgICAgICAgICAgICBvdXRbclsiZmluZ2VycHJpbnQiXV0gPSB7CiAgICAgICAgICAgICAgICAgICAgICAgICJwdWJsaXNoX2RhdGUiOiByWyJwdWJsaXNoX2RhdGUiXSBvciAiIiwKICAgICAgICAgICAgICAgICAgICAgICAgImNvbnRlbnQiOiByWyJjb250ZW50Il0gb3IgIiIsCiAgICAgICAgICAgICAgICAgICAgICAgICJmaWVsZHMiOiBmaWVsZHMgaWYgaXNpbnN0YW5jZShmaWVsZHMsIGRpY3QpIGVsc2Uge30sCiAgICAgICAgICAgICAgICAgICAgfQogICAgICAgIHJldHVybiBvdXQKCiAgICBkZWYgdXBjb21pbmdfZGVhZGxpbmVzKAogICAgICAgIHNlbGYsIHN0YXJ0OiAiZGF0ZSIsIGVuZDogImRhdGUiCiAgICApIC0+IGxpc3RbZGljdF06CiAgICAgICAgIiIi5Y+W5oiq5q2i5pel5pyf6JC95ZyoIFtzdGFydCwgZW5kXSDnmoTlj6/mj5DphpLlhazlkYrvvIjmjInmoIfpopjlrp7ml7bliKTpmLbmrrXvvIzml6flupPlt7LlrZjmiKrmraLlrZfmrrXnmoTnu5PmnpzlhazlkYrkuZ/mjpLpmaTvvInjgIIiIiIKICAgICAgICBpbXBvcnQganNvbgogICAgICAgIGZyb20gZGF0ZXRpbWUgaW1wb3J0IGRhdGUgYXMgX2RhdGUKCiAgICAgICAgZnJvbSBhcHAucGlwZWxpbmUuZmllbGRzIGltcG9ydCBpc19kZWFkbGluZV9yZW1pbmRhYmxlCgogICAgICAgIG91dDogbGlzdFtkaWN0XSA9IFtdCiAgICAgICAgd2l0aCBjbG9zaW5nKHNlbGYuX2Nvbm5lY3QoKSkgYXMgY29ubjoKICAgICAgICAgICAgcm93cyA9IGNvbm4uZXhlY3V0ZSgKICAgICAgICAgICAgICAgICJTRUxFQ1QgZmluZ2VycHJpbnQsIHRpdGxlLCB1cmwsIHNvdXJjZSwgcHVibGlzaF9kYXRlLCBmaWVsZHNfanNvbiAiCiAgICAgICAgICAgICAgICAiRlJPTSBiaWRfZmluZ2VycHJpbnQgV0hFUkUgZmllbGRzX2pzb24gSVMgTk9UIE5VTEwgQU5EIGZpZWxkc19qc29uIExJS0UgJyVcImRlYWRsaW5lXCIlJyIKICAgICAgICAgICAgKS5mZXRjaGFsbCgpCiAgICAgICAgZm9yIHIgaW4gcm93czoKICAgICAgICAgICAgaWYgbm90IGlzX2RlYWRsaW5lX3JlbWluZGFibGUoclsidGl0bGUiXSBvciAiIik6CiAgICAgICAgICAgICAgICBjb250aW51ZQogICAgICAgICAgICB0cnk6CiAgICAgICAgICAgICAgICBmaWVsZHMgPSBqc29uLmxvYWRzKHJbImZpZWxkc19qc29uIl0gb3IgInt9IikKICAgICAgICAgICAgZXhjZXB0IFZhbHVlRXJyb3I6CiAgICAgICAgICAgICAgICBjb250aW51ZQogICAgICAgICAgICByYXcgPSBzdHIoZmllbGRzLmdldCgiZGVhZGxpbmUiKSBvciAiIilbOjEwXQogICAgICAgICAgICB0cnk6CiAgICAgICAgICAgICAgICBkID0gX2RhdGUuZnJvbWlzb2Zvcm1hdChyYXcpCiAgICAgICAgICAgIGV4Y2VwdCBWYWx1ZUVycm9yOgogICAgICAgICAgICAgICAgY29udGludWUKICAgICAgICAgICAgaWYgc3RhcnQgPD0gZCA8PSBlbmQ6CiAgICAgICAgICAgICAgICBvdXQuYXBwZW5kKAogICAgICAgICAgICAgICAgICAgIHsKICAgICAgICAgICAgICAgICAgICAgICAgImZpbmdlcnByaW50IjogclsiZmluZ2VycHJpbnQiXSwKICAgICAgICAgICAgICAgICAgICAgICAgInRpdGxlIjogclsidGl0bGUiXSwKICAgICAgICAgICAgICAgICAgICAgICAgInVybCI6IHJbInVybCJdLAogICAgICAgICAgICAgICAgICAgICAgICAic291cmNlIjogclsic291cmNlIl0sCiAgICAgICAgICAgICAgICAgICAgICAgICJwdWJsaXNoX2RhdGUiOiByWyJwdWJsaXNoX2RhdGUiXSBvciAiIiwKICAgICAgICAgICAgICAgICAgICAgICAgImZpZWxkcyI6IGZpZWxkcywKICAgICAgICAgICAgICAgICAgICAgICAgImRlYWRsaW5lX2RhdGUiOiBkLAogICAgICAgICAgICAgICAgICAgIH0KICAgICAgICAgICAgICAgICkKICAgICAgICByZXR1cm4gb3V0CgogICAgZGVmIGNsYWltX3JlbWluZGVyKHNlbGYsIGZpbmdlcnByaW50OiBzdHIsIGRheXNfbGVmdDogaW50LCBzZW50X2RhdGU6IHN0ciwgY2hhbm5lbDogc3RyKSAtPiBib29sOgogICAgICAgICIiIuWQjOS4gOadoeWFrOWRiuOAgeWQjOS4gOaho+aPkOmGkuOAgeWQjOS4gOWkqeOAgeWQjOS4gOmAmumBk+WPquWPkeS4gOasoe+8iOmHjeWQr+S4jemHjeWPke+8ieOAgiIiIgogICAgICAgIHdpdGggY2xvc2luZyhzZWxmLl9jb25uZWN0KCkpIGFzIGNvbm4sIGNvbm46CiAgICAgICAgICAgIGN1ciA9IGNvbm4uZXhlY3V0ZSgKICAgICAgICAgICAgICAgICJJTlNFUlQgT1IgSUdOT1JFIElOVE8gZGVhZGxpbmVfcmVtaW5kZXJfbG9nIChmaW5nZXJwcmludCwgZGF5c19sZWZ0LCBzZW50X2RhdGUsIGNoYW5uZWwpICIKICAgICAgICAgICAgICAgICJWQUxVRVMgKD8sID8sID8sID8pIiwKICAgICAgICAgICAgICAgIChmaW5nZXJwcmludCwgZGF5c19sZWZ0LCBzZW50X2RhdGUsIGNoYW5uZWwpLAogICAgICAgICAgICApCiAgICAgICAgICAgIHJldHVybiBjdXIucm93Y291bnQgPT0gMQoKICAgIGRlZiBjbGVhcihzZWxmKSAtPiBpbnQ6CiAgICAgICAgIiIi5riF56m65oyH57q55bqT44CC5ryU56S64oCc6aaW5qyh5YWo6YePIHZzIOS6jOasoeWinumHj+KAneaXtueUqOOAgiIiIgogICAgICAgIHdpdGggY2xvc2luZyhzZWxmLl9jb25uZWN0KCkpIGFzIGNvbm4sIGNvbm46CiAgICAgICAgICAgIHRvdGFsID0gaW50KGNvbm4uZXhlY3V0ZSgiU0VMRUNUIENPVU5UKDEpIEZST00gYmlkX2ZpbmdlcnByaW50IikuZmV0Y2hvbmUoKVswXSkKICAgICAgICAgICAgY29ubi5leGVjdXRlKCJERUxFVEUgRlJPTSBiaWRfZmluZ2VycHJpbnQiKQogICAgICAgIHJldHVybiB0b3RhbAoKICAgICMgLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tIOWGhemDqAoKICAgIGRlZiBfY29ubmVjdChzZWxmKSAtPiBzcWxpdGUzLkNvbm5lY3Rpb246CiAgICAgICAgY29ubiA9IHNxbGl0ZTMuY29ubmVjdChzZWxmLl9wYXRoLCB0aW1lb3V0PTEwKQogICAgICAgIGNvbm4ucm93X2ZhY3RvcnkgPSBzcWxpdGUzLlJvdwogICAgICAgIHJldHVybiBjb25uCgogICAgZGVmIF9pbml0X3NjaGVtYShzZWxmKSAtPiBOb25lOgogICAgICAgICMgYHdpdGggY29ubmAg5Y+q566h5o+Q5LqkL+Wbnua7muOAgeS4jeWFs+i/nuaOpe+8m+WklumdouWGjeWllyBjbG9zaW5n77yM6ZW/6LeR6L+b56iL5omN5LiN5Lya5pSS5Y+l5p+ECiAgICAgICAgd2l0aCBjbG9zaW5nKHNlbGYuX2Nvbm5lY3QoKSkgYXMgY29ubiwgY29ubjoKICAgICAgICAgICAgY29ubi5leGVjdXRlc2NyaXB0KFNDSEVNQSkKICAgICAgICAgICAgaGF2ZSA9IHtyWyJuYW1lIl0gZm9yIHIgaW4gY29ubi5leGVjdXRlKCJQUkFHTUEgdGFibGVfaW5mbyhiaWRfZmluZ2VycHJpbnQpIil9CiAgICAgICAgICAgIGZvciBuYW1lLCBkZWNsIGluIF9BRERFRF9DT0xVTU5TOgogICAgICAgICAgICAgICAgaWYgbmFtZSBub3QgaW4gaGF2ZToKICAgICAgICAgICAgICAgICAgICBjb25uLmV4ZWN1dGUoZiJBTFRFUiBUQUJMRSBiaWRfZmluZ2VycHJpbnQgQUREIENPTFVNTiB7bmFtZX0ge2RlY2x9IikK
+"""指纹去重：SQLite 一张表，够用且零运维。
+
+赛题要的是“定时任务只推送增量”，所以这里的语义是：
+  - 见过的指纹 -> 不算新增，不进本次文档
+  - 第一次见的指纹 -> 入库并计入新增
+
+指纹库是**全局**的（不分查询、不分订阅）：同一条公告不论出现在哪次查询里，
+只会被计为新增一次。这是单用户工具的免打扰设计，README 有写明。
+"""
+
+from __future__ import annotations
+
+import sqlite3
+from contextlib import closing
+from datetime import datetime
+from app.common.tz import DEFAULT_TZ, now_in
+from pathlib import Path
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS bid_fingerprint (
+    fingerprint TEXT PRIMARY KEY,
+    title       TEXT,
+    url         TEXT,
+    source      TEXT,
+    first_seen  TEXT
+);
+CREATE TABLE IF NOT EXISTS deadline_reminder_log (
+    fingerprint TEXT NOT NULL,
+    days_left   INTEGER NOT NULL,
+    sent_date   TEXT NOT NULL,
+    channel     TEXT NOT NULL,
+    PRIMARY KEY (fingerprint, days_left, sent_date, channel)
+);
+"""
+
+# 老库补列：存最近一次抓到的正文与关键字段，供截止提醒跨轮读取
+_ADDED_COLUMNS = (
+    ("publish_date", "TEXT"),
+    ("content", "TEXT"),
+    ("fields_json", "TEXT"),
+)
+
+
+class SqliteFingerprintStore:
+    def __init__(self, db_path: Path, tz: str = DEFAULT_TZ) -> None:
+        db_path.parent.mkdir(parents=True, exist_ok=True)
+        self._path = str(db_path)
+        self._tz = tz
+        self._init_schema()
+
+    def add(self, fp: str, title: str, url: str, source: str) -> bool:
+        """判新与入库一步完成，返回「是否为新增」。
+
+        靠 INSERT OR IGNORE 的 rowcount 判新：判与写在同一条语句里，SQLite 的写锁保证
+        两个并发 run（定时 + 手动）同时遇到同一指纹时只有一边得到 1。
+        原先「先 SELECT 再 INSERT」走两次独立连接，中间的窗口可被并发插队——
+        两边都判新，重复出文档、重复推送。
+        """
+        with closing(self._connect()) as conn, conn:
+            cur = conn.execute(
+                "INSERT OR IGNORE INTO bid_fingerprint (fingerprint, title, url, source, first_seen) "
+                "VALUES (?, ?, ?, ?, ?)",
+                (fp, title, url, source, now_in(self._tz).isoformat(timespec="seconds")),
+            )
+            return cur.rowcount == 1
+
+    def count(self) -> int:
+        with closing(self._connect()) as conn:
+            cur = conn.execute("SELECT COUNT(1) FROM bid_fingerprint")
+            return int(cur.fetchone()[0])
+
+    def update_meta(
+        self,
+        fingerprint: str,
+        publish_date: str,
+        content: str,
+        fields: dict[str, str],
+    ) -> None:
+        """正文补抓与字段抽取完成后回填，供截止提醒跨轮读取。"""
+        import json
+
+        with closing(self._connect()) as conn, conn:
+            conn.execute(
+                "UPDATE bid_fingerprint SET publish_date = ?, content = ?, fields_json = ? "
+                "WHERE fingerprint = ?",
+                (publish_date or "", content or "", json.dumps(fields or {}, ensure_ascii=False), fingerprint),
+            )
+
+    def get_meta_many(self, fingerprints: list[str]) -> dict[str, dict]:
+        """批量读取已落库的元数据，供非新增条目判断哪些字段空缺需回填。"""
+        import json
+
+        out: dict[str, dict] = {}
+        if not fingerprints:
+            return out
+        with closing(self._connect()) as conn:
+            for i in range(0, len(fingerprints), 500):
+                chunk = fingerprints[i : i + 500]
+                placeholders = ",".join("?" for _ in chunk)
+                rows = conn.execute(
+                    f"SELECT fingerprint, publish_date, content, fields_json FROM bid_fingerprint "
+                    f"WHERE fingerprint IN ({placeholders})",
+                    chunk,
+                ).fetchall()
+                for r in rows:
+                    try:
+                        fields = json.loads(r["fields_json"] or "{}") or {}
+                    except ValueError:
+                        fields = {}
+                    out[r["fingerprint"]] = {
+                        "publish_date": r["publish_date"] or "",
+                        "content": r["content"] or "",
+                        "fields": fields if isinstance(fields, dict) else {},
+                    }
+        return out
+
+    def upcoming_deadlines(
+        self, start: "date", end: "date"
+    ) -> list[dict]:
+        """取截止日期落在 [start, end] 的可提醒公告（按标题实时判阶段，旧库已存截止字段的结果公告也排除）。"""
+        import json
+        from datetime import date as _date
+
+        from app.pipeline.fields import is_deadline_remindable
+
+        out: list[dict] = []
+        with closing(self._connect()) as conn:
+            rows = conn.execute(
+                "SELECT fingerprint, title, url, source, publish_date, fields_json "
+                "FROM bid_fingerprint WHERE fields_json IS NOT NULL AND fields_json LIKE '%\"deadline\"%'"
+            ).fetchall()
+        for r in rows:
+            if not is_deadline_remindable(r["title"] or ""):
+                continue
+            try:
+                fields = json.loads(r["fields_json"] or "{}")
+            except ValueError:
+                continue
+            raw = str(fields.get("deadline") or "")[:10]
+            try:
+                d = _date.fromisoformat(raw)
+            except ValueError:
+                continue
+            if start <= d <= end:
+                out.append(
+                    {
+                        "fingerprint": r["fingerprint"],
+                        "title": r["title"],
+                        "url": r["url"],
+                        "source": r["source"],
+                        "publish_date": r["publish_date"] or "",
+                        "fields": fields,
+                        "deadline_date": d,
+                    }
+                )
+        return out
+
+    def claim_reminder(self, fingerprint: str, days_left: int, sent_date: str, channel: str) -> bool:
+        """同一条公告、同一档提醒、同一天、同一通道只发一次（重启不重发）。"""
+        with closing(self._connect()) as conn, conn:
+            cur = conn.execute(
+                "INSERT OR IGNORE INTO deadline_reminder_log (fingerprint, days_left, sent_date, channel) "
+                "VALUES (?, ?, ?, ?)",
+                (fingerprint, days_left, sent_date, channel),
+            )
+            return cur.rowcount == 1
+
+    def clear(self) -> int:
+        """清空指纹库。演示“首次全量 vs 二次增量”时用。"""
+        with closing(self._connect()) as conn, conn:
+            total = int(conn.execute("SELECT COUNT(1) FROM bid_fingerprint").fetchone()[0])
+            conn.execute("DELETE FROM bid_fingerprint")
+        return total
+
+    # ------------------------------------------------------ 内部
+
+    def _connect(self) -> sqlite3.Connection:
+        conn = sqlite3.connect(self._path, timeout=10)
+        conn.row_factory = sqlite3.Row
+        return conn
+
+    def _init_schema(self) -> None:
+        # `with conn` 只管提交/回滚、不关连接；外面再套 closing，长跑进程才不会攒句柄
+        with closing(self._connect()) as conn, conn:
+            conn.executescript(SCHEMA)
+            have = {r["name"] for r in conn.execute("PRAGMA table_info(bid_fingerprint)")}
+            for name, decl in _ADDED_COLUMNS:
+                if name not in have:
+                    conn.execute(f"ALTER TABLE bid_fingerprint ADD COLUMN {name} {decl}")
