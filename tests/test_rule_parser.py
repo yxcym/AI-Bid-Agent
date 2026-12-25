@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from app.common.tz import today_in
+
 from datetime import date, timedelta
 
 from app.config import SiteConfig
@@ -66,13 +68,13 @@ def test_parse_standard_query():
     assert intent.keyword == "充电桩"
     assert intent.region == "合肥"
     assert intent.cron is None
-    assert intent.start_date == _shift_months(date.today(), -3)
-    assert intent.end_date == date.today()
+    assert intent.start_date == _shift_months(today_in(), -3)
+    assert intent.end_date == today_in()
 
 
 def test_parse_last_month():
     intent = _p().parse("上个月的合肥服务器采购", [_site()])
-    today = date.today()
+    today = today_in()
     last_prev_end = today.replace(day=1) - timedelta(days=1)
     assert intent.start_date == last_prev_end.replace(day=1)
     assert intent.end_date == last_prev_end
@@ -99,7 +101,7 @@ def test_parse_no_site_mention_passes_all_through():
 
 def test_parse_relative_date_days():
     intent = _p().parse("最近7天的合肥充电桩", [_site()])
-    assert intent.start_date == date.today() - timedelta(days=7)
+    assert intent.start_date == today_in() - timedelta(days=7)
     assert intent.time_range_text == "最近7天"
 
 

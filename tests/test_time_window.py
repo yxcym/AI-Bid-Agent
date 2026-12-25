@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+from app.common.tz import today_in
+
 import logging
 from datetime import date, timedelta
 
@@ -46,7 +48,7 @@ def test_缺日期时兜底九十天且不动原有占位符() -> None:
     """
     intent = ParsedIntent(raw_query="充电桩", keyword="充电桩")
     fmap = HttpCrawlerClient._format_map(_site(), intent, 1)
-    today = date.today()
+    today = today_in()
     assert fmap["start_date"] == ""
     assert fmap["end_date"] == ""
     assert fmap["start_date_colon"] == (today - timedelta(days=90)).strftime("%Y:%m:%d")
@@ -57,7 +59,7 @@ def test_只缺结束日时补今天() -> None:
     intent = ParsedIntent(raw_query="充电桩", keyword="充电桩", start_date=date(2026, 11, 1))
     fmap = HttpCrawlerClient._format_map(_site(), intent, 1)
     assert fmap["start_date_colon"] == "2026:11:01"
-    assert fmap["end_date_colon"] == date.today().strftime("%Y:%m:%d")
+    assert fmap["end_date_colon"] == today_in().strftime("%Y:%m:%d")
 
 
 def test_列表页日期原文归一化() -> None:
@@ -78,16 +80,16 @@ def test_未指定时间时也按兜底窗口判断截断() -> None:
 
     intent = ParsedIntent(raw_query="充电桩", keyword="充电桩")
     window = _window_start(intent)
-    assert window == date.today() - timedelta(days=DEFAULT_WINDOW_DAYS)
+    assert window == today_in() - timedelta(days=DEFAULT_WINDOW_DAYS)
 
-    oldest = (date.today() - timedelta(days=6)).isoformat()
+    oldest = (today_in() - timedelta(days=6)).isoformat()
     assert _should_warn_clipped(20, 20, oldest, window)
 
 
 def test_窗口已铺满到起点或没撞上限则不提醒() -> None:
     from app.pipeline.service import _should_warn_clipped, _window_start
 
-    today = date.today()
+    today = today_in()
     window = _window_start(ParsedIntent(raw_query="充电桩", keyword="充电桩"))
     # 最老一条正好压在窗口起点：窗内已被覆盖完，不该报截断
     assert not _should_warn_clipped(20, 20, window.isoformat(), window)

@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+from app.common.tz import today_in
+
 from datetime import date, timedelta
 from types import SimpleNamespace
 
@@ -214,7 +216,7 @@ def test_无时间范围的截断也要提示(tmp_path):
                     source_name="演示站",
                     title=f"标题{i}",
                     url=f"https://a.com/{i}",
-                    publish_date=(date.today() - timedelta(days=i)).isoformat(),
+                    publish_date=(today_in() - timedelta(days=i)).isoformat(),
                     content="摘要",
                 )
                 for i in range(20)
@@ -224,7 +226,7 @@ def test_无时间范围的截断也要提示(tmp_path):
     out = svc.run("储能 电站 招标", write_doc=False, allow_schedule=False)
     note = " ".join(out.notes)
     assert "已取满单站上限 20 条" in note
-    assert (date.today() - timedelta(days=DEFAULT_WINDOW_DAYS)).isoformat() in note
+    assert (today_in() - timedelta(days=DEFAULT_WINDOW_DAYS)).isoformat() in note
 
 
 def test_规则与LLM对没写时间的问句给同一个窗口() -> None:
@@ -232,7 +234,7 @@ def test_规则与LLM对没写时间的问句给同一个窗口() -> None:
     from app.intent.rule_parser import RuleIntentParser
 
     rule_intent = RuleIntentParser().parse("充电桩 招标", [_site()])
-    assert rule_intent.start_date == date.today() - timedelta(days=DEFAULT_WINDOW_DAYS)
+    assert rule_intent.start_date == today_in() - timedelta(days=DEFAULT_WINDOW_DAYS)
 
 
 # ---------------------------------------------------------------- 并发：同一时间只跑一轮

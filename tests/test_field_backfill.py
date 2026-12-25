@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from app.common.tz import today_in
+
 import hashlib
 from datetime import date, timedelta
 
@@ -99,7 +101,7 @@ def test_non_fresh_tender_different_deadline_does_not_overwrite(tmp_path) -> Non
 
 def test_upcoming_deadlines_excludes_stale_result_rows_in_legacy_db(tmp_path) -> None:
     store = SqliteFingerprintStore(tmp_path / "t.db")
-    future = (date.today() + timedelta(days=3)).isoformat()
+    future = (today_in() + timedelta(days=3)).isoformat()
     # 模拟 v1.6.0 老库：标题是中标结果/终止公告，但 fields_json 已存了 deadline
     for fp, title in (
         ("fp_res", "某项目中标结果公告"),
@@ -111,5 +113,5 @@ def test_upcoming_deadlines_excludes_stale_result_rows_in_legacy_db(tmp_path) ->
         store.add(fp, title, f"https://example.com/{fp}.html", "测试源")
         store.update_meta(fp, "2026-12-20", "正文", {"deadline": future})
 
-    rows = store.upcoming_deadlines(date.today(), date.today() + timedelta(days=7))
+    rows = store.upcoming_deadlines(today_in(), today_in() + timedelta(days=7))
     assert [r["fingerprint"] for r in rows] == ["fp_ok"]

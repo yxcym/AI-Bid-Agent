@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from app.common.tz import today_in
+
 import json
 from datetime import date
 
@@ -79,7 +81,7 @@ def test_llm_parse_builds_intent():
 def test_llm_prompt_contains_today_and_sites():
     p = LlmIntentParser(LlmSection(api_key="k"))
     prompt = p._system_prompt([_site()])
-    assert date.today().isoformat() in prompt      # 今天日期必须注入，否则相对时间算错
+    assert today_in().isoformat() in prompt      # 今天日期必须注入，否则相对时间算错
     assert "hefei_cg" in prompt                    # 站点清单必须注入
 
 
