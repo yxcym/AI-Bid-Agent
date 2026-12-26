@@ -1,6 +1,15 @@
 /** 薄 API 层：统一解包 {success, message, data}，非 2xx 或 success=false 一律抛错。 */
 
-import type { FileItem, Health, HistoryDaily, HistoryRecent, Job, ParsedIntent, PipelineResult, ReminderPreview } from './types'
+import type {
+  FileItem,
+  Health,
+  HistoryDaily,
+  HistoryPage,
+  Job,
+  ParsedIntent,
+  PipelineResult,
+  ReminderPreview,
+} from './types'
 
 /** 推送测试返回结构：多渠道聚合，sent/errors 各自成列 */
 export interface PushTestResult {
@@ -70,9 +79,20 @@ export const api = {
 
   testReminder: () => post<{ sent: string[]; errors: string[] }>('/api/reminders/test', {}),
 
-  historyRecent: (limit = 12) => request<HistoryRecent[]>(`/api/history/recent?limit=${limit}`),
+  /** S10：最近运行一页，支持搜索原话/关键词、按状态过滤、翻页 */
+  historyRecent: (params: { limit?: number; offset?: number; q?: string; status?: string } = {}) => {
+    const search = new URLSearchParams()
+    search.set('limit', String(params.limit ?? 12))
+    if (params.offset) search.set('offset', String(params.offset))
+    if (params.q?.trim()) search.set('q', params.q.trim())
+    if (params.status) search.set('status', params.status)
+    return request<HistoryPage>(`/api/history/recent?${search.toString()}`)
+  },
 
   historyResult: (id: number) => request<PipelineResult>(`/api/history/recent/${id}`),
+
+  /** S10：照快照重新导出一份 Word（不抓站、不改指纹、不推送） */
+  exportHistory: (id: number) => post<{ doc_path: string }>(`/api/history/recent/${id}/export`, {}),
 
   files: () => request<FileItem[]>('/api/files'),
 

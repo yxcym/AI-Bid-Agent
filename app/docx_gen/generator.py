@@ -21,7 +21,7 @@ from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.opc.constants import RELATIONSHIP_TYPE as RT
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
-from docx.shared import Pt, RGBColor
+from docx.shared import Cm, Pt, RGBColor
 
 from app.config import AppConfig
 from app.models import Notice, ParsedIntent
@@ -32,6 +32,11 @@ _ILLEGAL_FILENAME = re.compile(r'[\\/:*?"<>|\s]+')
 _LINK_COLOR = RGBColor(0x1F, 0x4E, 0x79)
 _GREY = RGBColor(0x59, 0x59, 0x59)
 _BLACK = RGBColor(0x00, 0x00, 0x00)
+# 关键信息小表：标签列浅底纹 + 值列白底，转发出去比一长串分号文本好读
+_KEY_LABEL_WIDTH = Cm(2.6)
+_KEY_VALUE_WIDTH = Cm(13.4)
+_KEY_LABEL_SHADE = "F2F4F7"
+_TABLE_BORDER_COLOR = "D0D7DE"
 
 
 class WordDocGenerator:
@@ -155,8 +160,13 @@ class WordDocGenerator:
         self._add_divider(doc)
 
     def _add_summary(self, doc: Document, summary: dict) -> None:
-        """重点速览页：模型只给judgement，标题/链接由代码回填（防编造）。"""
-        head = doc.add_heading("重点速览", level=1)
+        """重点速览页：模型只给judgement，标题/链接由代码回填（防编造）。
+
+        S11：没有模型（未配 key 或被关掉）或模型失败时，这一页由规则按字段完整度整理，
+        标题与页脚都明示「规则整理」，只列预算/截止/采购人等原文事实，不写模型式理由与风险。
+        """
+        is_rule = (summary.get("mode") or "model") == "rule"
+        head = doc.add_heading("重点速览（规则整理）" if is_rule else "重点速览", level=1)
         self._style_run(head.runs[0], size=13, bold=True)
         head.paragraph_format.space_before = Pt(4)
         head.paragraph_format.space_after = Pt(4)
@@ -174,6 +184,12 @@ class WordDocGenerator:
             title_run = title_p.add_run(f"{pick.get('index')}. {pick.get('title', '')}")
             self._style_run(title_run, size=11, bold=True)
 
+            if is_rule:
+                key_p = doc.add_paragraph()
+                key_run = key_p.add_run(f"关键字段：{pick.get('fields_brief') or '—'}")
+                self._style_run(key_run, size=10.5, color=_GREY)
+                continue
+
             why_p = doc.add_paragraph()
             why_run = why_p.add_run(f"为什么值得看：{pick.get('why') or '—'}")
             self._style_run(why_run, size=10.5)
@@ -184,8 +200,13 @@ class WordDocGenerator:
 
         note = doc.add_paragraph()
         note_run = note.add_run(
-            f"本页由模型（{summary.get('model', '—')}）基于标题与正文节选生成，仅供参考；"
+            "本页由规则按字段完整度整理（未使用模型），不含模型判断与风险提示；"
             "事实与原文以下方逐条列表为准。"
+            if is_rule
+            else (
+                f"本页由模型（{summary.get('model', '—')}）基于标题与正文节选生成，仅供参考；"
+                "事实与原文以下方逐条列表为准。"
+            )
         )
         self._style_run(note_run, size=8.5, color=_GREY)
         note.paragraph_format.space_before = Pt(8)
@@ -209,7 +230,7 @@ class WordDocGenerator:
             meta_run = meta.add_run(f"来源：{s['source_name']}　发布日期：{s['date'] or '未标注'}")
             self._style_run(meta_run, size=9, color=_GREY)
             meta.paragraph_format.space_after = Pt(3)
-            self._add_fields_line(doc, s.get("fields") or {})
+            self._add_fields_table(doc, s.get("fields") or {})
             body = doc.add_paragraph()
             body.paragraph_format.first_line_indent = Pt(21)
             body_run = body.add_run(s["content"])
@@ -232,7 +253,7 @@ class WordDocGenerator:
             self._style_run(srun, size=10, bold=True)
             sp.paragraph_format.space_before = Pt(4)
             sp.paragraph_format.space_after = Pt(2)
-            self._add_fields_line(doc, s.get("fields") or {})
+            self._add_fields_table(doc, s.get("fields") or {})
             body = doc.add_paragraph()
             body.paragraph_format.first_line_indent = Pt(21)
             body_run = body.add_run(s["content"])
@@ -242,19 +263,65 @@ class WordDocGenerator:
             self._style_run(link_run, size=9, color=_GREY)
             self._add_hyperlink(link, s["url"], s["url"])
 
-    def _add_fields_line(self, doc: Document, fields: dict) -> None:
-        """把规则抽到的关键字段排在正文前；一个都没抽到就不占一行。"""
-        parts = []
+    def _add_fields_table(self, doc: Document, fields: dict) -> None:
+        """关键信息改成「标签 | 值」两列浅底纹小表（S12）。
+
+        只列本轮真正抽到值的字段——一个都没有就整张表不出现，不留空壳；
+        分标包预算这类长文本在值列内自动换行，比挤在一行分号文本里好读。
+        """
+        rows = []
         for key, label in FIELD_LABELS.items():
             value = str((fields or {}).get(key) or "").strip()
             if value:
-                parts.append(f"{label}：{value}")
-        if not parts:
+                rows.append((label, value))
+        if not rows:
             return
-        p = doc.add_paragraph()
-        run = p.add_run("关键信息：" + "　｜　".join(parts))
-        self._style_run(run, size=9, color=_GREY)
-        p.paragraph_format.space_after = Pt(4)
+
+        table = doc.add_table(rows=len(rows), cols=2)
+        table.style = "Table Grid"
+        table.autofit = False
+        self._style_table_borders(table)
+        for i, (label, value) in enumerate(rows):
+            label_cell, value_cell = table.rows[i].cells
+            label_cell.width = _KEY_LABEL_WIDTH
+            value_cell.width = _KEY_VALUE_WIDTH
+            self._shade_cell(label_cell, _KEY_LABEL_SHADE)
+            lp = label_cell.paragraphs[0]
+            lp.paragraph_format.line_spacing = 1.15
+            lrun = lp.add_run(label)
+            self._style_run(lrun, size=9, bold=True, color=_GREY)
+            vp = value_cell.paragraphs[0]
+            vp.paragraph_format.line_spacing = 1.15
+            vrun = vp.add_run(value)
+            self._style_run(vrun, size=9)
+
+        # 表后留一点空隙（4pt 字号的小空段），否则下一段正文会贴着表格底边
+        gap = doc.add_paragraph()
+        space_run = gap.add_run("")
+        self._style_run(space_run, size=4)
+        gap.paragraph_format.line_spacing = 1.0
+        gap.paragraph_format.space_after = Pt(2)
+
+    def _style_table_borders(self, table) -> None:
+        """默认表格线是纯黑，改成浅灰直线，跟正文观感一致。"""
+        tblPr = table._tbl.tblPr
+        borders = OxmlElement("w:tblBorders")
+        for edge in ("top", "left", "bottom", "right", "insideH", "insideV"):
+            el = OxmlElement(f"w:{edge}")
+            el.set(qn("w:val"), "single")
+            el.set(qn("w:sz"), "4")
+            el.set(qn("w:color"), _TABLE_BORDER_COLOR)
+            borders.append(el)
+        tblPr.append(borders)
+
+    def _shade_cell(self, cell, fill: str) -> None:
+        """给单元格加纯色底纹（w:shd）；python-docx 没有现成 API。"""
+        tcPr = cell._tc.get_or_add_tcPr()
+        shd = OxmlElement("w:shd")
+        shd.set(qn("w:val"), "clear")
+        shd.set(qn("w:color"), "auto")
+        shd.set(qn("w:fill"), fill)
+        tcPr.append(shd)
 
     def _add_divider(self, doc: Document) -> None:
         p = doc.add_paragraph()

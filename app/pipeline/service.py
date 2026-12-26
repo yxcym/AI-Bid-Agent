@@ -27,6 +27,7 @@ from app.pipeline.cleaner import RuleCleaner
 from app.pipeline.aggregate import group_notices
 from app.pipeline.fields import classify_stage, extract_fields, is_deadline_revision, merge_fields
 from app.pipeline.dedup import SqliteFingerprintStore
+from app.summary.summarizer import rule_summary
 from app.schedule.scheduler import TaskScheduler
 
 log = logging.getLogger(__name__)
@@ -539,11 +540,27 @@ class PipelineService:
         finally:
             PipelineService._run_lock.release()
 
+    def regenerate_from_snapshot(self, snapshot: dict) -> str:
+        """S10：用历史快照重新导出一份 Word，供原文文件被清理/换机后补一份。
+
+        只读快照重建，不抓站、不碰指纹、不推送、不写历史记录——
+        重新导出是「照着存档再抄一份」，不能反过来改变任何运行状态。
+        """
+        notices = _notices_from_snapshot(snapshot)
+        if not notices:
+            raise BizException("这一轮没有可导出的公告条目（快照为空）", status_code=404)
+        intent = _intent_from_snapshot(snapshot.get("intent") or {})
+        try:
+            path = self._docgen.generate(intent, notices, snapshot.get("summary"))
+        except Exception as exc:
+            log.exception("历史快照重新导出失败")
+            raise BizException(f"重新导出 Word 失败：{type(exc).__name__}: {exc}") from exc
+        return _display_path(path)
+
     def _site_code_for(self, url: str, source_name: str) -> str:
         for s in self._config.enabled_sites():
             if source_name and s.name == source_name:
                 return s.code
-        for s in self._config.enabled_sites():
             if s.base_url and url.startswith(s.base_url.rstrip("/")):
                 return s.code
         return ""
@@ -625,17 +642,23 @@ class PipelineService:
         return changes
 
     def _summarize(self, intent: ParsedIntent, fresh: list[Notice], result: PipelineResult) -> dict | None:
-        """摘要失败不阻断：模型/网络问题只进 warnings，文档照常出。"""
-        if self._summarizer is None or not self._summarizer.enabled():
-            # 摘要被主动关闭是配置选择，不是故障：不出文档告警，首跑引导条已经讲过怎么开
-            return None
-        try:
-            summary = self._summarizer.summarize(intent, fresh)
-        except Exception as exc:
-            result.warnings.append(f"摘要未生成：{exc}")
-            return None
-        result.summary = summary
-        return summary
+        """摘要失败不阻断：模型/网络问题只进 warnings，文档照常出。
+
+        S11：模型未启用、被关掉或调用失败时，改用规则速览顶上（mode="rule"）。
+        没有 LLM key 的离线 exe 与演示评委也能看到「哪几条字段最全」，
+        而不是整片速览直接消失；规则速览只摆原文抽到的字段，不写模型式理由与风险。
+        """
+        if self._summarizer is not None and self._summarizer.enabled():
+            try:
+                summary = self._summarizer.summarize(intent, fresh)
+                result.summary = summary
+                return summary
+            except Exception as exc:
+                result.warnings.append(f"摘要未生成：{exc}（已改用规则速览）")
+        fallback = rule_summary(fresh)
+        if fallback is not None:
+            result.summary = fallback
+        return fallback
 
     def _pick_sites(self, intent: ParsedIntent) -> list[SiteConfig]:
         enabled = self._config.enabled_sites()
@@ -775,3 +798,28 @@ def _display_path(path: Path) -> str:
         return path.relative_to(BASE_DIR).as_posix()
     except ValueError:
         return path.name
+
+
+def _intent_from_snapshot(data: dict) -> ParsedIntent:
+    """从历史快照的 intent 字典还原解析结果；日期字符串转回 date，坏值当没填。"""
+    kw = {k: v for k, v in data.items() if k in ParsedIntent.__dataclass_fields__}
+    for key in ("start_date", "end_date"):
+        value = kw.get(key)
+        if isinstance(value, str):
+            try:
+                kw[key] = date.fromisoformat(value)
+            except ValueError:
+                kw[key] = None
+    kw.setdefault("raw_query", "")
+    return ParsedIntent(**kw)
+
+
+def _notices_from_snapshot(snapshot: dict) -> list[Notice]:
+    """从快照的 items 还原条目；缺标题或链接的脏数据直接跳过，不生成半截文档。"""
+    allowed = set(Notice.__dataclass_fields__)
+    out: list[Notice] = []
+    for raw in snapshot.get("items") or []:
+        if not isinstance(raw, dict) or not raw.get("title") or not raw.get("url"):
+            continue
+        out.append(Notice(**{k: v for k, v in raw.items() if k in allowed}))
+    return out

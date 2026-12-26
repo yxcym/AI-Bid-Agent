@@ -17,6 +17,7 @@ import socket
 from datetime import datetime
 from email.message import EmailMessage
 from email.utils import formataddr
+from html import escape
 from pathlib import Path
 
 from app.common.tz import now_in
@@ -54,6 +55,16 @@ _DOCX_MIME = (
     "application",
     "vnd.openxmlformats-officedocument.wordprocessingml.document",
 )
+
+# S12：邮件正文改成「项目 / 预算 / 投标截止 / 采购人」四列表，手机端扫一眼就能挑
+_DIGEST_FIELD_KEYS = ("budget", "deadline", "buyer")
+_CELL_STYLE = "padding:6px;border-bottom:1px solid #e5e9f0;vertical-align:top;font-size:13px"
+_TH_STYLE = "padding:6px;border-bottom:1px solid #d0d7de;text-align:left;font-weight:600;font-size:13px"
+
+
+def _cell_text(fields: dict[str, str] | None, key: str) -> str:
+    """表格单元格取值：抽不到的字段显示「—」，不显示空白（空白会被读成漏行）。"""
+    return str((fields or {}).get(key) or "").strip() or "—"
 
 
 class EmailPushError(Exception):
@@ -123,13 +134,17 @@ class EmailPusher:
             "",
         ]
         if summary:
-            lines.append("【重点速览·模型摘要】")
+            is_rule = (summary.get("mode") or "model") == "rule"
+            lines.append("【重点速览·规则整理（非模型生成）】" if is_rule else "【重点速览·模型摘要】")
             if summary.get("overview"):
                 lines.append(summary["overview"])
             for pick in summary.get("picks") or []:
                 lines.append(f"· {pick.get('title')}")
-                lines.append(f"  为什么值得看：{pick.get('why') or '—'}")
-                lines.append(f"  风险提示：{pick.get('risk') or '未见明显风险'}")
+                if is_rule:
+                    lines.append(f"  关键字段：{pick.get('fields_brief') or '—'}")
+                else:
+                    lines.append(f"  为什么值得看：{pick.get('why') or '—'}")
+                    lines.append(f"  风险提示：{pick.get('risk') or '未见明显风险'}")
             lines.append("")
         lines += [
             f"检索原话：{intent.raw_query}",
@@ -151,34 +166,66 @@ class EmailPusher:
         return "\n".join(lines)
 
     def _digest_html(self, intent: ParsedIntent, fresh: list[Notice], summary: dict | None = None) -> str:
+        """HTML 正文：条目改成轻量四列表（项目/预算/投标截止/采购人），缺字段补「—」。
+
+        所有动态文本都过 html.escape：公告标题里带 < & 这类字符时，
+        不转义会把表格标签冲开、整封邮件变成一坨乱码。
+        """
         c = self._cfg
-        items = []
+        rows = []
         for n in fresh[: c.max_items_in_digest]:
-            date = n.publish_date or "—"
-            brief = brief_fields(n.fields)
-            items.append(
-                f"<li><a href=\"{n.url}\">{n.title}</a>"
-                f"<br><small style=\"color:#64748b\">{date} · {n.source_name}</small>"
-                + (f"<br><small style=\"color:#334155\">{brief}</small>" if brief else "")
-                + "</li>"
+            cells = "".join(
+                f'<td style="{_CELL_STYLE}">{escape(_cell_text(n.fields, key))}</td>'
+                for key in _DIGEST_FIELD_KEYS
             )
+            rows.append(
+                "<tr>"
+                f'<td style="{_CELL_STYLE}">'
+                f'<a href="{escape(n.url)}" style="color:#1f4e79;text-decoration:none">{escape(n.title)}</a>'
+                f'<br><small style="color:#94a3b8">{escape(n.publish_date or "—")} · {escape(n.source_name)}</small>'
+                "</td>"
+                f"{cells}"
+                "</tr>"
+            )
+        head_cells = (
+            f'<th style="{_TH_STYLE}">项目</th>'
+            f'<th style="{_TH_STYLE}">预算</th>'
+            f'<th style="{_TH_STYLE}">投标截止</th>'
+            f'<th style="{_TH_STYLE}">采购人</th>'
+        )
+        table = (
+            '<table style="width:100%;border-collapse:collapse;margin:12px 0;font-size:13px">'
+            f'<thead><tr style="background:#f4f7fb">{head_cells}</tr></thead>'
+            f"<tbody>{''.join(rows)}</tbody>"
+            "</table>"
+        )
 
         brief = ""
         if summary:
-            picks_html = "".join(
-                "<li style=\"margin-bottom:10px\">"
-                f"<a href=\"{p.get('url')}\"><b>{p.get('title')}</b></a><br>"
-                f"<small><span style=\"color:#1f4e79\">为什么值得看：</span>{p.get('why') or '—'}</small><br>"
-                f"<small><span style=\"color:#b45309\">风险提示：</span>{p.get('risk') or '未见明显风险'}</small>"
-                "</li>"
-                for p in summary.get("picks") or []
-            )
+            is_rule = (summary.get("mode") or "model") == "rule"
+            picks_html = ""
+            for p in summary.get("picks") or []:
+                detail = (
+                    f"关键字段：{escape(p.get('fields_brief') or '—')}"
+                    if is_rule
+                    else (
+                        f'<span style="color:#1f4e79">为什么值得看：</span>{escape(p.get("why") or "—")}<br>'
+                        f'<span style="color:#b45309">风险提示：</span>{escape(p.get("risk") or "未见明显风险")}'
+                    )
+                )
+                picks_html += (
+                    '<li style="margin-bottom:10px">'
+                    f'<a href="{escape(p.get("url") or "")}"><b>{escape(p.get("title") or "")}</b></a><br>'
+                    f"<small>{detail}</small>"
+                    "</li>"
+                )
+            head_text = "重点速览（规则整理，非模型生成）" if is_rule else "重点速览（模型摘要）"
             brief = (
-                "<div style=\"background:#f4f7fb;border-left:3px solid #1f4e79;"
-                "padding:12px 16px;margin:16px 0\">"
-                "<h3 style=\"margin:0 0 8px 0;font-size:15px\">重点速览（模型摘要）</h3>"
-                f"<p style=\"margin:0 0 10px 0;color:#334155\">{summary.get('overview') or ''}</p>"
-                f"<ul style=\"margin:0;padding-left:18px\">{picks_html}</ul>"
+                '<div style="background:#f4f7fb;border-left:3px solid #1f4e79;'
+                'padding:12px 16px;margin:16px 0">'
+                f'<h3 style="margin:0 0 8px 0;font-size:15px">{head_text}</h3>'
+                f'<p style="margin:0 0 10px 0;color:#334155">{escape(summary.get("overview") or "")}</p>'
+                f'<ul style="margin:0;padding-left:18px">{picks_html}</ul>'
                 "</div>"
             )
 
@@ -187,11 +234,11 @@ class EmailPusher:
             "max-width:640px;margin:0 auto;color:#1c2733\">"
             "<h2 style=\"border-bottom:2px solid #1f4e79;padding-bottom:8px\">AI-Bid-Agent 招标信息推送</h2>"
             f"{brief}"
-            f"<p>检索原话：<b>{intent.raw_query}</b></p>"
-            f"<p>关键词 <b>{intent.keyword or '—'}</b>　区域 <b>{intent.region or '不限'}</b>"
-            f"　时间 <b>{intent.time_range_text or '不限'}</b>"
+            f"<p>检索原话：<b>{escape(intent.raw_query)}</b></p>"
+            f"<p>关键词 <b>{escape(intent.keyword or '—')}</b>　区域 <b>{escape(intent.region or '不限')}</b>"
+            f"　时间 <b>{escape(intent.time_range_text or '不限')}</b>"
             f"　本轮新增 <b style=\"color:#1a7f37\">{len(fresh)}</b> 条（完整明细见附件 Word）</p>"
-            f"<ol>{''.join(items)}</ol>"
+            f"{table}"
             "<p style=\"color:#94a3b8;font-size:12px\">增量推送：本轮无新增时不会有这封邮件。</p>"
             "</div>"
         )

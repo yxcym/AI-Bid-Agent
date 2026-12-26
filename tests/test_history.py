@@ -18,7 +18,7 @@ def test_record_and_recent(tmp_path) -> None:
     h = _store(tmp_path)
     h.record("查询A", "充电桩", "合肥", fetched=8, fresh=3, deduplicated=5, has_doc=True, parser="hybrid", warnings=0)
     h.record("查询B", "服务器", None, fetched=10, fresh=0, deduplicated=10, has_doc=False, parser="rule", warnings=1)
-    rows = h.recent(limit=10)
+    rows = h.recent(limit=10)["items"]
     assert len(rows) == 2
     assert rows[0]["query"] == "查询B"  # 倒序
     assert rows[1]["fresh"] == 3

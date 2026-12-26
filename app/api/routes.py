@@ -83,7 +83,13 @@ def health(request: Request) -> dict:
         "demo_mode": cfg.app.demo_mode,
         "parser": ctx.parser.name,
         "sites": [
-            {"code": s.code, "name": s.name, "enabled": s.enabled, "needs_login": s.needs_login}
+            {
+                "code": s.code,
+                "name": s.name,
+                "enabled": s.enabled,
+                "needs_login": s.needs_login,
+                "placeholder": s.placeholder,
+            }
             for s in cfg.crawler.sites
         ],
         "fingerprints": ctx.dedup.count(),
@@ -170,20 +176,58 @@ def history_daily(request: Request, days: int = 14) -> dict:
 
 
 @router.get("/history/recent")
-def history_recent(request: Request, limit: int = 20) -> dict:
-    """最近几轮流水线的原始记录（含是否有可回看的结果快照）。"""
+def history_recent(
+    request: Request,
+    limit: int = 20,
+    offset: int = 0,
+    q: str | None = None,
+    status: str | None = None,
+) -> dict:
+    """最近几轮流水线的原始记录（含是否有可回看的结果快照）。
+
+    S10：支持按原话/关键词/区域搜索、按状态过滤、翻页，并回总条数。
+    """
     ctx = _ctx(request)
-    return {"success": True, "data": ctx.history.recent(limit=limit)}
+    return {
+        "success": True,
+        "data": ctx.history.recent(limit=limit, offset=offset, q=q, status=status),
+    }
 
 
 @router.get("/history/recent/{run_id}")
 def history_result(run_id: int, request: Request) -> dict:
-    """取回某一轮运行的完整结果快照，供页面重新渲染结果卡。"""
+    """取回某一轮运行的完整结果快照，供页面重新渲染结果卡。
+
+    D6：顺手回一个 doc_exists——原始 Word 可能被清理或换了机器，
+    前端据此把下载入口置灰并给「重新导出」，别让人点了才发现 404。
+    """
     ctx = _ctx(request)
     snapshot = ctx.history.get_result(run_id)
     if snapshot is None:
         raise BizException(f"第 {run_id} 轮没有可回看的结果快照（可能已超过保留上限）", status_code=404)
+    snapshot["doc_exists"] = _doc_exists(ctx, snapshot.get("doc_path"))
     return {"success": True, "data": snapshot}
+
+
+@router.post("/history/recent/{run_id}/export")
+def history_export(run_id: int, request: Request) -> dict:
+    """S10：照着历史快照重新导出一份 Word（不抓站、不改指纹、不推送）。"""
+    ctx = _ctx(request)
+    snapshot = ctx.history.get_result(run_id)
+    if snapshot is None:
+        raise BizException(f"第 {run_id} 轮没有可回看的结果快照（可能已超过保留上限）", status_code=404)
+    doc_path = ctx.pipeline.regenerate_from_snapshot(snapshot)
+    return {"success": True, "message": "已按快照重新导出 Word", "data": {"doc_path": doc_path}}
+
+
+def _doc_exists(ctx, doc_path: str | None) -> bool:
+    """快照记录的 Word 是否还在产物目录里。只认文件名，路径穿越与自定义输出目录都能对上。"""
+    if not doc_path:
+        return False
+    try:
+        return (ctx.config.output_path() / Path(doc_path).name).exists()
+    except OSError:
+        return False
 
 
 # ---------------------------------------------------------------- 推送

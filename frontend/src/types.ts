@@ -35,15 +35,20 @@ export interface SummaryPick {
   url: string
   source_name: string
   publish_date: string
-  why: string
-  risk: string
+  /** 规则速览（mode="rule"）没有这两项，改用 fields_brief */
+  why?: string
+  risk?: string
+  /** S11：规则速览每条的「预算 120万元」这类字段短句 */
+  fields_brief?: string
 }
 
-/** 模型摘要：未启用/失败/无新增时为 null */
+/** 摘要结果：S11 起 mode=rule 表示未使用模型、只按字段完整度整理 */
 export interface SummaryResult {
+  /** model = 大模型生成；rule = 规则整理（无 key / 模型失败时兜底） */
+  mode?: 'model' | 'rule'
   overview: string
   picks: SummaryPick[]
-  model: string
+  model: string | null
   items_considered: number
   items_total: number
   truncated: boolean
@@ -105,6 +110,8 @@ export interface PipelineResult {
   filtered?: number
   detail_fetched: number
   doc_path: string | null
+  /** D6：仅历史回看返回——快照记录的 Word 是否还在产物目录里 */
+  doc_exists?: boolean
   scheduled_job: string | null
   items: Notice[]
   /** 按项目归并后的展示视图；items 仍按条计，去重与推送口径不变 */
@@ -122,6 +129,8 @@ export interface SiteInfo {
   name: string
   enabled: boolean
   needs_login: boolean
+  /** S2：占位站（配了但没真接入的示例站点），与「默认停用」区分 */
+  placeholder?: boolean
 }
 
 export interface PushStatus {
@@ -239,6 +248,14 @@ export interface HistoryRecent {
   status: string | null
   error: string | null
   has_result: number
+}
+
+/** S10：最近运行一页（带总数与翻页参数） */
+export interface HistoryPage {
+  items: HistoryRecent[]
+  total: number
+  limit: number
+  offset: number
 }
 
 export interface FileItem {

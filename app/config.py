@@ -67,6 +67,10 @@ class SiteConfig(BaseModel):
     # 列表页模板，支持 {keyword} {page} {start_date} {end_date} 占位
     list_url: str
     needs_login: bool = False
+    # S2：占位站——配了但没接通的示例站点（如 demo_login）。
+    # 它与「默认停用」（ggzy 之类暂停用的真实站点）不是一回事，
+    # health 里单列出来，前端才不会把占位当成「我们覆盖了但你没开」。
+    placeholder: bool = False
     # 渲染引擎：http = httpx 直连（快）；playwright = 无头 Chromium（过 WAF / JS 渲染站点）
     # playwright 仅支持 html 形态；exe 体积里不带浏览器，缺浏览器时降级为 notes（中性提示）
     engine: str = "http"

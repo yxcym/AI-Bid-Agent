@@ -36,6 +36,12 @@ _RATE_LIMIT_BACKOFF_SECONDS = 15.0
 
 _CONTENT_IN_PROMPT = 180  # 每条正文截断长度：给模型够用的信息，又不把 prompt 撑爆
 
+# S11：无 key / 模型失败时的「规则速览」。打分只看原文抽到的字段完整度，不做任何推断。
+MODE_MODEL = "model"
+MODE_RULE = "rule"
+RULE_MAX_PICKS = 5
+_RULE_SCORE_KEYS = ("deadline", "budget", "buyer", "method", "open_time")
+
 
 class SummaryError(Exception):
     """摘要不可用。消息面向用户，直接进 warnings。"""
@@ -198,6 +204,7 @@ class NoticeSummarizer:
             raise SummaryError("模型未给出可用摘要（既无总体判断也无有效条目）")
 
         return {
+            "mode": MODE_MODEL,
             "overview": overview,
             "picks": picks,
             "model": self.model,
@@ -205,6 +212,61 @@ class NoticeSummarizer:
             "items_total": total,
             "truncated": total > len(items),
         }
+
+
+def rule_summary(notices: list[Notice], max_picks: int = RULE_MAX_PICKS) -> dict | None:
+    """无模型时的规则速览（S11）：只把原文抽到的字段摆出来，不写理由也不评风险。
+
+    挑条规则：按字段完整度排序（截止 > 预算 > 采购人 > 采购方式 > 开标时间 各计 1 分），
+    同分保持原始顺序；一条字段都没抽到就等于没有可用信息，返回 None，界面不显示空卡。
+    输出结构与模型摘要一致（多一个 mode="rule" 和每条的 fields_brief），
+    下游 Word / 邮件 / 群消息 / 前端都按 mode 分支渲染，不会把规则整理冒充成模型判断。
+    """
+    if not notices:
+        return None
+
+    scored = []
+    for i, n in enumerate(notices, start=1):
+        fields = n.fields or {}
+        score = sum(1 for key in _RULE_SCORE_KEYS if str(fields.get(key) or "").strip())
+        if score:
+            scored.append((-score, i, n))
+    if not scored:
+        # 一条字段都没抽到：没有可摆的事实，宁可不出这张卡，也不给一张空表充数
+        return None
+    scored.sort()
+
+    picks: list[dict] = []
+    for neg_score, i, n in scored[:max_picks]:
+        picks.append(
+            {
+                "index": i,
+                "title": n.title,
+                "url": n.url,
+                "source_name": n.source_name,
+                "publish_date": n.publish_date,
+                "fields_brief": brief_fields(n.fields),
+            }
+        )
+
+    if not picks:
+        return None
+
+    with_deadline = sum(1 for n in notices if str((n.fields or {}).get("deadline") or "").strip())
+    with_budget = sum(1 for n in notices if str((n.fields or {}).get("budget") or "").strip())
+    overview = (
+        f"本轮新增 {len(notices)} 条，其中 {with_deadline} 条抽到投标截止、{with_budget} 条抽到预算。"
+        f"下面按字段完整度取前 {len(picks)} 条列关键字段；本页为规则整理，未经模型分析。"
+    )
+    return {
+        "mode": MODE_RULE,
+        "overview": overview,
+        "picks": picks,
+        "model": None,
+        "items_considered": len(notices),
+        "items_total": len(notices),
+        "truncated": False,
+    }
 
 
 def _extract_json(text: str) -> dict:

@@ -3,7 +3,19 @@ import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } 
 import echarts from './echarts'
 import type { EChartsType } from 'echarts/core'
 import { api } from './api'
-import type { FileItem, Health, HistoryDaily, HistoryRecent, Job, ParsedIntent, PipelineResult, ProjectGroup, ReminderPreview, StageItem } from './types'
+import type {
+  FileItem,
+  Health,
+  HistoryDaily,
+  HistoryRecent,
+  Job,
+  ParsedIntent,
+  PipelineResult,
+  ProjectGroup,
+  ReminderPreview,
+  SiteInfo,
+  StageItem,
+} from './types'
 
 const EXAMPLES = [
   '最近3个月的上海充电桩招标信息都有哪些，请汇总后每天9:00发送给我',
@@ -35,12 +47,17 @@ const result = ref<ParsedResult | null>(null)
 const tasks = ref<Job[]>([])
 const files = ref<FileItem[]>([])
 const recentRuns = ref<HistoryRecent[]>([])
+const recentTotal = ref(0)
+const recentOffset = ref(0)
+const RECENT_PAGE = 8
+const recentQ = ref('')
+const recentStatus = ref('')
 // 正在回看的历史轮次；null = 当前展示的是本轮刚跑出的结果
 const viewingRunId = ref<number | null>(null)
 const busyTask = ref<Record<string, string>>({})
 const writeDoc = ref(true)
 const schedule = ref(true)
-const loading = reactive({ parse: false, run: false, meta: false, push: false, replay: false })
+const loading = reactive({ parse: false, run: false, meta: false, push: false, replay: false, export: false })
 const error = ref('')
 // 报错条在输入卡正下方（不在卡内）。点完按钮视线常已落到下面的结果区，而失败时结果区不会出现，
 // 所以条一出现就把它带进视野；已经在视野内就不动，免得页面无故跳动
@@ -58,10 +75,25 @@ const pushOk = ref(false)
 
 type ParsedResult = PipelineResult
 
-const enabledSites = computed(() => health.value?.sites.filter((s) => s.enabled).length ?? 0)
-const enabledSiteNames = computed(
-  () => health.value?.sites.filter((s) => s.enabled).map((s) => s.name).join('、') ?? '',
+/** S11：规则速览（无 key / 模型失败兜底）与模型摘要的标签、字段、免责话术都不同，界面必须分得出来 */
+const summaryIsRule = computed(() => result.value?.summary?.mode === 'rule')
+
+// S2：顶栏口径是「已校准可用」——enabled 且不需要登录的站点。
+// 占位站（placeholder）与默认停用单列进 tooltip，免得把「这个没开」读成「覆盖得少」。
+const calibratedSites = computed(
+  () => health.value?.sites.filter((s) => s.enabled && !s.needs_login && !s.placeholder).length ?? 0,
 )
+const siteSummaryTitle = computed(() => {
+  const sites: SiteInfo[] = health.value?.sites ?? []
+  if (!sites.length) return ''
+  const label = (s: SiteInfo) =>
+    s.placeholder ? '占位未接入' : s.needs_login ? '需登录未接' : s.enabled ? '已校准可用' : '默认停用'
+  const grouped: Record<string, string[]> = {}
+  for (const s of sites) (grouped[label(s)] ||= []).push(s.name)
+  return Object.entries(grouped)
+    .map(([k, v]) => `${k}：${v.join('、')}`)
+    .join('\n')
+})
 
 // 上一轮跑成什么样：失败、跳过与「今天没有公告」不能长得一样。
 // 推送规则是「无新增就不发」，所以收件箱里分不出这三者，只能在这里说清楚。
@@ -633,12 +665,51 @@ async function refreshMeta() {
     tasks.value = await api.tasks()
     files.value = await api.files()
     trendData.value = await api.historyDaily()
-    recentRuns.value = await api.historyRecent(8)
+    await loadRecent(0)
     nextTick(renderTrend)
   } catch (e) {
     backendDown.value = true
   } finally {
     loading.meta = false
+  }
+}
+
+/** S10：最近运行按条件取页。搜索/筛选条件变了就回到第一页，避免停在空页上。 */
+async function loadRecent(offset: number) {
+  try {
+    const page = await api.historyRecent({
+      limit: RECENT_PAGE,
+      offset,
+      q: recentQ.value,
+      status: recentStatus.value,
+    })
+    recentRuns.value = page.items
+    recentTotal.value = page.total
+    recentOffset.value = page.offset
+  } catch (e) {
+    // 历史只是辅助面板，取不到不该把整个首页判成后端挂了
+    recentRuns.value = []
+    recentTotal.value = 0
+  }
+}
+
+watch([recentQ, recentStatus], () => {
+  loadRecent(0)
+})
+
+// D6：原文 Word 被清理或换了机器时照快照补一份（不抓站、不改指纹、不推送）
+async function reexportDoc(id: number | null) {
+  if (id == null) return
+  error.value = ''
+  loading.export = true
+  try {
+    const out = await api.exportHistory(id)
+    if (result.value) result.value = { ...result.value, doc_path: out.doc_path, doc_exists: true }
+    files.value = await api.files()
+  } catch (e) {
+    error.value = (e as Error).message
+  } finally {
+    loading.export = false
   }
 }
 
@@ -943,7 +1014,7 @@ function docUrl(path: string | null): string {
       </div>
     </div>
     <div class="settings" v-if="settingsOpen && health">
-      <span class="stat" :title="enabledSiteNames">站点 <b>{{ enabledSites }}</b>/{{ health.sites.length }}</span>
+      <span class="stat" :title="siteSummaryTitle">站点 <b>{{ calibratedSites }}</b>/{{ health.sites.length }} 已校准</span>
       <span class="stat">指纹 <b>{{ health.fingerprints }}</b></span>
       <span class="stat">定时 <b>{{ health.scheduled_jobs }}</b></span>
       <span v-if="health.reminder?.enabled" class="stat" :title="`提前 ${health.reminder.days_before.join('/')} 天提醒`">截止提醒 <b>{{ fmtHM(health.reminder.hour, health.reminder.minute) }}</b></span>
@@ -1166,22 +1237,26 @@ function docUrl(path: string | null): string {
 
         <div v-if="result.summary" class="summary-box">
           <div class="summary-head">
-            <h3>重点速览</h3>
-            <span class="tag tag-muted">模型摘要 · {{ result.summary.model }}</span>
+            <h3>{{ summaryIsRule ? '重点速览（规则整理）' : '重点速览' }}</h3>
+            <span class="tag" :class="summaryIsRule ? 'tag-muted' : 'tag-ok'">
+              {{ summaryIsRule ? '规则整理 · 未使用模型' : `模型摘要 · ${result.summary.model}` }}
+            </span>
           </div>
           <p v-if="result.summary.overview" class="summary-overview">{{ result.summary.overview }}</p>
           <ol class="summary-picks">
             <li v-for="p in result.summary.picks" :key="p.index">
               <a :href="p.url" target="_blank" rel="noopener">{{ p.title }}</a>
-              <p class="summary-why"><span>为什么值得看</span>{{ p.why }}</p>
-              <p class="summary-risk"><span>风险提示</span>{{ p.risk }}</p>
+              <p v-if="summaryIsRule" class="summary-fields"><span>关键字段</span>{{ p.fields_brief || '—' }}</p>
+              <p v-else class="summary-why"><span>为什么值得看</span>{{ p.why }}</p>
+              <p v-if="!summaryIsRule" class="summary-risk"><span>风险提示</span>{{ p.risk }}</p>
             </li>
           </ol>
           <p class="summary-note">
-            本卡由模型基于标题与正文节选生成，仅供参考；事实与原文以下方条目为准<template
-              v-if="result.summary.truncated"
-            >（仅分析前 {{ result.summary.items_considered }} 条 / 共 {{ result.summary.items_total }} 条）</template
-            >。
+            <template v-if="summaryIsRule">本卡由规则按字段完整度整理（未使用模型），不含模型判断与风险提示；事实与原文以下方条目为准。</template>
+            <template v-else>本卡由模型基于标题与正文节选生成，仅供参考；事实与原文以下方条目为准</template>
+            <template v-if="result.summary.truncated"
+              >（仅分析前 {{ result.summary.items_considered }} 条 / 共 {{ result.summary.items_total }} 条）</template
+            ><template v-if="!summaryIsRule">。</template>
           </p>
         </div>
 
@@ -1189,8 +1264,19 @@ function docUrl(path: string | null): string {
           已注册定时任务 <code>{{ result.scheduled_job }}</code>（可在下方任务表删除）
         </p>
         <p v-if="result.doc_path" class="note">
-          文档已生成 <code>{{ result.doc_path }}</code>
-          <a class="btn btn-sm" :href="docUrl(result.doc_path)" target="_blank">下载 Word</a>
+          <template v-if="result.doc_exists === false">
+            原文档已不在产物目录 <code>{{ result.doc_path }}</code>（可能被清理或换了机器）
+            <button
+              class="btn btn-sm"
+              :disabled="loading.export || viewingRunId == null"
+              :title="viewingRunId == null ? '只有历史回看才需要重新导出' : '照本轮快照重新生成一份 Word，不抓站、不推送'"
+              @click="reexportDoc(viewingRunId)"
+            >{{ loading.export ? '导出中…' : '重新导出' }}</button>
+          </template>
+          <template v-else>
+            文档已生成 <code>{{ result.doc_path }}</code>
+            <a class="btn btn-sm" :href="docUrl(result.doc_path)" target="_blank">下载 Word</a>
+          </template>
         </p>
         <p v-if="result.pushed_to?.length" class="note">
           已推送至 <code>{{ result.pushed_to.join('、') }}</code>（邮件含 Word 附件，群机器人为条目标题速览）
@@ -1374,6 +1460,27 @@ function docUrl(path: string | null): string {
         <h2>最近运行</h2>
         <span class="muted-xs">每轮结果落库保留最近 100 轮；点「回看」重新打开当轮结果卡</span>
       </div>
+      <div class="recent-tools">
+        <input
+          v-model="recentQ"
+          class="recent-search"
+          type="search"
+          placeholder="搜原话 / 关键词 / 区域，如 充电桩"
+          aria-label="搜索历史运行"
+        />
+        <select v-model="recentStatus" class="filter-sort-select" aria-label="按运行状态过滤">
+          <option value="">全部状态</option>
+          <option value="ok">成功</option>
+          <option value="partial">部分站点失败</option>
+          <option value="failed">失败</option>
+          <option value="skipped">让路跳过</option>
+        </select>
+        <span class="muted-xs" data-testid="recent-total">
+          共 {{ recentTotal }} 条<template v-if="recentTotal">
+            · 第 {{ Math.floor(recentOffset / RECENT_PAGE) + 1 }}/{{ Math.ceil(recentTotal / RECENT_PAGE) }} 页</template
+          >
+        </span>
+      </div>
       <table v-if="recentRuns.length">
         <thead>
           <tr><th>时间</th><th>查询原话</th><th class="col-state">状态</th><th class="col-date">新增</th><th></th></tr>
@@ -1398,7 +1505,22 @@ function docUrl(path: string | null): string {
           </tr>
         </tbody>
       </table>
+      <p v-else-if="recentQ || recentStatus" class="empty-line">
+        没有匹配的运行记录 · 换个关键词或状态再试
+      </p>
       <p v-else class="empty-line">还没有运行记录 · 跑一轮全链路或等定时任务触发后会出现在这里</p>
+      <div v-if="recentTotal > RECENT_PAGE" class="recent-pager">
+        <button
+          class="btn btn-sm"
+          :disabled="recentOffset === 0"
+          @click="loadRecent(Math.max(0, recentOffset - RECENT_PAGE))"
+        >上一页</button>
+        <button
+          class="btn btn-sm"
+          :disabled="recentOffset + RECENT_PAGE >= recentTotal"
+          @click="loadRecent(recentOffset + RECENT_PAGE)"
+        >下一页</button>
+      </div>
     </section>
 
     <section class="panel panel-tasks">

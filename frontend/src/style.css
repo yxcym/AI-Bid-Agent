@@ -1185,7 +1185,8 @@ textarea::placeholder {
 }
 
 .summary-why,
-.summary-risk {
+.summary-risk,
+.summary-fields {
   margin: 4px 0 0;
   font-size: var(--fs-sm);
   line-height: 1.65;
@@ -1193,7 +1194,8 @@ textarea::placeholder {
 }
 
 .summary-why span,
-.summary-risk span {
+.summary-risk span,
+.summary-fields span {
   display: inline-block;
   margin-right: 6px;
   padding: 0 6px;
@@ -1491,6 +1493,37 @@ code {
   background: var(--surface);
   color: var(--ink-2);
   font-size: var(--fs-xs);
+}
+
+/* S10：最近运行的搜索/状态过滤与翻页 */
+.recent-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 var(--s-2);
+}
+
+.recent-search {
+  flex: 1 1 220px;
+  min-width: 0;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  background: var(--surface);
+  color: var(--ink-1);
+  font-size: var(--fs-sm);
+}
+
+.recent-search:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.recent-pager {
+  display: flex;
+  gap: 8px;
+  margin-top: var(--s-2);
 }
 
 .filter-count {

@@ -132,15 +132,50 @@ class SqliteRunHistory:
             )
         return out
 
-    def recent(self, limit: int = 20) -> list[dict]:
+    def recent(
+        self,
+        limit: int = 20,
+        offset: int = 0,
+        q: str | None = None,
+        status: str | None = None,
+    ) -> dict:
+        """最近运行一页（S10）：支持按原话/关键词搜索、按状态过滤、翻页，并回总数。
+
+        以前只回一个 list，界面上「找上周那条」只能肉眼往下翻；
+        现在带 total，前端能显示「共 N 条 · 第 x/y 页」。
+        查询条件用 WHERE 拼装后分别 COUNT 与取页，避免两次规则不一致。
+        """
+        where: list[str] = []
+        params: list = []
+        keyword = (q or "").strip()
+        if keyword:
+            # query/keyword/region 三列任一命中即可：用户 recall 的是「我说的那句话」，不是字段名
+            where.append("(query LIKE ? OR keyword LIKE ? OR region LIKE ?)")
+            like = f"%{keyword}%"
+            params += [like, like, like]
+        if status:
+            where.append("status = ?")
+            params.append(status)
+        clause = f" WHERE {' AND '.join(where)}" if where else ""
+        page_limit = max(1, min(limit, 100))
+        page_offset = max(0, offset)
+
         with self._connect() as conn:
+            total = int(
+                conn.execute(f"SELECT COUNT(1) FROM run_history{clause}", params).fetchone()[0]
+            )
             rows = conn.execute(
                 "SELECT id, ts, query, keyword, fetched, fresh, deduplicated, has_doc, parser, warnings, "
                 "status, error, (result_json IS NOT NULL) AS has_result "
-                "FROM run_history ORDER BY id DESC LIMIT ?",
-                (max(1, min(limit, 100)),),
+                f"FROM run_history{clause} ORDER BY id DESC LIMIT ? OFFSET ?",
+                [*params, page_limit, page_offset],
             ).fetchall()
-        return [dict(r) for r in rows]
+        return {
+            "items": [dict(r) for r in rows],
+            "total": total,
+            "limit": page_limit,
+            "offset": page_offset,
+        }
 
     def get_result(self, run_id: int) -> dict | None:
         """按运行记录 ID 取回完整结果快照；没有快照或已过期返回 None。"""

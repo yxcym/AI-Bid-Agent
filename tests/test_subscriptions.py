@@ -16,7 +16,7 @@ def test_history_stores_and_returns_snapshot(tmp_path) -> None:
     h.record("合肥充电桩", "充电桩", "合肥", fetched=1, fresh=1, deduplicated=0, has_doc=True, parser="rule", warnings=0, result=result)
     h.record("无结果", "无", None, fetched=0, fresh=0, deduplicated=0, has_doc=False, parser="rule", warnings=0, result={"query": "无结果"})
 
-    recent = h.recent(10)
+    recent = h.recent(10)["items"]
     assert recent[0]["has_result"] == 1
     assert h.get_result(recent[0]["id"]) == {"query": "无结果"}
     assert h.get_result(recent[1]["id"]) == result

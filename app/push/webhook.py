@@ -27,7 +27,6 @@ import httpx
 from app.common.tz import DEFAULT_TZ, now_in
 from app.config import WebhookChannelSection
 from app.models import Notice, ParsedIntent
-from app.pipeline.fields import brief_fields
 
 log = logging.getLogger(__name__)
 
@@ -72,6 +71,18 @@ def merge_query(url: str, query: dict) -> str:
     return urllib.parse.urlunsplit(parts._replace(query=urllib.parse.urlencode(merged)))
 
 
+def _short_item_line(n: Notice) -> str:
+    """S12：群消息一条只占一行元信息「截止｜预算｜日期 · 来源」。
+
+    群消息是扫一眼的场景，原来「日期 · 来源」和「预算；截止；采购人」各占一行，
+    一条公告四行，十条就刷满屏。抽不到的字段写「—」，避免空行让人以为是漏了。
+    """
+    f = n.fields or {}
+    deadline = str(f.get("deadline") or "").strip() or "—"
+    budget = str(f.get("budget") or "").strip() or "—"
+    return f"截止 {deadline}｜预算 {budget}｜{n.publish_date or '—'} · {n.source_name}"
+
+
 # ---------------------------------------------------------------- 单个通道
 
 
@@ -106,10 +117,14 @@ class WebhookChannel:
         c = self._cfg
         lines = []
         if summary:
-            lines.append("【重点速览·模型摘要】")
+            is_rule = (summary.get("mode") or "model") == "rule"
+            lines.append("【重点速览·规则整理（非模型生成）】" if is_rule else "【重点速览·模型摘要】")
             if summary.get("overview"):
                 lines.append(summary["overview"])
             for pick in summary.get("picks") or []:
+                if is_rule:
+                    lines.append(f"· {pick.get('title')}｜{pick.get('fields_brief') or '—'}")
+                    continue
                 # 群消息是扫一眼场景：理由截断，完整判断在 Word 里
                 why = (pick.get("why") or "—")[:60]
                 lines.append(f"· {pick.get('title')}｜{why}")
@@ -122,9 +137,7 @@ class WebhookChannel:
         ]
         for i, n in enumerate(fresh[: c.max_items_in_digest], 1):
             lines.append(f"{i}. {n.title}")
-            lines.append(f"   {n.publish_date or '—'} · {n.source_name}")
-            if brief_fields(n.fields):
-                lines.append(f"   {brief_fields(n.fields)}")
+            lines.append(f"   {_short_item_line(n)}")
             lines.append(f"   {n.url}")
         if len(fresh) > c.max_items_in_digest:
             lines.append(f"…… 另有 {len(fresh) - c.max_items_in_digest} 条，完整明细见推送的 Word 文档")
