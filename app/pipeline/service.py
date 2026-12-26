@@ -206,11 +206,19 @@ class PipelineService:
         if not query or not query.strip():
             raise BizException("query 不能为空")
         push_mode = self._normalize_push_mode(push_channels)
+        demo_mode = bool(self._config.app.demo_mode)
+        if demo_mode and push_mode != "none":
+            # 演示沙箱：无论从手动接口还是内部入口进入，demo 下一律不向真实邮箱/群推送
+            push_mode = "none"
 
         # 非阻塞抢锁：抢不到说明上一轮还在跑。锁包住整个执行过程，异常路径也走 finally 释放
         if not PipelineService._run_lock.acquire(blocking=False):
             raise BusyException()
         try:
+            if demo_mode:
+                # 演示沙箱每轮重置独立账本：A 评委搜过的词 B 评委再搜仍能拿到完整结果与 Word，
+                # 本轮内部重复指纹仍由 add() 正常判重；清空的是独立沙箱库（装配层保证非正式库）。
+                self._dedup.clear()
             self._start_progress(query.strip())
             return self._run(query.strip(), write_doc, allow_schedule, push_mode)
         finally:
@@ -348,7 +356,10 @@ class PipelineService:
                     if push_mode == "none":
                         # 只出文档不推送：明确标记无需补推，避免未选通道计入投递欠账
                         self._safe_dedup("skip_delivery_tracking", fresh_fps)
-                        result.notes.append("订阅推送设置：只出 Word 文档不推送（本轮未发送到任何渠道）")
+                        if self._config.app.demo_mode:
+                            result.notes.append("演示模式沙箱：使用每轮独立的临时沙箱账本，不影响正式增量指纹库，且不向外部渠道推送")
+                        else:
+                            result.notes.append("订阅推送设置：只出 Word 文档不推送（本轮未发送到任何渠道）")
                     else:
                         if push_mode in ("", "all"):
                             units = all_units

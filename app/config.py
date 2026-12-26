@@ -384,6 +384,19 @@ ENV_SMTP_TO = "BIDAGENT_SMTP_TO"  # 逗号/分号/空白分隔，可多个收件
 ENV_LLM_API_KEY = "BIDAGENT_LLM_API_KEY"
 ENV_LLM_BASE_URL = "BIDAGENT_LLM_BASE_URL"
 ENV_LLM_MODEL = "BIDAGENT_LLM_MODEL"
+ENV_DEMO_MODE = "BIDAGENT_DEMO_MODE"
+
+
+def _env_demo_override() -> dict:
+    """公网演示形态开关：容器 compose 层注入 BIDAGENT_DEMO_MODE=1 即强制开演示沙箱，不改挂载的 config.yaml。"""
+    raw = os.getenv(ENV_DEMO_MODE, "").strip().lower()
+    if not raw:
+        return {}
+    if raw in {"1", "true", "yes", "on"}:
+        return {"demo_mode": True}
+    if raw in {"0", "false", "no", "off"}:
+        return {"demo_mode": False}
+    raise ValueError(f"环境变量 {ENV_DEMO_MODE} 取值无效：{os.getenv(ENV_DEMO_MODE)}（仅支持 1/true/yes/on 或 0/false/no/off）")
 
 
 def _env_push_overrides() -> dict:
@@ -478,6 +491,9 @@ def load_config(path: Path | None = None) -> AppConfig:
         llm_overrides = _env_llm_overrides()
         if llm_overrides:
             raw = _deep_merge(raw, {"intent": {"llm": llm_overrides}})
+        demo_override = _env_demo_override()
+        if demo_override:
+            raw = _deep_merge(raw, {"app": demo_override})
     try:
         return AppConfig.model_validate(raw)
     except ValidationError as exc:

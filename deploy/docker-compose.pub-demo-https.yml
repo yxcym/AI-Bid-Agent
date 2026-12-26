@@ -1,0 +1,15 @@
+# 公网 HTTPS 直连再叠加层（三层叠加：docker-compose.yml + docker-compose.pub-demo.yml + 本文件）
+# 用法：在 scripts/pub_demo.py up 时加 --https --cert-dir deploy/certs 或设置 PUB_DEMO_CERT_DIR
+# 端口：80 仅用于 301 跳转（容器外端口由 PUB_DEMO_HTTP_PORT 控制，默认 18081），443 对外提供 HTTPS（默认 18443 本地自测或 443 正式）。
+
+services:
+  nginx:
+    ports: !override
+      - "${PUB_DEMO_HTTP_BIND:-0.0.0.0}:${PUB_DEMO_HTTP_PORT:-18081}:80"
+      - "${PUB_DEMO_HTTPS_BIND:-0.0.0.0}:${PUB_DEMO_HTTPS_PORT:-18443}:443"
+    volumes: !override
+      - ../frontend/dist:/usr/share/nginx/html:ro
+      - ./nginx-pub-demo-https.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./nginx-pub-demo-api.inc:/etc/nginx/pub-demo-api.inc:ro
+      - ./htpasswd:/etc/nginx/htpasswd:ro
+      - ${PUB_DEMO_CERT_DIR:-./certs}:/etc/nginx/certs:ro

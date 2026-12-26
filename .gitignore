@@ -23,6 +23,8 @@ config/secrets.yaml.bak
 
 # Basic Auth 口令文件（含口令哈希，只存本机）
 deploy/htpasswd
+deploy/pub-demo-secrets.yaml
+deploy/certs/
 release/*.tar
 release/*.tar.gz
 # 按版本分目录放的重打包产物（exe 等，只上传 Release，不入 git）

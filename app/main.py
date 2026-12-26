@@ -157,6 +157,16 @@ class AppContext:
         self.crawler = build_crawler(config)
         self.cleaner = RuleCleaner(config)
         self.dedup = SqliteFingerprintStore(config.db_path(), tz=config.schedule.timezone)
+        # 演示沙箱账本：demo 下 pipeline 用独立指纹库，且每轮开跑前自动清空（每轮都是完整新体验）。
+        # 评委之间互不因「上一个人搜过同词」被判成 0 新增，也绝不污染正式增量指纹库。
+        if config.app.demo_mode:
+            sandbox_path = config.db_path().with_name("demo_sandbox_fingerprints.db")
+            sandbox_path.unlink(missing_ok=True)
+            self._demo_dedup: SqliteFingerprintStore | None = SqliteFingerprintStore(
+                sandbox_path, tz=config.schedule.timezone
+            )
+        else:
+            self._demo_dedup = None
         self.jobstore = SqliteJobStore(config.db_path(), tz=config.schedule.timezone)
         self.docgen = WordDocGenerator(config)
         self.scheduler = TaskScheduler(config, self.jobstore)
@@ -169,7 +179,7 @@ class AppContext:
             parser=self.parser,
             crawler=self.crawler,
             cleaner=self.cleaner,
-            dedup=self.dedup,
+            dedup=self._demo_dedup or self.dedup,
             docgen=self.docgen,
             scheduler=self.scheduler,
             pusher=self.pusher,
@@ -178,8 +188,13 @@ class AppContext:
             history=self.history,
         )
         self.scheduler.bind(self._run_scheduled)
-        # days_before=[] 等价于「不提醒」：不注册定时提醒 job，避免空跑产生误导
-        if config.schedule.enabled and config.reminder.enabled and self._reminder_tiers():
+        # days_before=[] 等价于「不提醒」：不注册定时提醒 job，避免空跑产生误导；demo 下不注册自动提醒 job
+        if (
+            not config.app.demo_mode
+            and config.schedule.enabled
+            and config.reminder.enabled
+            and self._reminder_tiers()
+        ):
             self.scheduler.add_reminder_job(
                 self._send_deadline_reminders, config.reminder.hour, config.reminder.minute
             )
@@ -253,6 +268,9 @@ class AppContext:
         D4：先只读筛选，send_alert 成功后才逐条 record_reminder（写 days_left=实际剩余天数）；
         同天同通道用 has_reminder 幂等去重，重启不会重复轰炸同一天。
         """
+        if self.config.app.demo_mode:
+            log.info("演示模式：跳过后台自动截止提醒")
+            return
         cfg = self.config.reminder
         if not cfg.enabled:
             return
@@ -397,6 +415,9 @@ class AppContext:
 
     def _run_scheduled(self, query: str, push_channels: str | None = None) -> None:
         """定时触发的入口：跑一轮但不再注册新任务（否则自己套自己）。"""
+        if getattr(getattr(getattr(self, "config", None), "app", None), "demo_mode", False):
+            log.info("演示模式：跳过后台定时订阅触发 query=%s", query)
+            return
         try:
             if push_channels:
                 self.pipeline.run(query, write_doc=True, allow_schedule=False, push_channels=push_channels)

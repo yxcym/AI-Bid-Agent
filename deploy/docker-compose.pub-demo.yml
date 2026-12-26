@@ -1,0 +1,31 @@
+# 公网/现场演示安全叠加层（叠加在 docker-compose.yml 之上，配合独立 -p 项目名使用）
+# 不要单独 -f 本文件运行；统一用 scripts/pub_demo.py 或按 docs/公网演示部署指南.md 组合执行。
+#
+# 相比 docker-compose.auth.yml 的四处关键升级：
+# 1) 后端强制 BIDAGENT_DEMO_MODE=1（不手改 config.yaml）：沙箱指纹账本与正式库隔离、全链路强制免推送；
+# 2) app 只挂独立演示数据卷 pubdemo_data/pubdemo_output 与独立 deploy/pub-demo-secrets.yaml（默认 {}，物理不含推送凭据）；
+# 3) nginx 换为 Basic Auth + 评委接口白名单（默认拒绝其余一切 /api/）+ 全链路按 IP 限速；
+# 4) 默认仍只绑 127.0.0.1:18080（回环自测形态）；要上公网用 PUB_DEMO_BIND / PUB_DEMO_PORT 显式指定。
+
+services:
+  app:
+    environment:
+      BIDAGENT_DEMO_MODE: "1"
+      BIDAGENT_FILE_LOG: "1"
+    volumes: !override
+      - pubdemo_data:/srv/bidagent/data
+      - pubdemo_output:/srv/bidagent/output
+      - ./pub-demo-secrets.yaml:/srv/bidagent/config/secrets.yaml:ro
+
+  nginx:
+    ports: !override
+      - "${PUB_DEMO_BIND:-127.0.0.1}:${PUB_DEMO_PORT:-18080}:80"
+    volumes: !override
+      - ../frontend/dist:/usr/share/nginx/html:ro
+      - ./nginx-pub-demo.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./nginx-pub-demo-api.inc:/etc/nginx/pub-demo-api.inc:ro
+      - ./htpasswd:/etc/nginx/htpasswd:ro
+
+volumes:
+  pubdemo_data:
+  pubdemo_output:
