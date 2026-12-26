@@ -30,6 +30,10 @@ release/*.tar.gz
 # 按版本分目录放的重打包产物（exe 等，只上传 Release，不入 git）
 release/exe-*/
 release/*.exe
+# 评委自助离线包（单文件 exe 打包出来的 zip 与解包目录，只上传 Release，不入 git）
+release/*.zip
+release/quickstart-v*/
+release/full-offline-v*/
 
 # 编辑器
 .idea/

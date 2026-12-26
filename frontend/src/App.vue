@@ -164,6 +164,9 @@ const modelTag = computed<TagState>(() => {
   const detail = `意图解析：${h.parser}；摘要：${summarize ? h.summary?.model || '已启用' : '未启用'}`
   if (parseLlm && summarize) return { cls: 'tag-ok', text: '模型已接入', title: detail }
   if (parseLlm || summarize) return { cls: 'tag-warn', text: '模型部分可用', title: detail }
+  // 演示实例不配 key 是设计内的降级：规则解析兜底本身就是能力，别让它在首屏读成「功能没做完」
+  if (h.demo_mode)
+    return { cls: 'tag-muted', text: '规则解析·未配模型', title: `${detail}；演示实例默认用规则解析兜底，填 key 后自动切到 hybrid` }
   return { cls: 'tag-muted', text: '模型未接入', title: `${detail}；配置大模型密钥后启用` }
 })
 
@@ -202,6 +205,9 @@ const setupDismissed = ref(localStorage.getItem(SETUP_KEY) === '1')
 const setupHints = computed<string[]>(() => {
   const h = health.value
   if (!h) return []
+  // 演示实例是一份「故意不配真实凭据」的开箱配置（demo_mode 来自 config 或 BIDAGENT_DEMO_MODE）。
+  // 这种实例里再弹「去填 Key / 去填 webhook」，只会让看的人把设计意图误读成没配好，所以整条引导静默。
+  if (h.demo_mode) return []
   const hints: string[] = []
   if (h.parser !== 'hybrid')
     hints.push('意图解析还没接入大模型（当前退化为规则匹配）：config\\secrets.yaml → intent.llm.api_key')

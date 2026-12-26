@@ -3,16 +3,13 @@ chcp 65001 >nul
 cd /d "%~dp0"
 set PYTHONIOENCODING=utf-8
 
-echo ============================================
-echo  AI-Bid-Agent 启动中...
-echo  页面: http://127.0.0.1:8000/
-echo  停止: 在本窗口按 Ctrl+C，或直接关闭本窗口
-echo ============================================
+REM ASCII-only wrapper: all Chinese messages live in run.ps1 (UTF-8 with BOM).
+REM Keeping this .bat pure ASCII avoids cmd reading UTF-8 bytes as ANSI and
+REM splitting multi-byte characters into broken commands.
 
-REM 先起服务，2秒后自动打开浏览器
-start "" cmd /c "timeout /t 2 /nobreak >nul & start http://127.0.0.1:8000/"
-".venv\Scripts\python.exe" -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+REM start the browser 3 seconds later, then run the server in this window
+start "" cmd /c "timeout /t 3 /nobreak >nul & start http://127.0.0.1:8000/"
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0run.ps1"
 
 echo.
-echo 服务已停止。
 pause

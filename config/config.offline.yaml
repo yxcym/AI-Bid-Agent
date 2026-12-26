@@ -1,0 +1,158 @@
+# ============================================================
+# AI-Bid-Agent 评委版预设配置（离线包专用，随包附带，不是仓库默认配置）
+# 与 config/config.yaml 同结构，只改了下面 5 处——出包前请对着仓库默认配置核一遍字段是否齐全：
+#   1) app.demo_mode: true        演示沙箱：不碰正式指纹库、不推送、定时任务到点不执行
+#   2) push.email.enabled: false  三条推送通道全关，首屏不出现「去填凭据」的引导
+#   3) push.feishu.enabled: false
+#   4) push.dingtalk.enabled: false
+#   5) crawler.sites 里 ccgp 停用    单文件 exe 形态不含 Chromium，中国政府采购网要 Docker 完整版才有
+# 想接自己的邮箱或群机器人：把 enabled 改回 true，凭据填到同目录 secrets.yaml（照 secrets.yaml.example 抄）。
+# ============================================================
+
+app:
+  name: AI-Bid-Agent
+  port: 8000
+  output_dir: output
+  db_path: data/bidagent.db
+  demo_mode: true
+
+crawler:
+  mock: false
+  timeout_seconds: 20
+  max_pages: 2
+  max_items_per_site: 20
+  user_agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0 Safari/537.36"
+  detail_enabled: true
+  detail_max_per_site: 24
+  detail_max_chars: 1200
+  detail_delay_seconds: 0.25
+  detail_site_budget_seconds: 45
+
+  sites:
+    - code: hefei_gc
+      name: 合肥公共资源交易中心·工程建设
+      base_url: https://ggzy.hefei.gov.cn
+      list_url: "https://ggzy.hefei.gov.cn/EpointWebBuilderService/hfggzyGetGgInfo.action?cmd=getinfojyxxlistZfcg&pageIndex={page}&pageSize=10&siteguid=7eb5f7f1-9041-43ad-8e13-8fcb82ea831a&Categorynum=002001&infoC=&title={keyword}&ggstartdate={start_date}&ggenddate={end_date}&zhaobiaofangshi=&projectno=&hangye=&quyu="
+      needs_login: false
+      data_format: json
+      json_items_path: "custom.infoList"
+      json_title_field: title
+      json_date_field: infodate
+      json_url_template: "/jyxx/002001/{categorynum}/{infodate2.compact}/{infoid}.html"
+      json_content_fields: [zhaobiaofangshi, infod, infoa, infob, budgetamount, projectno]
+      detail_selector: "div.ewb-info-main"
+      request_headers:
+        Referer: "https://ggzy.hefei.gov.cn/jyxx/002001/engineer2.html"
+      enabled: true
+
+    - code: hefei_cg
+      name: 合肥公共资源交易中心·政府采购
+      base_url: https://ggzy.hefei.gov.cn
+      list_url: "https://ggzy.hefei.gov.cn/EpointWebBuilderService/hfggzyGetGgInfo.action?cmd=getinfojyxxlistZfcg&pageIndex={page}&pageSize=10&siteguid=7eb5f7f1-9041-43ad-8e13-8fcb82ea831a&Categorynum=002002&infoC=&title={keyword}&ggstartdate={start_date}&ggenddate={end_date}&zhaobiaofangshi=&projectno=&hangye=&quyu="
+      needs_login: false
+      data_format: json
+      json_items_path: "custom.infoList"
+      json_title_field: title
+      json_date_field: infodate
+      json_url_template: "/jyxx/002002/{categorynum}/{infodate2.compact}/{infoid}.html"
+      json_content_fields: [zhaobiaofangshi, infod, infoa, infob, budgetamount, projectno]
+      detail_selector: "div.ewb-info-main"
+      request_headers:
+        Referer: "https://ggzy.hefei.gov.cn/jyxx/002002/engineer2.html"
+      enabled: true
+
+    # 单文件 exe 不含 Chromium：本站在 exe 形态会降级为中性提示，故作预设停用，避免演示时被当成故障
+    - code: ccgp
+      name: 中国政府采购网
+      base_url: https://www.ccgp.gov.cn
+      list_url: "https://search.ccgp.gov.cn/bxsearch?searchtype=1&page_index={page}&bidSort=0&pinMu=0&bidType=0&kw={keyword}&start_time={start_date_colon}&end_time={end_date_colon}&timeType=6"
+      needs_login: false
+      engine: playwright
+      item_selector: "ul.vT-srch-result-list-bid > li"
+      title_selector: "a"
+      link_selector: "a"
+      date_selector: "span"
+      detail_selector: "div.vF_detail_content"
+      detail_meta_selector: "div.vF_detail_main"
+      enabled: false
+
+    - code: ggzy
+      name: 全国公共资源交易平台
+      base_url: https://www.ggzy.gov.cn
+      list_url: "https://www.ggzy.gov.cn/deal/dealList.html?HEADER_DEAL_TYPE=02"
+      needs_login: false
+      engine: playwright
+      item_selector: ".E016-list li"
+      title_selector: "a"
+      link_selector: "a"
+      date_selector: ""
+      enabled: false
+
+    - code: demo_login
+      name: 示例会员制招标网
+      base_url: https://example-bid-portal.invalid
+      list_url: "https://example-bid-portal.invalid/search?kw={keyword}&page={page}"
+      needs_login: true
+      placeholder: true
+      item_selector: ".result-item"
+      title_selector: ".title a"
+      link_selector: ".title a"
+      date_selector: ".publish-date"
+      enabled: false
+
+intent:
+  parser: hybrid
+  llm:
+    api_key: ""
+    base_url: "https://api.deepseek.com/v1"
+    model: "deepseek-chat"
+
+doc:
+  font_cn: 宋体
+  font_en: Times New Roman
+  max_chars_per_item: 600
+
+schedule:
+  enabled: true
+  timezone: Asia/Shanghai
+
+push:
+  email:
+    enabled: false
+    smtp_host: ""
+    smtp_port: 0
+    username: ""
+    password: ""
+    from_addr: ""
+    to_addrs: []
+    max_items_in_digest: 8
+    timeout_seconds: 20
+
+  feishu:
+    enabled: false
+    webhook_url: ""
+    secret: ""
+    max_items_in_digest: 5
+    timeout_seconds: 15
+
+  dingtalk:
+    enabled: false
+    webhook_url: ""
+    secret: ""
+    max_items_in_digest: 5
+    timeout_seconds: 15
+
+reminder:
+  enabled: true
+  hour: 8
+  minute: 30
+  days_before: [7, 3, 1, 0]
+
+summary:
+  enabled: true
+  max_picks: 3
+  max_items_in_prompt: 20
+  timeout_seconds: 60
+  api_key: ""
+  base_url: ""
+  model: ""

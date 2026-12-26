@@ -50,8 +50,15 @@ def ensure_user_config() -> str:
     cfg_dir.mkdir(parents=True, exist_ok=True)
     target = cfg_dir / "config.yaml"
     if not target.exists():
-        shutil.copyfile(RESOURCE_ROOT / "config" / "config.yaml", target)
-        msgs.append(f"已生成默认配置 {target}")
+        # 优先用随包附带的「评委版预设」（config.offline.yaml）：演示沙箱 + 三条推送通道全关 +
+        # 单文件 exe 拿不到 Chromium 的站点先停用。这样 exe 单独拷走、双击即跑，不用先配凭据。
+        offline = RESOURCE_ROOT / "config" / "config.offline.yaml"
+        if offline.exists():
+            shutil.copyfile(offline, target)
+            msgs.append(f"已生成默认配置 {target}（评委版预设：演示模式、不推送）")
+        else:
+            shutil.copyfile(RESOURCE_ROOT / "config" / "config.yaml", target)
+            msgs.append(f"已生成默认配置 {target}")
     example = cfg_dir / "secrets.yaml.example"
     if not example.exists():
         shutil.copyfile(RESOURCE_ROOT / "config" / "secrets.yaml.example", example)
