@@ -222,6 +222,29 @@ def test_e3_build_plan_second_run_zero_upload_and_replace_mismatch(tmp_path: Pat
     assert sum(1 for v in actions.values() if v != "skip") == 1
 
 
+def test_e3_get_release_finds_draft_via_list_when_tag_endpoint_404(monkeypatch) -> None:
+    """回归：GitHub 的 /releases/tags/{tag} 对草稿返回 404，get_release 必须从列表端点找到草稿。"""
+    import httpx
+
+    pub = pr.Publisher.__new__(pr.Publisher)
+    pub.repo = "yxcym/AI-Bid-Agent"
+    calls: list[str] = []
+
+    def _fake_api(method: str, path: str, **kw):
+        calls.append(path)
+        if path.startswith("/releases?per_page="):
+            return httpx.Response(200, json=[
+                {"id": 1, "tag_name": "v1.6.0", "draft": False},
+                {"id": 2, "tag_name": "v1.7.0", "draft": True},
+            ], request=httpx.Request("GET", "https://api.github.com"))
+        return httpx.Response(404, json={"message": "Not Found"}, request=httpx.Request("GET", "https://api.github.com"))
+
+    monkeypatch.setattr(pub, "_api", _fake_api)
+    rel = pub.get_release("v1.7.0")
+    assert rel is not None and rel["id"] == 2 and rel["draft"] is True
+    assert calls == ["/releases?per_page=100"]
+
+
 def test_e3_tag_version_mismatch_rejected(monkeypatch) -> None:
     monkeypatch.setattr(pr, "read_version", lambda: "1.6.0")
     with pytest.raises(SystemExit) as ei:

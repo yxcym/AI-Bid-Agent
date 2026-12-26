@@ -144,6 +144,13 @@ class Publisher:
         raise SystemExit(f"API 请求失败（重试 {retries} 次）：{method} {url}\n{last}")
 
     def get_release(self, tag: str) -> dict[str, Any] | None:
+        # GitHub REST 的 /releases/tags/{tag} 对 draft Release 返回 404；草稿只会出现在 /releases 列表里。
+        # 因此先遍历列表端点按 tag_name 找（含草稿），找不到再回退 tag 端点。
+        resp = self._api("GET", "/releases?per_page=100")
+        resp.raise_for_status()
+        for rel in resp.json():
+            if rel.get("tag_name") == tag:
+                return rel
         resp = self._api("GET", f"/releases/tags/{tag}")
         if resp.status_code == 404:
             return None
