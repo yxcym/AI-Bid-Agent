@@ -161,10 +161,12 @@ class AppContext:
         # 评委之间互不因「上一个人搜过同词」被判成 0 新增，也绝不污染正式增量指纹库。
         if config.app.demo_mode:
             sandbox_path = config.db_path().with_name("demo_sandbox_fingerprints.db")
-            sandbox_path.unlink(missing_ok=True)
+            # 不 unlink 文件：Windows 下旧进程刚退出、句柄尚未释放时 unlink 会抛 WinError 32 导致启动即退出。
+            # 改为复用同一 SQLite 文件（busy_timeout 兜底），再用 SQL clear() 清空残留，启动账本为空的语义不变。
             self._demo_dedup: SqliteFingerprintStore | None = SqliteFingerprintStore(
                 sandbox_path, tz=config.schedule.timezone
             )
+            self._demo_dedup.clear()
         else:
             self._demo_dedup = None
         self.jobstore = SqliteJobStore(config.db_path(), tz=config.schedule.timezone)

@@ -155,7 +155,8 @@ def materialize(target: Path, files: list[tuple[Path, str]]) -> None:
         dst = target / arc
         dst.parent.mkdir(parents=True, exist_ok=True)
         if arc in BOM_FILES:
-            dst.write_bytes(b"\xef\xbb\xbf" + src.read_text(encoding="utf-8").encode("utf-8"))
+            # utf-8-sig 会先剥掉源文件已有的 BOM 再补一个，保证幂等、绝不叠成双 BOM
+            dst.write_bytes(b"\xef\xbb\xbf" + src.read_text(encoding="utf-8-sig").encode("utf-8"))
         else:
             shutil.copyfile(src, dst)
     entries = sorted(files, key=lambda x: x[1])
