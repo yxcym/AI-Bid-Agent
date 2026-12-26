@@ -185,6 +185,14 @@ def test_e3_sums_bytes_three_lines_lf_only(tmp_path: Path) -> None:
     assert lines == [f"{'ab'*32}  a.exe", f"{'cd'*32}  b.tar.gz", f"{'ef'*32}  c.tar.gz"]
 
 
+def test_e3_sums_bytes_supports_optional_quickstart_fourth_line() -> None:
+    items = [("a.exe", "ab" * 32), ("b.tar.gz", "cd" * 32), ("c.tar.gz", "ef" * 32), ("d.zip", "12" * 32)]
+    data = pr.build_sums_bytes(items)
+    assert b"\r" not in data
+    lines = data.decode("ascii").splitlines()
+    assert len(lines) == 4 and lines[3] == f"{'12'*32}  d.zip"
+
+
 def test_e3_build_plan_second_run_zero_upload_and_replace_mismatch(tmp_path: Path) -> None:
     f1 = tmp_path / "AI-Bid-Agent.exe"
     f2 = tmp_path / "ai-bid-agent-images-v1.7.0.tar.gz"

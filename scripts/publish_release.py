@@ -213,6 +213,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--images", default="", help="镜像离线包路径（默认 release/ai-bid-agent-images-<tag>.tar.gz）")
     parser.add_argument("--frontend", default="", help="前端产物包路径（默认 release/frontend-dist-<tag>.tar.gz）")
     parser.add_argument("--exe", default="", help="本地 exe 路径（默认用草稿 Release 上 CI 已挂好的 exe）")
+    parser.add_argument("--quickstart", action="store_true", help="把 release/AI-Bid-Agent-<版本>-quickstart.zip 也纳入四实体附件与 SHA256SUMS")
     parser.add_argument("--apply", action="store_true", help="真正执行上传/替换与撤草稿；不加只输出计划")
     args = parser.parse_args(argv)
 
@@ -262,6 +263,11 @@ def main(argv: list[str] | None = None) -> int:
             f"ai-bid-agent-images-{tag}.tar.gz": images,
             f"frontend-dist-{tag}.tar.gz": frontend,
         }
+        if args.quickstart:
+            qs = ROOT / "release" / f"AI-Bid-Agent-{ver}-quickstart.zip"
+            if not qs.is_file():
+                raise SystemExit(f"声明了 --quickstart，但本地离线包不存在：{qs}")
+            body_files[qs.name] = qs
         for name, lp in body_files.items():
             asset = by_name.get(name)
             if asset is not None and _digest_hex(asset) is None and name not in overrides:
@@ -284,7 +290,7 @@ def main(argv: list[str] | None = None) -> int:
         label = {"skip": "跳过（已一致）", "upload": "上传（远端缺失）", "replace": "替换（哈希不同）"}
         for p in plan:
             print(f"  - {label[p['action']]}：{p['name']}  sha256={p['local_sha'][:16]}...  ({p['size']} 字节)")
-        print(f"需上传/替换: {len(todo)} 个（跳过: {len(skipped)} 个）；校验和 SHA256SUMS.txt 为 LF 三行")
+        print(f"需上传/替换: {len(todo)} 个（跳过: {len(skipped)} 个）；校验和 SHA256SUMS.txt 为 LF {len(plan) - 1} 行")
 
         if not args.apply:
             print("\nDRY-RUN 结束：未改动远端与本地文件。确认后加 --apply 执行。")
