@@ -1,6 +1,7 @@
 # 部署形态：后端镜像（仅 uvicorn，前端产物由 nginx 容器托管）
 # 状态：本机已实测（Docker Desktop 29.9.3 / compose v5.7.1，2026-11-27）
 #       2026-11-28：改为非 root 运行 + compose healthcheck（见文件末尾与 docker-compose.yml）
+#       2026-12-26：E2 层序调整，浏览器安装层移到 COPY app 之前（保持 USER app 安装，不双份浏览器）
 # 用法：docker build -f deploy/Dockerfile -t ai-bid-agent .
 # 安全：config/secrets.yaml 由根目录 .dockerignore 排除，绝不烤进镜像；
 #       运行时由 compose 以只读卷挂入，或改用环境变量 BIDAGENT_SMTP_* 注入。
@@ -21,15 +22,12 @@ ENV PLAYWRIGHT_DOWNLOAD_HOST=https://cdn.npmmirror.com/binaries/playwright
 # 坑位四：浏览器默认装在执行安装的用户家目录（/root/.cache）。下面要切到非 root 用户，
 #         装在那里就找不到了——指定到系统级路径，官方 Playwright 镜像用的也是它
 ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
-# 坑位五：系统依赖（--with-deps 的 apt 部分）必须 root 装；浏览器二进制则放到切
-#         USER app 之后装——文件天然归 app 所有，不用事后 chown -R /ms-playwright。
-#         先 chown 再装等于在新层里把 ~1GB 浏览器整个复制一遍（v1.4.0 首次构建 3.14GB，
-#         调整层序后回到 ~2.1GB，离线包同幅缩减）
+# 坑位五：浏览器二进制在 USER app 之后装进预先建好的空目录 /ms-playwright（属主已是 app），
+#         既不事后 chown 把 ~1GB 浏览器复制一遍（v1.4.0 曾因此 2.1GB → 3.14GB），
+#         又让浏览器安装层位于 COPY app 之前——改业务代码只重打 COPY 代码薄层，
+#         不再触发重下约 125MB Chromium（E2）。
 RUN apt-get update && apt-get install -y --no-install-recommends libatomic1 && rm -rf /var/lib/apt/lists/*
 RUN python -m playwright install-deps chromium
-
-COPY app ./app
-COPY config ./config
 
 # 非 root 运行：进程被攻破时拿不到 root，也写不了系统目录。
 # uid/gid 固定 1000（不是系统号段里的 100/999）：Linux 主机上绑定挂载的 data/、output/
@@ -41,8 +39,13 @@ RUN groupadd --gid 1000 app \
 USER app
 # Chromium 要有一个可写的 HOME 放临时配置；USER 指令不会改这个环境变量
 ENV HOME=/home/app
-# 浏览器二进制以 app 身份安装（CDN 境内断连切 npmmirror，见坑位三）
+# 浏览器二进制以 app 身份安装（CDN 境内断连切 npmmirror，见坑位三）。
+# 放在 COPY app/config 之前：这一层只依赖依赖清单与系统层，改业务代码时命中缓存（CACHED）。
 RUN python -m playwright install chromium
+
+# 应用代码放在浏览器层之后拷贝；--chown 直接写进本层元数据，不产生额外复制层
+COPY --chown=app:app app ./app
+COPY --chown=app:app config ./config
 
 EXPOSE 8000
 

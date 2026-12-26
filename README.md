@@ -19,7 +19,7 @@ docker compose -f deploy/docker-compose.yml up -d --build
 # 3. 浏览器打开 http://127.0.0.1/ —— 点示例短语、点「执行全链路」、看统计与文档
 ```
 
-**无外网/弱网**：前端不必现场构建，用 `release/frontend-dist-v1.6.0.tar.gz` 解出`frontend/dist`即可；后端镜像用离线包导入，免 pip、免浏览器下载——流程见`release/离线包说明.md`。
+**无外网/弱网**：前端不必现场构建，用 `release/frontend-dist-v1.7.0.tar.gz` 解出`frontend/dist`即可；后端镜像用离线包导入，免 pip、免浏览器下载——流程见`release/离线包说明.md`。
 
 Docker Desktop 已设为登录自启，容器策略`restart: unless-stopped`——重开电脑后无需任何手动操作，等引擎起来约十几秒即可访问。停止：`docker compose -f deploy/docker-compose.yml down`（不动`data/`、`output/`）。
 
@@ -99,6 +99,7 @@ app 容器以非 root 用户（`app`，uid 1000）运行。Linux 主机上若容
 - [x] 时区口径统一（`app/common/tz.py`：用户可见日期时间、「今天/本周」解析、摘要 prompt、邮件/群消息生成时间、定时与落库时间全部走 `config.schedule.timezone` 默认 `Asia/Shanghai`，修复容器 UTC 下时间慢 8 小时与凌晨日期算到前一天的问题）
 - [x] 演示模式（`app.demo_mode`：禁推送自测/提醒试发/清指纹/手动补推/改删与暂停恢复任务/立即执行任务/历史补导出/定时注册，前端显示只读药丸，对应按钮禁用并提示，只读预览仍可用）
 - [x] 工程底座加固（流程轨道接后端真实阶段与抓取进度、409 提示「上一轮进行中」；SQLite `busy_timeout=10s` 统一与连接句柄 `closing` 释放；配置时区/提醒时刻/提前天数 0–30 中文强校验，提前天数空列表不注册提醒 job；新增写路由自动登记门禁测试防漏演示禁用；ECharts 按 `zrender`/`echarts` 拆包消除 500KB 构建告警；日志支持按需开启按天滚动保留 7 天、exe 2MB×3 滚动、Docker json-file 10MB×3 限额）
+- [x] 构建提速与运维发版工具（`Dockerfile` 浏览器层位于 `COPY app` 前且保持 `app` 用户安装，改代码重建命中缓存且镜像仍约 2.08GB；`scripts/check_sites.py` 演示前手动巡检启用站列表与少量详情、纯内存不碰库；`scripts/housekeeping.py` 支持清理超期提醒账本与无快照历史计数行（默认只报告）；`scripts/publish_release.py` 幂等核对并上传四附件与三行 LF 校验和）
 - [x] Playwright 渲染引擎（`engine: playwright`，中国政府采购网已启用并实测过 WAF；exe 形态缺包自动降级为 warning）
 - [x] Basic Auth 局域网形态（`docker-compose.auth.yml`＋`nginx-auth.conf`）＋容器镜像离线包（590.3MB，另附前端产物包，见`release/离线包说明.md`）
 - [x] 详情页正文抽取（三层降级：站点选择器 → 常见命名 → 文本密度；只对新增且出文档的条目补抓，每站限 24 条、预算优先给列表摘要最短的条目，正文按 600 字截断入档且截断落在换行/句末边界；选择器失效时会退回外层容器，此时 `warnings` 提示「详情正文 N/M 条带站点元数据样板行」，用于尽早发现站点改版）
@@ -169,7 +170,9 @@ app 容器以非 root 用户（`app`，uid 1000）运行。Linux 主机上若容
 | `data/bidagent.db` | 运行历史、定时任务、指纹库 | 用 sqlite3 在线备份接口做一致性快照，`data/backups/` 默认留最近 7 份 | `python scripts\housekeeping.py --backup` |
 | `data/bid_fingerprint` 表 | 「这条公告推过没有」的账本 | **不自动清理**：每条几十字节（293 条约 20KB），删掉会把旧公告当新增再推一遍 | 真要重来，界面「指纹库」有清空按钮（`/api/fingerprints/clear`） |
 
-`scripts\housekeeping.py` 默认只体检、不删除；`--apply` 只在明确传参时才动手。备份与清理都只碰本机 `data/`、`output/`，不联网。
+`scripts\housekeeping.py` 默认只体检、不删除；`--apply` 只在明确传参时才动手。除输出文档（默认 30 天）外，还支持按 `--reminder-days 90` 清理超期截止提醒账本行、按 `--history-days 180` 清理超期**且无快照**的历史计数行（`result_json` 非空的快照行保留）。`bid_fingerprint` 指纹表永不自动清理（脚本前后核对条数不变）。备份与清理都只碰本机 `data/`、`output/`，不联网。
+
+演示前想确认站点还能不能抓，可手动跑 `python scripts/check_sites.py`（只抓每启用站第 1 页列表与最多 2 条详情，输出可达性、正文长度中位数与 5 个关键字段命中率表格；纯内存不碰指纹库不推送；可用 `--site hefei_gc` 指定站点）。所有受检站全挂时退出码为 1，部分异常退出码为 0 但末尾列出异常站点名。刻意不进 CI，避免外网波动卡住流水线。
 
 ## 开发与测试
 
@@ -181,7 +184,7 @@ app 容器以非 root 用户（`app`，uid 1000）运行。Linux 主机上若容
 cd frontend; npm run typecheck; npm run build
 
 # 版号自洽：app/__init__.py 是唯一来源，改完再核对 README / 离线包说明 / tag
-python scripts\check_version.py --ref refs/tags/v1.6.0
+python scripts\check_version.py --ref refs/tags/v1.7.0
 python scripts\bump_version.py 1.4.2      # 一处改版号，对外落点跟着走
 ```
 
