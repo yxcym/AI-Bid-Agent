@@ -216,6 +216,43 @@ def test_push(request: Request) -> dict:
     }
 
 
+# ---------------------------------------------------------------- 截止提醒预览与试发（S6）
+
+
+@router.get("/reminders/preview")
+def preview_reminders(request: Request, date: str | None = None) -> dict:
+    """只读预览截止提醒会筛出哪些条目（绝不发送、绝不写提醒账本）。
+
+    date 可选（YYYY-MM-DD），默认今天；传明天日期可查看「明早会推什么」。
+    """
+    from datetime import date as _date
+
+    day = None
+    if date:
+        try:
+            day = _date.fromisoformat(date.strip())
+        except ValueError as exc:
+            raise BizException("date 参数须为 YYYY-MM-DD 格式的日期", status_code=400) from exc
+    ctx = _ctx(request)
+    return {"success": True, "data": ctx.preview_deadline_reminders(day)}
+
+
+@router.post("/reminders/test")
+def test_reminder(request: Request) -> dict:
+    """给已启用推送通道发一条标明【测试】的提醒样例；不消耗任何项目的正式提醒名额。"""
+    _forbid_demo(request, "截止提醒测试")
+    ctx = _ctx(request)
+    res = ctx.test_deadline_reminders()
+    if not res["sent"] and not res["errors"]:
+        raise BizException("没有任何已启用的推送渠道：先在 config/secrets.yaml 填邮件凭据或 webhook 地址")
+    if res["errors"] and not res["sent"]:
+        raise BizException("；".join(res["errors"]))
+    msg = "已发送测试提醒（未消耗正式提醒名额）：" + "、".join(res["sent"])
+    if res["errors"]:
+        msg += "；失败：" + "；".join(res["errors"])
+    return {"success": True, "message": msg, "data": res}
+
+
 # ---------------------------------------------------------------- 定时任务
 
 @router.get("/tasks")
@@ -248,14 +285,44 @@ def resume_task(job_id: str, request: Request) -> dict:
     return {"success": True, "message": "已恢复", "data": ctx.scheduler.get_job(job_id)}
 
 
+class TaskUpdateRequest(BaseModel):
+    query: str | None = Field(None, description="查询原话（不传则不改）")
+    cron: str | None = Field(None, description="五段 cron（不传则不改）")
+    push_channels: str | None = Field(None, description="推送通道：空/all/email/webhook/none（不传则不改）")
+
+
+@router.patch("/tasks/{job_id}")
+def update_task(job_id: str, body: TaskUpdateRequest, request: Request) -> dict:
+    """S8/S9 修改订阅频率、原话或通道：不触发抓取，保留暂停态与任务 ID。"""
+    _forbid_demo(request, "修改定时任务")
+    if body.query is None and body.cron is None and body.push_channels is None:
+        raise BizException("请至少提供要修改的字段（query、cron 或 push_channels）", status_code=400)
+    ctx = _ctx(request)
+    updated = ctx.scheduler.update(
+        job_id, query=body.query, cron=body.cron, push_channels=body.push_channels
+    )
+    if updated is None:
+        raise BizException(f"任务不存在：{job_id}", status_code=404)
+    history = getattr(ctx, "history", None)
+    if history is not None:
+        updated["last_run"] = history.latest_for_query(updated["query"])
+    missed_fn = getattr(ctx.scheduler, "missed_jobs", None)
+    updated["missed_scheduled_at"] = missed_fn(history).get(job_id) if callable(missed_fn) and history is not None else None
+    return {"success": True, "message": "已更新订阅设置（未触发抓取）", "data": updated}
+
+
 @router.post("/tasks/{job_id}/run")
 def run_task_now(job_id: str, request: Request) -> dict:
-    """立即执行某个订阅：与定时触发同语义（不重新注册任务），仍受全局限流/并发锁约束。"""
+    """立即执行某个订阅：与定时触发同语义（不重新注册任务，沿用订阅通道选择），受并发锁约束。"""
     ctx = _ctx(request)
     job = ctx.scheduler.get_job(job_id)
     if job is None:
         raise BizException(f"任务不存在：{job_id}", status_code=404)
-    result = ctx.pipeline.run(job["query"], write_doc=True, allow_schedule=False)
+    mode = job.get("push_channels") or ""
+    if mode:
+        result = ctx.pipeline.run(job["query"], write_doc=True, allow_schedule=False, push_channels=mode)
+    else:
+        result = ctx.pipeline.run(job["query"], write_doc=True, allow_schedule=False)
     return {"success": True, "data": result.to_dict()}
 
 

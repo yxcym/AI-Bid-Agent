@@ -185,9 +185,9 @@ class WebhookChannel:
             query = {"timestamp": ts, "sign": dingtalk_sign(ts, self._cfg.secret.strip())}
         return body, self._cfg.webhook_url.strip(), query
 
-    def build_alert_payload(self, title: str, text: str) -> tuple[dict, str, dict]:
-        """故障提醒：纯文本，不带文档链接、不带条数——它要说的是「这轮没跑成」。"""
-        full_title = f"AI-Bid-Agent 运行异常：{title}"
+    def build_alert_payload(self, title: str, text: str, subject_prefix: str = "运行异常") -> tuple[dict, str, dict]:
+        """纯文本提醒消息：不带文档链接、不带条数；subject_prefix="" 时标题不带「运行异常」。"""
+        full_title = f"AI-Bid-Agent {subject_prefix}：{title}" if subject_prefix else f"AI-Bid-Agent {title}"
         if self.kind == "feishu":
             body: dict = {"msg_type": "text", "content": {"text": f"{full_title}\n\n{text}"}}
             if self._cfg.secret.strip():
@@ -285,10 +285,19 @@ class WebhookPusher:
             sent.append(c.label)
         return "、".join(sent)
 
-    def send_alert(self, title: str, text: str) -> str:
+    def send_alert(self, title: str, text: str, subject_prefix: str = "运行异常") -> str:
         sent: list[str] = []
         for c in self.active:
-            body, url, query = c.build_alert_payload(title, text)
+            body, url, query = c.build_alert_payload(title, text, subject_prefix=subject_prefix)
+            c.send(body, url, query)
+            sent.append(c.label)
+        return "、".join(sent)
+
+    def send_test_reminder(self, text: str) -> str:
+        """S6 截止提醒试发：复用群纯文本消息格式，标题明确标【测试】，不写提醒账本。"""
+        sent: list[str] = []
+        for c in self.active:
+            body, url, query = c.build_alert_payload("【测试】投标截止提醒", text, subject_prefix="")
             c.send(body, url, query)
             sent.append(c.label)
         return "、".join(sent)

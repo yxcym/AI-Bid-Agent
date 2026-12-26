@@ -192,12 +192,16 @@ class PushSection(BaseModel):
 
 
 class ReminderSection(BaseModel):
-    """投标截止提醒：每天定时检查已见公告，按配置的提前天数通过已有推送渠道提醒一次。"""
+    """投标截止提醒：每天定时检查已见公告，按配置的提前天数通过已有推送渠道提醒一次。
+
+    S7：默认档位 [7, 3, 1, 0]（含 T-0 当天「今天截止」）；停机错过某档位 t 时，
+    次日（剩余 t-1 天）且 t 尚未成功送达会补发一次，同天同通道不重复。
+    """
 
     enabled: bool = True
     hour: int = 8
     minute: int = 30
-    days_before: list[int] = Field(default_factory=lambda: [7, 3, 1])
+    days_before: list[int] = Field(default_factory=lambda: [7, 3, 1, 0])
 
 
 class SummarySection(BaseModel):

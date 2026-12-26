@@ -162,11 +162,39 @@ export interface Job {
   id: string
   query: string
   cron: string
+  /** S9 订阅级推送通道：空＝跟随全局；all / email / webhook / none */
+  push_channels?: string
   next_run: string | null
   paused: boolean
   last_run?: JobLastRun | null
   /** 非空表示上次计划触发疑似因停机错过，可一键立即执行补跑（D7） */
   missed_scheduled_at?: string | null
+}
+
+/** S6 截止提醒预览条目（GET /api/reminders/preview） */
+export interface ReminderPreviewItem {
+  fingerprint: string
+  title: string
+  url: string
+  source: string
+  deadline: string
+  days_left: number
+  label: string
+  brief: string
+  line: string
+  channels?: string[]
+}
+
+export interface ReminderPreview {
+  date: string
+  is_today: boolean
+  enabled: boolean
+  hour: number
+  minute: number
+  days_before: number[]
+  channels: { key: string; label: string; enabled: boolean; count: number; items: ReminderPreviewItem[] }[]
+  items: ReminderPreviewItem[]
+  count: number
 }
 
 /** 最近一轮运行的持久化记录，has_result=1 时可点开回看完整快照 */

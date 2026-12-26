@@ -98,22 +98,61 @@ class PipelineService:
         # 运行历史（.record），失败只记日志不阻断主链路
         self._history = history
 
+    @staticmethod
+    def _normalize_push_mode(push_channels: str | list[str] | None) -> str:
+        """S9 订阅级推送模式归一化：""（沿用全局）/ all / email / webhook / none。"""
+        if push_channels is None:
+            return ""
+        if isinstance(push_channels, (list, tuple)):
+            vals = {str(x).strip().lower() for x in push_channels if str(x).strip()}
+            if not vals or vals == {"none"}:
+                return "none" if vals else ""
+            has_email = "email" in vals
+            has_hook = bool(vals & {"webhook", "feishu", "dingtalk", "group"})
+            if has_email and has_hook:
+                return "all"
+            if has_email:
+                return "email"
+            if has_hook:
+                return "webhook"
+            return "all"
+        mode = str(push_channels).strip().lower()
+        if mode in ("", "all", "email", "webhook", "none"):
+            return mode
+        raise BizException(f"push_channels 取值无效：{push_channels}", status_code=400)
+
+    @staticmethod
+    def _push_mode_label(mode: str) -> str:
+        return {
+            "all": "邮件+群",
+            "email": "仅邮件",
+            "webhook": "仅群机器人",
+            "none": "只出文档不推送",
+        }.get(mode, mode or "默认")
+
     def parse_only(self, query: str) -> ParsedIntent:
         return self._parser.parse(query, self._config.enabled_sites())
 
-    def run(self, query: str, write_doc: bool = True, allow_schedule: bool = True) -> PipelineResult:
+    def run(
+        self,
+        query: str,
+        write_doc: bool = True,
+        allow_schedule: bool = True,
+        push_channels: str | list[str] | None = None,
+    ) -> PipelineResult:
         if not query or not query.strip():
             raise BizException("query 不能为空")
+        push_mode = self._normalize_push_mode(push_channels)
 
         # 非阻塞抢锁：抢不到说明上一轮还在跑。锁包住整个执行过程，异常路径也走 finally 释放
         if not PipelineService._run_lock.acquire(blocking=False):
             raise BusyException()
         try:
-            return self._run(query.strip(), write_doc, allow_schedule)
+            return self._run(query.strip(), write_doc, allow_schedule, push_mode)
         finally:
             PipelineService._run_lock.release()
 
-    def _run(self, query: str, write_doc: bool, allow_schedule: bool) -> PipelineResult:
+    def _run(self, query: str, write_doc: bool, allow_schedule: bool, push_mode: str = "") -> PipelineResult:
         intent = self.parse_only(query)
         if not intent.keyword or len(intent.keyword) < 2:
             # 单字“关键词”基本是“看/查/帮”这类动词残渣，宁可报错也不拿去全网搜
@@ -209,14 +248,35 @@ class PipelineService:
                     )
                     log.exception("Word 生成失败（已保留指纹待补推）")
                 # ---- 推送：文档生成成功才按通道送达并逐通道记账（无文档即无新增，天然免打扰） ----
+                # S9：push_mode 只控制本轮「发给谁」，不改变全局指纹去重归属
                 if doc_ok and path is not None:
-                    for key, label, send_fn in self._push_units():
-                        try:
-                            dest = send_fn(intent, fresh, path, summary)
-                            result.pushed_to.append(dest)
-                            self._safe_dedup("mark_channels_pushed", fresh_fps, key)
-                        except Exception as exc:
-                            result.warnings.append(f"{label}推送失败：{exc}")
+                    all_units = self._push_units()
+                    if push_mode == "none":
+                        # 只出文档不推送：明确标记无需补推，避免未选通道计入投递欠账
+                        self._safe_dedup("skip_delivery_tracking", fresh_fps)
+                        result.notes.append("订阅推送设置：只出 Word 文档不推送（本轮未发送到任何渠道）")
+                    else:
+                        if push_mode in ("", "all"):
+                            units = all_units
+                        elif push_mode == "email":
+                            units = [u for u in all_units if u[0] == "email"]
+                        else:
+                            units = [u for u in all_units if u[0] != "email"]
+                        for key, label, send_fn in units:
+                            try:
+                                dest = send_fn(intent, fresh, path, summary)
+                                result.pushed_to.append(dest)
+                                self._safe_dedup("mark_channels_pushed", fresh_fps, key)
+                            except Exception as exc:
+                                result.warnings.append(f"{label}推送失败：{exc}")
+                        skipped_keys = {u[0] for u in all_units} - {u[0] for u in units}
+                        for skipped_key in skipped_keys:
+                            # 本轮订阅明确不选的通道视为「已按设置处理」，不进入补推欠账
+                            self._safe_dedup("mark_channels_pushed", fresh_fps, skipped_key)
+                        if push_mode in ("email", "webhook") and not units:
+                            result.notes.append(
+                                f"订阅通道设置为「{self._push_mode_label(push_mode)}」，但对应推送渠道未启用，本轮未推送"
+                            )
             elif failed_sites:
                 # 有站点没抓到时，「0 新增」不等于「今天没有新公告」，必须把话说全
                 result.failures.append(

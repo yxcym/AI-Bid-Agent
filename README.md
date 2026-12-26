@@ -68,9 +68,12 @@ app 容器以非 root 用户（`app`，uid 1000）运行。Linux 主机上若容
 | POST | `/api/pipeline/run` | 全链路：解析→抓取→清洗→去重→出Word→挂定时。上一轮未结束时返回`409` |
 | POST | `/api/fingerprints/clear` | 清空指纹库（演示“首次全量/二次增量”） |
 | POST | `/api/fingerprints/retry` | 手动补推近 72 小时生成失败或未送达的公告（不清指纹、只补未收到的通道；演示模式禁用） |
-| GET | `/api/tasks` | 查看定时任务（含 `cron`、`next_run`、`paused`、上次运行摘要与 `missed_scheduled_at` 停机错过标记） |
-| POST | `/api/tasks/{id}/pause`、`/resume`、`/run` | 暂停 / 恢复 / 立即执行一个订阅任务 |
+| GET | `/api/tasks` | 查看定时任务（含 `cron`、`push_channels`、`next_run`、`paused`、上次运行摘要与 `missed_scheduled_at` 停机错过标记） |
+| PATCH | `/api/tasks/{id}` | 修改订阅的频率 `cron`、查询原话 `query` 或推送通道 `push_channels`（不触发抓取、保留暂停态与任务 ID；演示模式禁用） |
+| POST | `/api/tasks/{id}/pause`、`/resume`、`/run` | 暂停 / 恢复 / 立即执行一个订阅任务（立即执行沿用该订阅的通道选择） |
 | DELETE | `/api/tasks/{id}` | 删除定时任务 |
+| GET | `/api/reminders/preview` | 只读预览截止提醒会筛出哪些条目（可选 `?date=YYYY-MM-DD` 看某天会推什么；不发送、不写提醒账本） |
+| POST | `/api/reminders/test` | 发一条标明「【测试】」的截止提醒样例（不消耗正式提醒名额、不写提醒账本；演示模式禁用） |
 | GET | `/api/history/recent`、`/api/history/recent/{run_id}` | 最近运行列表（含快照标记）/ 取某轮完整结果快照用于回看 |
 | GET | `/api/files`、`/api/files/{name}` | 列出/下载生成的Word |
 
@@ -86,13 +89,13 @@ app 容器以非 root 用户（`app`，uid 1000）运行。Linux 主机上若容
 - [x] PyInstaller 单文件 exe（双击即用，无需 Python/Docker/Node）
 - [x] 运行历史趋势（`run_history` 表＋`/api/history/daily` 按天聚合补零＋前端折线卡，按 Asia/Shanghai 计日）
 - [x] 结果留存与历史回看（`run_history.result_json` 保存最近 100 轮完整结果快照；前端「最近运行」可点「回看」重新打开当轮结果卡，旧轮自动置空快照但保留计数）
-- [x] 订阅任务可管理（列表带频率、下次执行、上次运行；支持暂停 / 恢复 / 立即执行 / 删除；暂停态持久化到 `bid_job.paused`，重启后保持暂停；对停机期间错过且宽限期后仍无运行记录的 24 小时内计划，行内显示「今日计划错过（停机）」徽标，可点「立即执行」一键补跑；系统提醒任务不出现在用户列表且不可删除）
+- [x] 订阅任务可管理（列表带频率、下次执行、上次运行与推送通道标签；支持暂停 / 恢复 / 立即执行 / 编辑 / 删除；编辑弹窗可改查询原话、频率 cron 与订阅级推送通道「默认/邮件+群/仅邮件/仅群/只出文档」，改设置不触发抓取、任务 ID 不变，暂停态持久化并保留，重启后新配置仍生效；对停机期间错过且宽限期后仍无运行记录的 24 小时内计划，行内显示「今日计划错过（停机）」徽标，可点「立即执行」一键补跑；系统提醒任务不出现在用户列表且不可删除）
 - [x] 公告关键字段抽取（预算 / 成交金额（仅结果公示）/ 投标截止 / 开标时间 / 采购人 / 采购方式：规则优先，抽不到留空；结果卡、Word、推送与摘要都带「关键信息」；结果公示等非招标阶段不进截止提醒，老库空缺字段自动回填）
-- [x] 投标截止提醒（`config.yaml` 的 `reminder` 段：默认每天 08:30 检查未来 7/3/1 天内截止的项目，按通道去重写入 `deadline_reminder_log`，同一天同一通道只提醒一次；发送成功后才记账，发送失败当天后续触发可重试）
+- [x] 投标截止提醒与预览试发（`config.yaml` 的 `reminder` 段：默认每天 08:30 按 7/3/1/0 天档位提醒，`days=0` 文案为「今天截止」；停机错过档位 t 时次日剩余 t-1 天且 t 未成功送达会补发一次，其他非档位日不乱发；按通道去重写入 `deadline_reminder_log`，同一天同一通道只提醒一次且发送成功后才记账；设置面板支持只读「截止提醒预览」（可看今天或指定日期，不发送不写账本）与「提醒试发」（发标明【测试】的样例，不消耗正式提醒名额））
 - [x] 投递追踪与手动补推（指纹表新增 `doc_ready`、`pushed_channels`，Word 生成失败不再抛崩丢件；飞书/钉钉按单群机器人独立发送与记账，互不因一方失败而漏发另一方；界面在 72 小时内有未生成或未送达条目时显示「补推未送达（N 条）」，用库存正文重新生成 Word 只补发未送达通道、不清指纹；升级前老库历史行与「只看界面不产 Word」轮次默认不纳入，防止误报）
 - [x] 详情补抓时间预算（`crawler.detail_site_budget_seconds` 默认 45 秒：单站详情补抓总耗时超预算即停止剩余补抓、收窄单请求超时，并写中性提示说明多少条沿用列表摘要，避免个别慢站逐条卡满超时拖垮整轮）
 - [x] 时区口径统一（`app/common/tz.py`：用户可见日期时间、「今天/本周」解析、摘要 prompt、邮件/群消息生成时间、定时与落库时间全部走 `config.schedule.timezone` 默认 `Asia/Shanghai`，修复容器 UTC 下时间慢 8 小时与凌晨日期算到前一天的问题）
-- [x] 演示模式（`app.demo_mode`：禁推送自测/清指纹/删任务/暂停恢复/手动补推/定时注册，前端显示只读药丸，补推按钮禁用并提示）
+- [x] 演示模式（`app.demo_mode`：禁推送自测/提醒试发/清指纹/手动补推/改删与暂停恢复任务/定时注册，前端显示只读药丸，补推与提醒试发按钮禁用并提示，只读预览仍可用）
 - [x] Playwright 渲染引擎（`engine: playwright`，中国政府采购网已启用并实测过 WAF；exe 形态缺包自动降级为 warning）
 - [x] Basic Auth 局域网形态（`docker-compose.auth.yml`＋`nginx-auth.conf`）＋容器镜像离线包（590.3MB，另附前端产物包，见`release/离线包说明.md`）
 - [x] 详情页正文抽取（三层降级：站点选择器 → 常见命名 → 文本密度；只对新增且出文档的条目补抓，每站限 24 条、预算优先给列表摘要最短的条目，正文按 600 字截断入档且截断落在换行/句末边界；选择器失效时会退回外层容器，此时 `warnings` 提示「详情正文 N/M 条带站点元数据样板行」，用于尽早发现站点改版）
@@ -146,7 +149,7 @@ app 容器以非 root 用户（`app`，uid 1000）运行。Linux 主机上若容
 
 ## 数据与留存
 
-存储用的是 **SQLite**（Python 标准库自带，没有独立的数据库服务进程）：整个库就是一个文件 `data/bidagent.db`，里面四张表——`bid_fingerprint`（指纹库）、`bid_job`（定时任务，含暂停态）、`run_history`（运行历史与最近 100 轮结果快照）、`deadline_reminder_log`（截止提醒去重账本）。不需要装 MySQL／PostgreSQL，也不需要连库账号。
+存储用的是 **SQLite**（Python 标准库自带，没有独立的数据库服务进程）：整个库就是一个文件 `data/bidagent.db`，里面四张表——`bid_fingerprint`（指纹库）、`bid_job`（定时任务，含暂停态与订阅推送通道 `push_channels`）、`run_history`（运行历史与最近 100 轮结果快照）、`deadline_reminder_log`（截止提醒去重账本）。不需要装 MySQL／PostgreSQL，也不需要连库账号。
 
 运行一阵之后本机只会多三样东西，规则写清楚，免得靠猜：
 

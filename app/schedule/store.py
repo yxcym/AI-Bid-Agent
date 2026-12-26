@@ -1,24 +1,25 @@
 """定时任务持久化：SQLite 一张表，进程重启后恢复注册。
 
 为什么不用 APScheduler 的 SQLAlchemyJobStore：那要引入 sqlalchemy 依赖，
-而这里要恢复的全部信息只有 (job_id, query, cron) 三列——原话进，cron 出，
-启动时逐条重新 add 即可，next_run 由调度器自己算。零新依赖，够用且可审查。
+这里要恢复的信息只有 (job_id, query, cron, push_channels) 加 paused/created_at，
+启动时逐条重新注册即可，next_run 由调度器自己算。零新依赖，够用且可审查。
+push_channels（S9）为空字符串＝沿用全局默认推送通道；可选值："" / all / email / webhook / none。
 """
 
 from __future__ import annotations
 
 import sqlite3
-from datetime import datetime
 from app.common.tz import DEFAULT_TZ, now_in
 from pathlib import Path
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS bid_job (
-    job_id     TEXT PRIMARY KEY,
-    query      TEXT NOT NULL,
-    cron       TEXT NOT NULL,
-    created_at TEXT NOT NULL,
-    paused     INTEGER NOT NULL DEFAULT 0
+    job_id       TEXT PRIMARY KEY,
+    query        TEXT NOT NULL,
+    cron         TEXT NOT NULL,
+    created_at   TEXT NOT NULL,
+    paused       INTEGER NOT NULL DEFAULT 0,
+    push_channels TEXT NOT NULL DEFAULT ''
 );
 """
 
@@ -30,13 +31,29 @@ class SqliteJobStore:
         self._tz = tz
         self._init_schema()
 
-    def save(self, job_id: str, query: str, cron: str) -> None:
+    def save(self, job_id: str, query: str, cron: str, push_channels: str = "") -> None:
         with self._connect() as conn:
             conn.execute(
-                "INSERT OR REPLACE INTO bid_job (job_id, query, cron, created_at) "
-                "VALUES (?, ?, ?, ?)",
-                (job_id, query, cron, now_in(self._tz).isoformat(timespec="seconds")),
+                "INSERT OR REPLACE INTO bid_job (job_id, query, cron, created_at, push_channels) "
+                "VALUES (?, ?, ?, ?, ?)",
+                (job_id, query, cron, now_in(self._tz).isoformat(timespec="seconds"), push_channels or ""),
             )
+
+    def update(
+        self,
+        job_id: str,
+        query: str,
+        cron: str,
+        push_channels: str | None = None,
+    ) -> bool:
+        """S8/S9 修改订阅：只更新 query/cron/push_channels，保留原 created_at 与 paused 状态。"""
+        with self._connect() as conn, conn:
+            cur = conn.execute(
+                "UPDATE bid_job SET query = ?, cron = ?, "
+                "push_channels = COALESCE(?, push_channels) WHERE job_id = ?",
+                (query, cron, push_channels, job_id),
+            )
+            return cur.rowcount > 0
 
     def delete(self, job_id: str) -> bool:
         with self._connect() as conn:
@@ -47,6 +64,25 @@ class SqliteJobStore:
         with self._connect() as conn:
             cur = conn.execute("SELECT job_id, query, cron FROM bid_job ORDER BY created_at")
             return [(r["job_id"], r["query"], r["cron"]) for r in cur.fetchall()]
+
+    def rows(self) -> list[dict]:
+        """完整行（含 push_channels / paused / created_at），供重启 restore 使用。"""
+        with self._connect() as conn:
+            cur = conn.execute(
+                "SELECT job_id, query, cron, push_channels, paused, created_at "
+                "FROM bid_job ORDER BY created_at"
+            )
+            return [
+                {
+                    "job_id": r["job_id"],
+                    "query": r["query"],
+                    "cron": r["cron"],
+                    "push_channels": r["push_channels"] or "",
+                    "paused": bool(r["paused"]),
+                    "created_at": r["created_at"] or "",
+                }
+                for r in cur.fetchall()
+            ]
 
     def set_paused(self, job_id: str, paused: bool) -> None:
         with self._connect() as conn, conn:
@@ -74,3 +110,5 @@ class SqliteJobStore:
             have = {r["name"] for r in conn.execute("PRAGMA table_info(bid_job)")}
             if "paused" not in have:
                 conn.execute("ALTER TABLE bid_job ADD COLUMN paused INTEGER NOT NULL DEFAULT 0")
+            if "push_channels" not in have:
+                conn.execute("ALTER TABLE bid_job ADD COLUMN push_channels TEXT NOT NULL DEFAULT ''")

@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import hashlib
+import inspect
 import logging
 from datetime import datetime, timedelta
 from typing import Callable
@@ -26,6 +27,9 @@ from app.schedule.store import SqliteJobStore
 
 log = logging.getLogger(__name__)
 
+# S9 订阅级推送通道模式：""＝跟随全局默认；"all"＝邮件+群；"email"＝仅邮件；"webhook"＝仅群；"none"＝只出文档不推送
+PUSH_MODES = ("", "all", "email", "webhook", "none")
+
 # 标准 cron 周日=0，APScheduler 用 mon..sun 名称，这里显式映射，避免歧义
 _DOW = {"0": "sun", "1": "mon", "2": "tue", "3": "wed", "4": "thu", "5": "fri", "6": "sat", "7": "sun"}
 
@@ -38,14 +42,23 @@ class TaskScheduler:
         self._config = config
         self._store = store
         self._scheduler = BackgroundScheduler(timezone=config.schedule.timezone)
-        self._job_func: Callable[[str], None] | None = None
-        # APScheduler 会把 kwargs 当参数传给任务函数，不能塞 cron；cron 只用于展示，进程内记一份
+        self._job_func: Callable[..., None] | None = None
+        # APScheduler 会把 kwargs 当参数传给任务函数，不能塞 cron；cron 与订阅通道模式只用于展示与触发，进程内记一份
         self._crons: dict[str, str] = {}
+        self._push_modes: dict[str, str] = {}
+        self._job_accepts_push_channels = False
         # 本次进程启动调度器的时刻：D7 只把「进程启动前就已计划触发」的项判为停机错过
         self._started_at: datetime | None = None
 
-    def bind(self, job_func: Callable[[str], None]) -> None:
+    def bind(self, job_func: Callable[..., None]) -> None:
         self._job_func = job_func
+        try:
+            params = inspect.signature(job_func).parameters.values()
+            self._job_accepts_push_channels = any(
+                p.name == "push_channels" or p.kind == inspect.Parameter.VAR_KEYWORD for p in params
+            )
+        except (TypeError, ValueError):
+            self._job_accepts_push_channels = False
 
     def start(self) -> None:
         if not self._scheduler.running:
@@ -56,16 +69,18 @@ class TaskScheduler:
         if self._scheduler.running:
             self._scheduler.shutdown(wait=False)
 
-    def add(self, query: str, cron: str) -> str:
+    def add(self, query: str, cron: str, push_channels: str = "") -> str:
         if not self._config.schedule.enabled:
             raise BizException("定时功能已在配置中关闭（schedule.enabled=false）")
         if self._job_func is None:
             raise BizException("调度器尚未绑定执行器")
+        if push_channels not in PUSH_MODES:
+            raise BizException(f"push_channels 取值无效：{push_channels}（可选：空 / all / email / webhook / none）")
 
         job_id = "bid-" + hashlib.md5(f"{query}|{cron}".encode()).hexdigest()[:10]
-        self._register(job_id, query, cron)
+        self._register(job_id, query, cron, push_channels=push_channels)
         if self._store is not None:
-            self._store.save(job_id, query, cron)
+            self._store.save(job_id, query, cron, push_channels)
         return job_id
 
     def add_reminder_job(self, func: Callable[[], None], hour: int = 8, minute: int = 30) -> str:
@@ -89,9 +104,14 @@ class TaskScheduler:
             return 0
         restored = 0
         paused = self._store.paused_ids()
-        for job_id, query, cron in self._store.all():
+        if hasattr(self._store, "rows"):
+            raw_rows = self._store.rows()
+            triples = [(r["job_id"], r["query"], r["cron"], r.get("push_channels") or "") for r in raw_rows]
+        else:
+            triples = [(job_id, query, cron, "") for job_id, query, cron in self._store.all()]
+        for job_id, query, cron, mode in triples:
             try:
-                self._register(job_id, query, cron)
+                self._register(job_id, query, cron, push_channels=mode)
                 if job_id in paused:
                     self._scheduler.pause_job(job_id)
                 restored += 1
@@ -110,6 +130,7 @@ class TaskScheduler:
                     "id": job.id,
                     "query": job.args[0] if job.args else "",
                     "cron": self._crons.get(job.id, ""),
+                    "push_channels": self._push_modes.get(job.id, ""),
                     "next_run": job.next_run_time.isoformat() if job.next_run_time else None,
                     "paused": paused,
                 }
@@ -187,6 +208,43 @@ class TaskScheduler:
             self._store.set_paused(job_id, False)
         return True
 
+    def update(
+        self,
+        job_id: str,
+        query: str | None = None,
+        cron: str | None = None,
+        push_channels: str | None = None,
+    ) -> dict | None:
+        """S8/S9 修改订阅的频率、查询原话或推送通道。
+
+        - 不触发抓取，也不改 job_id（前端引用与库主键保持稳定）；
+        - 先校验全部入参再写内存/落盘，非法 cron 或通道不落库；
+        - 保留原 paused 状态（replace_existing 会把暂停任务重新算 next_run_time，需显式恢复暂停）。
+        """
+        cur = self.get_job(job_id)
+        if cur is None:
+            return None
+        new_query = cur["query"] if query is None else str(query).strip()
+        if len(new_query) < 2:
+            raise BizException("查询原话不能为空（至少 2 个字）", status_code=400)
+        new_cron = cur["cron"] if cron is None else str(cron).strip()
+        to_trigger(new_cron, self._config.schedule.timezone)  # 非法 cron 在这里抛 BizException
+        new_mode = cur.get("push_channels") or "" if push_channels is None else str(push_channels).strip()
+        if new_mode not in PUSH_MODES:
+            raise BizException(
+                "push_channels 取值无效（可选：空（跟随全局）/ all / email / webhook / none）",
+                status_code=400,
+            )
+        was_paused = bool(cur["paused"])
+        self._register(job_id, new_query, new_cron, push_channels=new_mode)
+        if was_paused:
+            self._scheduler.pause_job(job_id)
+        if self._store is not None:
+            self._store.update(job_id, new_query, new_cron, new_mode)
+            if was_paused:
+                self._store.set_paused(job_id, True)
+        return self.get_job(job_id)
+
     def get_job(self, job_id: str) -> dict | None:
         if job_id.startswith(SYSTEM_PREFIX):
             return None
@@ -202,6 +260,7 @@ class TaskScheduler:
         if in_memory:
             self._scheduler.remove_job(job_id)
         self._crons.pop(job_id, None)
+        self._push_modes.pop(job_id, None)
         in_store = self._store.delete(job_id) if self._store is not None else False
         return in_memory or in_store
 
@@ -211,12 +270,18 @@ class TaskScheduler:
 
     # ------------------------------------------------------ 内部
 
-    def _register(self, job_id: str, query: str, cron: str) -> None:
-        self._crons[job_id] = cron
+    def _register(self, job_id: str, query: str, cron: str, push_channels: str = "") -> None:
+        trigger = to_trigger(cron, self._config.schedule.timezone)
+        kwargs = (
+            {"push_channels": push_channels}
+            if push_channels and self._job_accepts_push_channels
+            else {}
+        )
         self._scheduler.add_job(
             self._job_func,
-            trigger=to_trigger(cron, self._config.schedule.timezone),
+            trigger=trigger,
             args=[query],
+            kwargs=kwargs,
             id=job_id,
             name=query,
             replace_existing=True,
@@ -224,6 +289,8 @@ class TaskScheduler:
             max_instances=1,
             misfire_grace_time=300,
         )
+        self._crons[job_id] = cron
+        self._push_modes[job_id] = push_channels
 
 
 def _prev_fire_within(trigger: CronTrigger, now: datetime, hours: int = 24) -> datetime | None:
@@ -250,6 +317,9 @@ def to_trigger(cron: str, timezone: str) -> CronTrigger:
     minute, hour, day, month, dow = fields
     if dow not in ("*", "?"):
         dow = _DOW.get(dow, dow)
-    return CronTrigger(
-        minute=minute, hour=hour, day=day, month=month, day_of_week=dow, timezone=timezone
-    )
+    try:
+        return CronTrigger(
+            minute=minute, hour=hour, day=day, month=month, day_of_week=dow, timezone=timezone
+        )
+    except ValueError as exc:
+        raise BizException(f"cron 表达式非法（{cron}）：{exc}", status_code=400) from exc

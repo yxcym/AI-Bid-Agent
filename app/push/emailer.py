@@ -238,20 +238,24 @@ class EmailPusher:
         self._send(msg)
         return ", ".join(self._cfg.to_addrs)
 
-    def send_alert(self, title: str, text: str) -> str:
-        """故障提醒：没有文档附件、没有新增条目，只是一段要说清楚的话。
+    def send_alert(self, title: str, text: str, subject_prefix: str = "运行异常") -> str:
+        """故障/提醒类纯文本消息：没有文档附件、没有新增条目，只是一段要说清楚的话。
 
-        推送默认「无新增就不发」，这套规则对公告是对的，对故障是致命的——
-        连续挂掉的日子和风平浪静的日子在收件箱里长得一样。这类消息单独一条通道。
+        subject_prefix 默认「运行异常」（保留原有标题格式）；截止提醒传 "" 避免被误标成运行异常。
         """
         c = self._cfg
         msg = EmailMessage()
-        msg["Subject"] = f"AI-Bid-Agent 运行异常：{title}"
+        prefix = f"AI-Bid-Agent {subject_prefix}：{title}" if subject_prefix else f"AI-Bid-Agent {title}"
+        msg["Subject"] = prefix
         msg["From"] = formataddr(("AI-Bid-Agent", c.from_addr or c.username))
         msg["To"] = ", ".join(c.to_addrs)
         msg.set_content(text)
         self._send(msg)
         return ", ".join(c.to_addrs)
+
+    def send_test_reminder(self, text: str) -> str:
+        """S6 截止提醒试发：复用纯文本消息格式，标题明确标【测试】，不附带文档也不写提醒账本。"""
+        return self.send_alert("【测试】投标截止提醒", text, subject_prefix="")
 
     def _send(self, msg: EmailMessage) -> None:
         host, port = self._resolve_host_port()

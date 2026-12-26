@@ -81,6 +81,45 @@ LOG_FILE = _setup_file_logging()
 log = logging.getLogger("bidagent")
 
 
+def _format_reminder_item_line(days: int, title: str) -> str:
+    """S7：T-0（days=0）写「今天截止」，其余写「还有 N 天截止」。"""
+    if days == 0:
+        return f"· 今天截止：{title}"
+    return f"· 还有 {days} 天截止：{title}"
+
+
+def _format_reminder_lines(chosen: list[tuple[int, dict]]) -> list[str]:
+    from app.pipeline.fields import brief_fields
+
+    lines = ["以下公告即将到投标截止时间，请留意："]
+    for days, r in chosen:
+        lines.append(_format_reminder_item_line(days, r["title"]))
+        brief = brief_fields(r.get("fields") or {})
+        if brief:
+            lines.append(f"  {brief}")
+        lines.append(f"  来源：{r['source'] or '—'}")
+        lines.append(f"  链接：{r['url']}")
+    return lines
+
+
+def _send_text_alert(pusher, title: str, text: str, subject_prefix: str = "") -> None:
+    """调用推送器的纯文本提醒接口；若支持 subject_prefix（正式推送器）则传入避免误标「运行异常」。"""
+    import inspect
+
+    send_alert = getattr(pusher, "send_alert")
+    try:
+        params = inspect.signature(send_alert).parameters.values()
+        accepts_prefix = "subject_prefix" in inspect.signature(send_alert).parameters or any(
+            p.kind == inspect.Parameter.VAR_KEYWORD for p in params
+        )
+    except (TypeError, ValueError):
+        accepts_prefix = False
+    if accepts_prefix:
+        send_alert(title, text, subject_prefix=subject_prefix)
+    else:
+        send_alert(title, text)
+
+
 class AppContext:
     """运行时容器：一个实例串起全部模块。"""
 
@@ -132,55 +171,87 @@ class AppContext:
             log.warning("intent.parser=llm 但未配置 BIDAGENT_LLM_API_KEY，自动回退 rule")
         return RuleIntentParser(tz=tz)
 
+    def _reminder_tiers(self) -> list[int]:
+        """合法的提前天数档位（0..90），降序去重；0 代表 T-0 当天。"""
+        tiers: set[int] = set()
+        for raw in self.config.reminder.days_before or []:
+            try:
+                v = int(raw)
+            except (TypeError, ValueError):
+                continue
+            if 0 <= v <= 90:
+                tiers.add(v)
+        return sorted(tiers, reverse=True)
+
+    def _reminder_pairs(self):
+        return [("email", self.pusher), ("webhook", self.webhook)]
+
+    def _due_items_for_channel(self, day, channel: str, rows: list | None = None) -> list[tuple[int, dict]]:
+        """按 S7 规则筛出指定日期、指定通道应当发出的 (剩余天数, 行) 列表（只读，不发送不记账）。
+
+        1. 档位日当天（days ∈ days_before）：尚未对该通道发过当日该天数提醒 → 入选；
+        2. 漏档补发：昨天是配置档位 t=days+1（如 T-3）但该档位从未成功送达（停机错过），
+           且今天尚未发过 → 补发一次，文案写真实剩余天数（「还有 2 天截止」）；
+        3. 其余非档位日不发，避免新入库公告在中间日天天被提醒。
+        """
+        tiers = self._reminder_tiers()
+        tier_set = set(tiers)
+        if not tiers:
+            return []
+        if rows is None:
+            rows = self.dedup.upcoming_deadlines(day, day + timedelta(days=max(tiers)))
+        sent_date = day.isoformat()
+        items: list[tuple[int, dict]] = []
+        for r in rows:
+            days = (r["deadline_date"] - day).days
+            if days < 0:
+                continue
+            if days not in tier_set:
+                prev_tier = days + 1
+                if prev_tier not in tier_set:
+                    continue
+                if self.dedup.has_tier_delivered(r["fingerprint"], prev_tier):
+                    continue
+            if self.dedup.has_reminder(r["fingerprint"], days, sent_date, channel):
+                continue
+            items.append((days, r))
+        items.sort(key=lambda x: (x[1]["deadline_date"], x[1]["title"]))
+        return items
+
     def _send_deadline_reminders(self) -> None:
-        """每天检查已见公告的投标截止日，按 T-7/T-3/T-1 提醒一次（同天同通道去重）。"""
+        """每天检查已见公告的投标截止日，按配置档位（默认 T-7/T-3/T-1/T-0）与漏档补发提醒。
+
+        D4：先只读筛选，send_alert 成功后才逐条 record_reminder（写 days_left=实际剩余天数）；
+        同天同通道用 has_reminder 幂等去重，重启不会重复轰炸同一天。
+        """
         cfg = self.config.reminder
         if not cfg.enabled:
             return
-        today = today_in(self.config.schedule.timezone)
-        wanted = set(cfg.days_before)
-        if not wanted:
+        tiers = self._reminder_tiers()
+        if not tiers:
             return
+        today = today_in(self.config.schedule.timezone)
         try:
-            rows = self.dedup.upcoming_deadlines(today, today + timedelta(days=max(wanted)))
+            rows = self.dedup.upcoming_deadlines(today, today + timedelta(days=max(tiers)))
         except Exception:
             log.exception("读取截止提醒数据失败")
             return
-        items = []
-        for r in rows:
-            days = (r["deadline_date"] - today).days
-            if days in wanted:
-                items.append((days, r))
-        if not items:
-            return
         # 每个推送入口各自去重：邮件失败不影响群机器人收到，重启也不会重复轰炸同一天
-        for pusher, channel in ((self.pusher, "email"), (self.webhook, "webhook")):
+        for channel, pusher in self._reminder_pairs():
             if not getattr(pusher, "enabled", False):
                 continue
-            send_alert = getattr(pusher, "send_alert", None)
-            if send_alert is None:
+            if getattr(pusher, "send_alert", None) is None:
                 continue
-            # D4：先只读查重，不提前占坑——发送成功后再记账，失败当天后续触发仍可重试。
-            # 并发防重由系统提醒任务 max_instances=1 + coalesce=True 保证（不会同刻跑两趟提醒）。
-            chosen = [
-                (days, r)
-                for days, r in items
-                if not self.dedup.has_reminder(r["fingerprint"], days, today.isoformat(), channel)
-            ]
+            try:
+                chosen = self._due_items_for_channel(today, channel, rows=rows)
+            except Exception:
+                log.exception("筛选截止提醒候选失败(channel=%s)", channel)
+                continue
             if not chosen:
                 continue
-            chosen.sort(key=lambda x: (x[1]["deadline_date"], x[1]["title"]))
-            lines = ["以下公告即将到投标截止时间，请留意："]
-            for days, r in chosen:
-                fields = r["fields"]
-                lines.append(f"· 还有 {days} 天截止：{r['title']}")
-                brief = brief_fields(fields)
-                if brief:
-                    lines.append(f"  {brief}")
-                lines.append(f"  来源：{r['source'] or '—'}")
-                lines.append(f"  链接：{r['url']}")
+            text = "\n".join(_format_reminder_lines(chosen))
             try:
-                send_alert("投标截止提醒", "\n".join(lines))
+                _send_text_alert(pusher, "投标截止提醒", text, subject_prefix="")
             except Exception as exc:
                 log.warning("截止提醒发送失败(%s，未记账，稍后可重试): %s", channel, exc)
                 continue
@@ -191,10 +262,117 @@ class AppContext:
                 except Exception:
                     log.exception("截止提醒发送成功后落账失败(%s, fp=%s)", channel, r["fingerprint"])
 
-    def _run_scheduled(self, query: str) -> None:
+    def preview_deadline_reminders(self, target_date=None) -> dict:
+        """S6 预览：只跑与真实发送完全相同的筛选函数，绝不发送、绝不写 deadline_reminder_log。
+
+        target_date 不传默认今天（按各通道今天尚未发送过滤）；传明天日期可看「明早会推什么」。
+        """
+        from app.pipeline.fields import brief_fields
+
+        day = target_date or today_in(self.config.schedule.timezone)
+        tiers = self._reminder_tiers()
+        rows = (
+            self.dedup.upcoming_deadlines(day, day + timedelta(days=max(tiers))) if tiers else []
+        )
+        channels_out: list[dict] = []
+        union: dict[str, dict] = {}
+        for channel, pusher in self._reminder_pairs():
+            enabled = bool(getattr(pusher, "enabled", False))
+            chosen = self._due_items_for_channel(day, channel, rows=rows)
+            label = "邮件" if channel == "email" else "群机器人"
+            ch_items: list[dict] = []
+            for days, r in chosen:
+                brief = brief_fields(r.get("fields") or {})
+                item = {
+                    "fingerprint": r["fingerprint"],
+                    "title": r["title"],
+                    "url": r["url"],
+                    "source": r["source"],
+                    "deadline": r["deadline_date"].isoformat(),
+                    "days_left": days,
+                    "label": "今天截止" if days == 0 else f"还有 {days} 天截止",
+                    "brief": brief,
+                    "line": _format_reminder_item_line(days, r["title"]),
+                }
+                ch_items.append(item)
+                if enabled:
+                    if r["fingerprint"] not in union:
+                        union[r["fingerprint"]] = {**item, "channels": []}
+                    union[r["fingerprint"]]["channels"].append(channel)
+            channels_out.append(
+                {"key": channel, "label": label, "enabled": enabled, "count": len(ch_items), "items": ch_items}
+            )
+        ordered = sorted(union.values(), key=lambda x: (x["deadline"], x["title"]))
+        return {
+            "date": day.isoformat(),
+            "is_today": day == today_in(self.config.schedule.timezone),
+            "enabled": bool(self.config.reminder.enabled),
+            "hour": int(self.config.reminder.hour),
+            "minute": int(self.config.reminder.minute),
+            "days_before": tiers,
+            "channels": channels_out,
+            "items": ordered,
+            "count": len(ordered),
+        }
+
+    def test_deadline_reminders(self, target_date=None) -> dict:
+        """S6 试发：向所有已启用通道发一条标明【测试】的提醒样例，绝不写 deadline_reminder_log。"""
+        day = target_date or today_in(self.config.schedule.timezone)
+        sent: list[str] = []
+        errors: list[str] = []
+        preview_count = 0
+        for channel, pusher in self._reminder_pairs():
+            if not getattr(pusher, "enabled", False):
+                continue
+            if getattr(pusher, "send_test_reminder", None) is None and getattr(pusher, "send_alert", None) is None:
+                continue
+            label = "邮件" if channel == "email" else "群机器人"
+            chosen = self._due_items_for_channel(day, channel)
+            if channel == "email":
+                preview_count = len(chosen)
+            else:
+                preview_count = max(preview_count, len(chosen))
+            body: list[str] = [
+                "【测试】这是一条投标截止提醒格式测试，不消耗任何项目的正式提醒名额。",
+                "",
+            ]
+            if chosen:
+                body.extend(_format_reminder_lines(chosen[:5]))
+                if len(chosen) > 5:
+                    body.append(f"……（共 {len(chosen)} 条命中，此处仅展示前 5 条）")
+            else:
+                body.extend(
+                    [
+                        "所选日期暂无命中的正式提醒条目，以下展示文案格式示例：",
+                        _format_reminder_item_line(0, "示例：某单位服务器采购项目"),
+                        _format_reminder_item_line(3, "示例：某学院实验室设备采购项目"),
+                    ]
+                )
+            body.extend(["", "—— 本消息为测试试发，未写入提醒账本，正式提醒仍按原规则正常发送。"])
+            text = "\n".join(body)
+            try:
+                if callable(getattr(pusher, "send_test_reminder", None)):
+                    target = pusher.send_test_reminder(text)
+                else:
+                    _send_text_alert(pusher, "【测试】投标截止提醒", text, subject_prefix="")
+                    target = label
+                sent.append(f"{label}→{target}")
+            except Exception as exc:
+                errors.append(f"{label}：{exc}")
+        return {
+            "sent": sent,
+            "errors": errors,
+            "date": day.isoformat(),
+            "preview_count": preview_count,
+        }
+
+    def _run_scheduled(self, query: str, push_channels: str | None = None) -> None:
         """定时触发的入口：跑一轮但不再注册新任务（否则自己套自己）。"""
         try:
-            self.pipeline.run(query, write_doc=True, allow_schedule=False)
+            if push_channels:
+                self.pipeline.run(query, write_doc=True, allow_schedule=False, push_channels=push_channels)
+            else:
+                self.pipeline.run(query, write_doc=True, allow_schedule=False)
         except BusyException:
             # 「忙」不是故障：上一轮还没跑完，本轮让路。不打堆栈，免得日志里看着像出了事
             log.warning("定时任务跳过：上一轮仍在执行（query=%s）", query)

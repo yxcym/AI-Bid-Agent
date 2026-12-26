@@ -3,7 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } 
 import echarts from './echarts'
 import type { EChartsType } from 'echarts/core'
 import { api } from './api'
-import type { FileItem, Health, HistoryDaily, HistoryRecent, Job, ParsedIntent, PipelineResult, ProjectGroup } from './types'
+import type { FileItem, Health, HistoryDaily, HistoryRecent, Job, ParsedIntent, PipelineResult, ProjectGroup, ReminderPreview } from './types'
 
 const EXAMPLES = [
   '最近3个月的上海充电桩招标信息都有哪些，请汇总后每天9:00发送给我',
@@ -114,7 +114,7 @@ const backendTag = computed<TagState>(() => {
       : { cls: 'tag-muted', text: '连接中…', title: '' }
   }
   if (h.demo_mode) {
-    const title = '写操作已禁用：推送自测 / 清指纹 / 删任务 / 定时注册' + (h.mock ? '；当前为内置演示数据' : '')
+    const title = '写操作已禁用：推送自测 / 提醒试发 / 修改与删任务 / 补推与清指纹' + (h.mock ? '；当前为内置演示数据' : '')
     return { cls: 'tag-warn', text: '演示模式·只读', title }
   }
   if (h.mock) return { cls: 'tag-warn', text: 'MOCK 演示数据', title: '当前使用内置演示数据，不是真实站点抓取' }
@@ -686,6 +686,105 @@ async function testPush() {
   }
 }
 
+// ---------------- 截止提醒预览与试发（S6） ----------------
+const reminderPreview = ref<ReminderPreview | null>(null)
+const reminderPreviewOpen = ref(false)
+const reminderPreviewDate = ref('')
+const reminderPreviewLoading = ref(false)
+const reminderTestLoading = ref(false)
+const reminderMsg = ref('')
+const reminderOk = ref(false)
+
+async function loadReminderPreview() {
+  reminderPreviewLoading.value = true
+  reminderMsg.value = ''
+  try {
+    reminderPreview.value = await api.reminderPreview(reminderPreviewDate.value || undefined)
+    reminderPreviewOpen.value = true
+  } catch (e) {
+    reminderOk.value = false
+    reminderMsg.value = (e as Error).message
+  } finally {
+    reminderPreviewLoading.value = false
+  }
+}
+
+function toggleReminderPreview() {
+  if (reminderPreviewOpen.value) {
+    reminderPreviewOpen.value = false
+    return
+  }
+  void loadReminderPreview()
+}
+
+async function sendReminderTest() {
+  if (isDemoMode.value || reminderTestLoading.value) return
+  reminderTestLoading.value = true
+  reminderMsg.value = ''
+  try {
+    const res = await api.testReminder()
+    reminderOk.value = res.errors.length === 0
+    const ok = res.sent.length ? `测试提醒已发出（不占正式名额）：${res.sent.join('、')}` : ''
+    reminderMsg.value = res.errors.length ? `${ok}；失败：${res.errors.join('；')}` : ok || '未找到已启用推送通道'
+  } catch (e) {
+    reminderOk.value = false
+    reminderMsg.value = (e as Error).message
+  } finally {
+    reminderTestLoading.value = false
+  }
+}
+
+function channelName(key: string): string {
+  return key === 'email' ? '邮件' : '群机器人'
+}
+
+// ---------------- 订阅任务编辑与推送通道（S8 / S9） ----------------
+const editDialogEl = ref<HTMLDialogElement | null>(null)
+const editingJobId = ref<string | null>(null)
+const editTargetPaused = ref(false)
+const editSaving = ref(false)
+const editError = ref('')
+const editForm = reactive({ query: '', cron: '', push_channels: '' })
+
+function pushModeShort(mode?: string): string {
+  if (mode === 'all') return '推送：邮件+群'
+  if (mode === 'email') return '推送：仅邮件'
+  if (mode === 'webhook') return '推送：仅群'
+  if (mode === 'none') return '只出文档'
+  return ''
+}
+
+function openTaskEdit(j: Job) {
+  editingJobId.value = j.id
+  editForm.query = j.query
+  editForm.cron = j.cron
+  editForm.push_channels = j.push_channels || ''
+  editTargetPaused.value = j.paused
+  editError.value = ''
+  editDialogEl.value?.showModal()
+}
+
+async function saveTaskEdit() {
+  if (!editingJobId.value || editSaving.value) return
+  editSaving.value = true
+  editError.value = ''
+  try {
+    await api.updateTask(editingJobId.value, {
+      query: editForm.query.trim(),
+      cron: editForm.cron.trim(),
+      push_channels: editForm.push_channels,
+    })
+    tasks.value = await api.tasks()
+    if (health.value) health.value = await api.health()
+    editDialogEl.value?.close()
+    editingJobId.value = null
+  } catch (e) {
+    editError.value = (e as Error).message
+  } finally {
+    editSaving.value = false
+  }
+}
+
 function fmtTime(v: string | number | null): string {
   if (v === null || v === undefined || v === '') return '—'
   const d = new Date(v)
@@ -747,11 +846,51 @@ function docUrl(path: string | null): string {
       <button class="btn btn-sm lead" :disabled="loading.push" @click="testPush">
         {{ loading.push ? '发送中…' : '推送自测' }}
       </button>
+      <button class="btn btn-sm" :disabled="reminderPreviewLoading" title="只读查看按当前规则会提醒的条目，不发送也不写提醒账本" @click="toggleReminderPreview">
+        {{ reminderPreviewLoading ? '查询中…' : reminderPreviewOpen ? '收起提醒预览' : '截止提醒预览' }}
+      </button>
+      <button
+        class="btn btn-sm"
+        :disabled="isDemoMode || reminderTestLoading"
+        :title="isDemoMode ? '演示模式已禁用写操作' : '发一条标明【测试】的提醒样例，不消耗正式提醒名额'"
+        @click="sendReminderTest"
+      >{{ reminderTestLoading ? '试发中…' : '提醒试发' }}</button>
       <button class="btn btn-sm" :disabled="loading.meta" @click="refreshMeta">刷新</button>
       <!-- 不可恢复的操作：离开品牌区，放在面板末尾，且走自己的确认框 -->
       <span class="spacer"></span>
       <button class="btn btn-sm btn-danger" @click="clearFingerprints">清空指纹</button>
       <p v-if="pushMsg" class="settings-msg" :class="pushOk ? 'ok' : 'err'">{{ pushMsg }}</p>
+      <p v-if="reminderMsg" class="settings-msg" :class="reminderOk ? 'ok' : 'err'">{{ reminderMsg }}</p>
+      <div v-if="reminderPreviewOpen && reminderPreview" class="reminder-preview">
+        <div class="reminder-preview-head">
+          <span>预览日期</span>
+          <input v-model="reminderPreviewDate" type="date" @change="loadReminderPreview" />
+          <button class="btn btn-sm" :disabled="reminderPreviewLoading" @click="reminderPreviewDate = ''; loadReminderPreview()">回到今天</button>
+          <span>
+            {{ reminderPreview.date }}{{ reminderPreview.is_today ? '（今天尚未发出的）' : '（该日预计发出的）' }} · 共 <b>{{ reminderPreview.count }}</b> 条
+          </span>
+          <span class="muted-xs">
+            每天 {{ String(reminderPreview.hour).padStart(2, '0') }}:{{ String(reminderPreview.minute).padStart(2, '0') }} · 档位 T-{{ reminderPreview.days_before.join('/T-') }}
+          </span>
+          <span v-for="ch in reminderPreview.channels" :key="ch.key" class="tag" :class="ch.enabled ? 'tag-ok' : 'tag-muted'">
+            {{ ch.label }}{{ ch.enabled ? ` ${ch.count} 条` : '未启用' }}
+          </span>
+          <span v-if="!reminderPreview.enabled" class="tag tag-warn">提醒总开关已关闭，此处仅为模拟筛选</span>
+        </div>
+        <ul v-if="reminderPreview.items.length" class="reminder-preview-list">
+          <li v-for="it in reminderPreview.items" :key="it.fingerprint">
+            <div>
+              <span class="tag" :class="it.days_left === 0 ? 'tag-warn' : 'tag-muted'" style="margin-right: 6px;">{{ it.label }}</span>
+              <a :href="it.url" target="_blank">{{ it.title }}</a>
+            </div>
+            <span class="muted-xs">
+              截止 {{ it.deadline }} · {{ it.source || '—' }}
+              <template v-if="it.channels?.length"> · 将发往 {{ it.channels.map(channelName).join('、') }}</template>
+            </span>
+          </li>
+        </ul>
+        <p v-else class="empty-line" style="margin: 8px 0 0;">该日期按当前规则与去重记录，没有需要新发出的截止提醒（已发过或档位已送达的不会重复发）。</p>
+      </div>
     </div>
   </header>
 
@@ -1076,6 +1215,7 @@ function docUrl(path: string | null): string {
               {{ j.query }}
               <br /><code class="task-cron">{{ j.cron }}</code>
               <span v-if="j.paused" class="tag tag-warn task-flag">已暂停</span>
+              <span v-if="j.push_channels && pushModeShort(j.push_channels)" class="tag tag-muted task-flag">{{ pushModeShort(j.push_channels) }}</span>
             </td>
             <td data-label="下次执行">{{ j.paused ? '已暂停' : fmtTime(j.next_run) }}</td>
             <td data-label="上次运行">
@@ -1100,6 +1240,7 @@ function docUrl(path: string | null): string {
                 <button class="btn btn-sm" :disabled="!!busyTask[j.id]" @click="toggleTask(j)">
                   {{ busyTask[j.id] === 'pause' ? '暂停中…' : busyTask[j.id] === 'resume' ? '恢复中…' : j.paused ? '恢复' : '暂停' }}
                 </button>
+                <button class="btn btn-sm" :disabled="!!busyTask[j.id]" @click="openTaskEdit(j)">编辑</button>
                 <button class="btn btn-danger btn-sm" :disabled="!!busyTask[j.id]" @click="deleteTask(j.id)">删除</button>
               </span>
             </td>
@@ -1136,6 +1277,41 @@ function docUrl(path: string | null): string {
     <div class="confirm-actions">
       <button class="btn" @click="confirmEl?.close()">取消</button>
       <button class="btn btn-danger-solid" @click="confirmClearFingerprints">确认清空</button>
+    </div>
+  </dialog>
+
+  <dialog ref="editDialogEl" class="confirm task-edit" aria-labelledby="task-edit-title">
+    <h3 id="task-edit-title">编辑订阅任务</h3>
+    <p>保存只修改任务设置，不会立即触发抓取，也不会重新注册新任务；下次执行按新频率计算。</p>
+    <div class="edit-field">
+      <span>查询原话</span>
+      <input v-model="editForm.query" type="text" maxlength="200" />
+    </div>
+    <div class="edit-field">
+      <span>执行频率（cron：分 时 日 月 周，周日为 0）</span>
+      <input v-model="editForm.cron" class="mono" type="text" placeholder="0 9 * * *" />
+      <div class="cron-presets">
+        <button type="button" class="btn btn-sm" @click="editForm.cron = '0 9 * * *'">每天 9:00</button>
+        <button type="button" class="btn btn-sm" @click="editForm.cron = '30 8 * * *'">每天 8:30</button>
+        <button type="button" class="btn btn-sm" @click="editForm.cron = '0 9 * * mon-fri'">工作日 9:00</button>
+        <button type="button" class="btn btn-sm" @click="editForm.cron = '0 9 * * 1'">每周一 9:00</button>
+      </div>
+    </div>
+    <div class="edit-field">
+      <span>推送通道（只控制发给谁，不改变全局去重）</span>
+      <select v-model="editForm.push_channels">
+        <option value="">默认（跟随全局推送设置）</option>
+        <option value="all">邮件+群</option>
+        <option value="email">仅邮件</option>
+        <option value="webhook">仅群机器人</option>
+        <option value="none">只出文档不推送</option>
+      </select>
+    </div>
+    <p v-if="editTargetPaused" class="edit-hint">当前任务处于暂停状态，保存后仍将保持暂停（需要时点「恢复」才会按计划运行）。</p>
+    <p v-if="editError" class="settings-msg err">{{ editError }}</p>
+    <div class="confirm-actions">
+      <button class="btn" :disabled="editSaving" @click="editDialogEl?.close()">取消</button>
+      <button class="btn btn-primary" :disabled="editSaving" @click="saveTaskEdit">{{ editSaving ? '保存中…' : '保存修改' }}</button>
     </div>
   </dialog>
 </template>

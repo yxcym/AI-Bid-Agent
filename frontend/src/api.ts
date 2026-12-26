@@ -1,6 +1,6 @@
 /** 薄 API 层：统一解包 {success, message, data}，非 2xx 或 success=false 一律抛错。 */
 
-import type { FileItem, Health, HistoryDaily, HistoryRecent, Job, ParsedIntent, PipelineResult } from './types'
+import type { FileItem, Health, HistoryDaily, HistoryRecent, Job, ParsedIntent, PipelineResult, ReminderPreview } from './types'
 
 /** 推送测试返回结构：多渠道聚合，sent/errors 各自成列 */
 export interface PushTestResult {
@@ -57,6 +57,18 @@ export const api = {
   resumeTask: (id: string) => post<Job>(`/api/tasks/${encodeURIComponent(id)}/resume`, {}),
 
   runTask: (id: string) => post<PipelineResult>(`/api/tasks/${encodeURIComponent(id)}/run`, {}),
+
+  updateTask: (id: string, payload: { query?: string; cron?: string; push_channels?: string }) =>
+    request<Job>(`/api/tasks/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+
+  reminderPreview: (date?: string) =>
+    request<ReminderPreview>(`/api/reminders/preview${date ? `?date=${encodeURIComponent(date)}` : ''}`),
+
+  testReminder: () => post<{ sent: string[]; errors: string[] }>('/api/reminders/test', {}),
 
   historyRecent: (limit = 12) => request<HistoryRecent[]>(`/api/history/recent?limit=${limit}`),
 

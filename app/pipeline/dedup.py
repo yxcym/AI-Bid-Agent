@@ -201,6 +201,19 @@ class SqliteFingerprintStore:
         """保留给外部直接调用/老测试的原子占位接口；提醒主流程已改用 has+成功后 record。"""
         return self.record_reminder(fingerprint, days_left, sent_date, channel)
 
+    def has_tier_delivered(self, fingerprint: str, tier_days: int) -> bool:
+        """某提醒档位（如 T-3）是否曾成功送达过（不限日期）。
+
+        S7 漏档补发判据：档位 t 当天发成功时落库的 days_left 恰等于 t；
+        停机错过该档位则库中无 days_left == t 的记录，次日剩余 t-1 天可补发一次。
+        """
+        with closing(self._connect()) as conn:
+            row = conn.execute(
+                "SELECT 1 FROM deadline_reminder_log WHERE fingerprint = ? AND days_left = ? LIMIT 1",
+                (fingerprint, int(tier_days)),
+            ).fetchone()
+        return row is not None
+
     # ------------------------------------------------------ 投递追踪与手动补推（D5）
 
     def set_doc_ready(self, fingerprints: list[str], ready: bool = True) -> None:

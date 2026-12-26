@@ -1703,3 +1703,111 @@ code {
     transition-duration: 0.001ms !important;
   }
 }
+
+/* ---------------- 第03轮：截止提醒预览 / 试发与订阅编辑（S6 / S8 / S9） ---------------- */
+
+.reminder-preview {
+  flex: 1 1 100%;
+  margin-top: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+}
+
+.reminder-preview-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
+}
+
+.reminder-preview-head input[type='date'] {
+  padding: 2px 6px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--fs-xs);
+}
+
+.reminder-preview-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  max-height: 280px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.reminder-preview-list li {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line-soft);
+  font-size: var(--fs-sm);
+}
+
+.reminder-preview-list li:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.reminder-preview-list a {
+  color: var(--ink);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.task-edit {
+  max-width: 520px;
+  width: calc(100vw - 32px);
+}
+
+.edit-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-bottom: 12px;
+}
+
+.edit-field > span {
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
+  font-weight: 500;
+}
+
+.edit-field input,
+.edit-field select {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 7px 9px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--fs-sm);
+}
+
+.edit-field .mono {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+
+.cron-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.edit-hint {
+  font-size: var(--fs-xs);
+  color: var(--ink-3);
+  margin: 0 0 10px;
+}
