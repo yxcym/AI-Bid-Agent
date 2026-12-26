@@ -12,8 +12,9 @@ from __future__ import annotations
 
 import hashlib
 import logging
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Callable
+from zoneinfo import ZoneInfo
 
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.cron import CronTrigger
@@ -40,6 +41,8 @@ class TaskScheduler:
         self._job_func: Callable[[str], None] | None = None
         # APScheduler 会把 kwargs 当参数传给任务函数，不能塞 cron；cron 只用于展示，进程内记一份
         self._crons: dict[str, str] = {}
+        # 本次进程启动调度器的时刻：D7 只把「进程启动前就已计划触发」的项判为停机错过
+        self._started_at: datetime | None = None
 
     def bind(self, job_func: Callable[[str], None]) -> None:
         self._job_func = job_func
@@ -47,6 +50,7 @@ class TaskScheduler:
     def start(self) -> None:
         if not self._scheduler.running:
             self._scheduler.start()
+            self._started_at = now_in(self._config.schedule.timezone)
 
     def shutdown(self) -> None:
         if self._scheduler.running:
@@ -112,6 +116,61 @@ class TaskScheduler:
             )
         return out
 
+    def missed_jobs(self, history, now: datetime | None = None) -> dict[str, str]:
+        """D7：返回「疑似因停机错过计划执行」的任务 → 上次计划触发时刻 ISO 串（job_id → iso）。
+
+        判定边界（五条全满足才报，宁可少报也不误报）：
+          1. 任务未暂停（系统任务不在列表内）；
+          2. 上次计划触发点在过去 24 小时窗口内；
+          3. 距现在已超过 5 分钟（misfire_grace_time 宽限期内的任务交给 APScheduler 自己补跑，
+             也避开「09:00 计划、09:00:20 正在跑、run_history 还没落」的假错过）；
+          4. 计划触发点早于本进程调度器启动时刻（本次进程已在运行时的计划不属于停机错过），
+             且晚于任务首次入库时刻（15 点新建每天 9 点任务，不能冤枉 9 点没跑）；
+          5. `run_history` 里该查询在该计划时刻之后没有任何记录（失败/跳过也会留痕，均不算漏掉；
+             用户事后点过同查询「立即执行」也会落 `run_history`，徽标随之自动消失）。
+        已知边界：进程未重启的睡眠唤醒不挂停机徽标；超过 24 小时才开机补看的周任务不在窗口内。
+        """
+        if not self._config.schedule.enabled or history is None or not hasattr(history, "has_run_since"):
+            return {}
+        tz = self._config.schedule.timezone
+        current = now or now_in(tz)
+        started_at = self._started_at or current
+        created_map = self._store.created_map() if self._store is not None else {}
+        out: dict[str, str] = {}
+        for job in self.list_jobs():
+            if job["paused"] or not job["cron"]:
+                continue
+            job_id = job["id"]
+            try:
+                trigger = to_trigger(job["cron"], tz)
+            except Exception:
+                continue
+            prev = _prev_fire_within(trigger, current, hours=24)
+            if prev is None:
+                continue
+            if (current - prev).total_seconds() <= 300:
+                continue
+            if prev >= started_at:
+                continue
+            created_raw = created_map.get(job_id) or ""
+            if created_raw:
+                try:
+                    created_dt = datetime.fromisoformat(created_raw)
+                    if created_dt.tzinfo is None:
+                        created_dt = created_dt.replace(tzinfo=ZoneInfo(tz))
+                    if prev <= created_dt:
+                        continue
+                except ValueError:
+                    pass
+            try:
+                ran = history.has_run_since(job["query"], prev.isoformat())
+            except Exception:
+                log.exception("查询停机错过历史记录失败 job=%s", job_id)
+                continue
+            if not ran:
+                out[job_id] = prev.isoformat()
+        return out
+
     def pause(self, job_id: str) -> bool:
         if self._scheduler.get_job(job_id) is None:
             return False
@@ -165,6 +224,23 @@ class TaskScheduler:
             max_instances=1,
             misfire_grace_time=300,
         )
+
+
+def _prev_fire_within(trigger: CronTrigger, now: datetime, hours: int = 24) -> datetime | None:
+    """回推 `[now - hours, now)` 内最近一次 cron 触发时刻。
+
+    直接用 APScheduler `CronTrigger.get_next_fire_time` 逐跳推进（按字段跳值而非逐分钟扫），
+    不需要引入 croniter 依赖，也能完整保留周几映射、跨月等语义。
+    """
+    cursor = now - timedelta(hours=hours)
+    last: datetime | None = None
+    for _ in range(1500):
+        nxt = trigger.get_next_fire_time(cursor, cursor)
+        if nxt is None or nxt >= now:
+            break
+        last = nxt
+        cursor = nxt
+    return last
 
 
 def to_trigger(cron: str, timezone: str) -> CronTrigger:

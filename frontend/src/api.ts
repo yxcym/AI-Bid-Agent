@@ -8,6 +8,16 @@ export interface PushTestResult {
   errors: string[]
 }
 
+/** 手动补推近 72 小时未完整送达公告的结果（D5） */
+export interface RetryDeliveryResult {
+  retried_items: number
+  sent_to: string[]
+  failed: string[]
+  doc_path: string | null
+  remaining_items: number
+  message: string
+}
+
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const resp = await fetch(url, init)
   let body: { success?: boolean; message?: string; data?: T } | null = null
@@ -55,6 +65,8 @@ export const api = {
   files: () => request<FileItem[]>('/api/files'),
 
   clearFingerprints: () => post<{ removed: number }>('/api/fingerprints/clear', {}),
+
+  retryFingerprints: () => post<RetryDeliveryResult>('/api/fingerprints/retry', {}),
 
   testPush: () => post<PushTestResult>('/api/push/test', {}),
 

@@ -233,6 +233,14 @@ class WebhookChannel:
             raise WebhookPushError(f"{self.label} 推送被拒：code={code} msg={msg}{detail}")
         log.info("%s 推送成功", self.label)
 
+    def send_digest(
+        self, intent: ParsedIntent, fresh: list[Notice], doc_path=None, summary: dict | None = None
+    ) -> str:
+        """单群机器人通道独立发送：与飞书/钉钉分开记账、分开补推，一个失败不拖死另一个。"""
+        body, url, query = self.build_payload(intent, fresh, summary)
+        self.send(body, url, query)
+        return self.label
+
 
 # ---------------------------------------------------------------- 聚合入口
 

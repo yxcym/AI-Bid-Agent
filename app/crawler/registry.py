@@ -30,11 +30,18 @@ class HybridCrawlerClient(CrawlerClient):
             return self._playwright.fetch(site, intent)
         return self._http.fetch(site, intent)
 
+    last_detail_budget_exceeded = False
+
     def fetch_details(
-        self, site: SiteConfig, notices: list[RawNotice], limit: int | None = None
+        self,
+        site: SiteConfig,
+        notices: list[RawNotice],
+        limit: int | None = None,
+        budget_seconds: float | None = None,
     ) -> list[str]:
         """详情页正文补抓：同样按 engine 分流（playwright 站先试 http，失败再开浏览器）。"""
         engine = (site.engine or "http").lower()
-        if engine == "playwright":
-            return self._playwright.fetch_details(site, notices, limit)
-        return self._http.fetch_details(site, notices, limit)
+        target = self._playwright if engine == "playwright" else self._http
+        done = target.fetch_details(site, notices, limit, budget_seconds=budget_seconds)
+        self.last_detail_budget_exceeded = bool(getattr(target, "last_detail_budget_exceeded", False))
+        return done

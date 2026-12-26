@@ -160,10 +160,12 @@ class AppContext:
             send_alert = getattr(pusher, "send_alert", None)
             if send_alert is None:
                 continue
+            # D4：先只读查重，不提前占坑——发送成功后再记账，失败当天后续触发仍可重试。
+            # 并发防重由系统提醒任务 max_instances=1 + coalesce=True 保证（不会同刻跑两趟提醒）。
             chosen = [
                 (days, r)
                 for days, r in items
-                if self.dedup.claim_reminder(r["fingerprint"], days, today.isoformat(), channel)
+                if not self.dedup.has_reminder(r["fingerprint"], days, today.isoformat(), channel)
             ]
             if not chosen:
                 continue
@@ -180,7 +182,14 @@ class AppContext:
             try:
                 send_alert("投标截止提醒", "\n".join(lines))
             except Exception as exc:
-                log.warning("截止提醒发送失败(%s): %s", channel, exc)
+                log.warning("截止提醒发送失败(%s，未记账，稍后可重试): %s", channel, exc)
+                continue
+            sent_date = today.isoformat()
+            for days, r in chosen:
+                try:
+                    self.dedup.record_reminder(r["fingerprint"], days, sent_date, channel)
+                except Exception:
+                    log.exception("截止提醒发送成功后落账失败(%s, fp=%s)", channel, r["fingerprint"])
 
     def _run_scheduled(self, query: str) -> None:
         """定时触发的入口：跑一轮但不再注册新任务（否则自己套自己）。"""

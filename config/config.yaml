@@ -28,6 +28,7 @@ crawler:
   detail_max_per_site: 24     # 每站每轮最多补几条（单站单轮新增实测上限 20 条，留余量；合肥站列表摘要只有 7～8 字碎片，覆盖不足就等于碎片进文档）
   detail_max_chars: 1200      # 抽取阶段上限，之后按 doc.max_chars_per_item 统一截断
   detail_delay_seconds: 0.25  # 抓详情页的间隔，比列表页保守
+  detail_site_budget_seconds: 45  # 单站详情补抓总时间预算（秒）：超预算停止剩余补抓并写中性提示，防拖垮整轮
 
   sites:
     # ============ 已校准可用（2026-11-27 实测） ============

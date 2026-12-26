@@ -89,27 +89,48 @@ class PlaywrightCrawlerClient(HttpCrawlerClient):
 
     # ------------------------------------------------------ 详情页正文
 
+    last_detail_budget_exceeded = False
+
     def fetch_details(
-        self, site: SiteConfig, notices: list[RawNotice], limit: int | None = None
+        self,
+        site: SiteConfig,
+        notices: list[RawNotice],
+        limit: int | None = None,
+        budget_seconds: float | None = None,
     ) -> list[str]:
         """详情页优先走 httpx（实测 ccgp 详情页不被 WAF 拦，比开浏览器快一个量级）。
 
         万一详情页也被拦（http 全部失败），才退回浏览器批量抓一次——
-        一批只开一次浏览器，绝不逐条启停。
+        一批只开一次浏览器，绝不逐条启停；若 http 阶段已耗尽单站时间预算，不再开浏览器追加耗时。
         """
-        done = super().fetch_details(site, notices, limit)
+        start = time.monotonic()
+        done = super().fetch_details(site, notices, limit, budget_seconds=budget_seconds)
         if done or not notices:
             return done
-        return self._fetch_details_via_browser(site, notices, limit)
+        cfg = self._config.crawler
+        budget = getattr(cfg, "detail_site_budget_seconds", 45.0) if budget_seconds is None else budget_seconds
+        remaining: float | None = None
+        if budget is not None:
+            remaining = float(budget) - (time.monotonic() - start)
+            if remaining <= 2 or self.last_detail_budget_exceeded:
+                self.last_detail_budget_exceeded = True
+                return []
+        return self._fetch_details_via_browser(site, notices, limit, budget_seconds=remaining)
 
     def _fetch_details_via_browser(
-        self, site: SiteConfig, notices: list[RawNotice], limit: int | None
+        self,
+        site: SiteConfig,
+        notices: list[RawNotice],
+        limit: int | None,
+        budget_seconds: float | None = None,
     ) -> list[str]:
         cfg = self._config.crawler
+        self.last_detail_budget_exceeded = False
         if not cfg.detail_enabled:
             return []
         cap = cfg.detail_max_per_site if limit is None else max(0, limit)
         done: list[str] = []
+        deadline = (time.monotonic() + max(0.0, float(budget_seconds))) if budget_seconds is not None else None
 
         try:
             from playwright.sync_api import Error as PWError
@@ -125,10 +146,20 @@ class PlaywrightCrawlerClient(HttpCrawlerClient):
                 try:
                     page = context.new_page()
                     for idx, notice in enumerate(notices[:cap]):
-                        if idx:
+                        nav_timeout_ms = int(cfg.timeout_seconds * 1000)
+                        if deadline is not None:
+                            remaining = deadline - time.monotonic()
+                            if idx and remaining > 0:
+                                time.sleep(min(cfg.detail_delay_seconds, remaining))
+                                remaining = deadline - time.monotonic()
+                            if remaining <= 0:
+                                self.last_detail_budget_exceeded = True
+                                break
+                            nav_timeout_ms = min(nav_timeout_ms, max(1000, int(remaining * 1000)))
+                        elif idx:
                             time.sleep(cfg.detail_delay_seconds)
                         try:
-                            resp = page.goto(notice.url, wait_until="domcontentloaded", timeout=cfg.timeout_seconds * 1000)
+                            resp = page.goto(notice.url, wait_until="domcontentloaded", timeout=nav_timeout_ms)
                         except (PWError, PWTimeoutError):
                             continue
                         if resp is None or resp.status >= 400:

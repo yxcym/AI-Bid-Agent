@@ -24,6 +24,10 @@ const todayLabel = `${_now.getFullYear()}年${_now.getMonth() + 1}月${_now.getD
 const CHART_COLORS = ['#b3412b', '#2f6266', '#b0822c', '#35506b', '#7a7f86']
 
 const health = ref<Health | null>(null)
+const retryingDelivery = ref(false)
+const deliveryMsg = ref('')
+const deliveryOk = ref(false)
+const isDemoMode = computed(() => Boolean(health.value?.demo_mode))
 const backendDown = ref(false)
 const query = ref('')
 const intent = ref<ParsedIntent | null>(null)
@@ -630,6 +634,25 @@ async function deleteTask(id: string) {
   }
 }
 
+async function retryUndelivered() {
+  if (isDemoMode.value || retryingDelivery.value) return
+  error.value = ''
+  deliveryMsg.value = ''
+  retryingDelivery.value = true
+  try {
+    const res = await api.retryFingerprints()
+    deliveryOk.value = res.failed.length === 0 && res.retried_items > 0
+    deliveryMsg.value = res.message
+    health.value = await api.health()
+    files.value = await api.files()
+  } catch (e) {
+    deliveryOk.value = false
+    deliveryMsg.value = (e as Error).message
+  } finally {
+    retryingDelivery.value = false
+  }
+}
+
 // 不可恢复的操作用自己的确认框：原生 confirm 是浏览器另一套观感，也没法带上下文
 function clearFingerprints() {
   confirmEl.value?.showModal()
@@ -737,6 +760,24 @@ function docUrl(path: string | null): string {
     <div v-if="runAlert" class="run-alert" :class="runAlert.cls">
       <span class="run-alert-text">{{ runAlert.text }}</span>
       <span class="run-alert-detail">{{ runAlert.detail }}</span>
+    </div>
+    <!-- 近 72 小时有公告 Word 生成失败或部分通道未送达：手动补推，不清指纹、不重复骚扰已收到的人 -->
+    <div v-if="(health?.pending_delivery?.items ?? 0) > 0 || deliveryMsg" class="run-alert run-alert-warn">
+      <template v-if="(health?.pending_delivery?.items ?? 0) > 0">
+        <span class="run-alert-text">有 {{ health?.pending_delivery?.items }} 条近 72 小时的公告尚未完成生成或推送</span>
+        <div class="delivery-retry-actions">
+          <button
+            class="btn btn-sm"
+            :disabled="retryingDelivery || isDemoMode"
+            :title="isDemoMode ? '演示模式下仅可查看，不能触发补推' : '用已存正文重新生成 Word，只补发给尚未收到的启用通道'"
+            @click="retryUndelivered"
+          >
+            {{ retryingDelivery ? '补推中…' : `补推未送达（${health?.pending_delivery?.items} 条）` }}
+          </button>
+          <span v-if="isDemoMode" class="delivery-retry-msg">演示模式下不可补推</span>
+        </div>
+      </template>
+      <span v-if="deliveryMsg" class="delivery-retry-msg" :style="{ color: deliveryOk ? 'var(--ink-2)' : 'var(--warn)' }">{{ deliveryMsg }}</span>
     </div>
     <!-- 首跑引导：只在「有项没配」且用户没点过「知道了」时出现 -->
     <div v-if="setupVisible" class="setup">
@@ -1038,6 +1079,13 @@ function docUrl(path: string | null): string {
             </td>
             <td data-label="下次执行">{{ j.paused ? '已暂停' : fmtTime(j.next_run) }}</td>
             <td data-label="上次运行">
+              <div v-if="j.missed_scheduled_at && !j.paused" style="margin-bottom: 4px;">
+                <span
+                  class="tag tag-warn missed-badge"
+                  style="margin-top: 0;"
+                  :title="`计划触发时间 ${fmtTime(j.missed_scheduled_at)}，该时段程序未运行且无执行记录。点击右侧「立即执行」可手动补跑。`"
+                >今日计划错过（停机）</span>
+              </div>
               <template v-if="j.last_run">
                 <span class="tag" :class="statusClass(j.last_run.status)" :title="j.last_run.error || ''">{{ statusLabel(j.last_run.status) }}</span>
                 <span class="muted-xs task-last">新增 {{ j.last_run.fresh }} 条 · {{ fmtTime(j.last_run.ts) }}</span>

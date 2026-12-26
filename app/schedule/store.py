@@ -57,6 +57,12 @@ class SqliteJobStore:
             rows = conn.execute("SELECT job_id FROM bid_job WHERE paused = 1").fetchall()
             return {r["job_id"] for r in rows}
 
+    def created_map(self) -> dict[str, str]:
+        """任务 ID → 首次入库时间：D7 判断停机错过时排除「注册时刻之前」的计划触发点。"""
+        with self._connect() as conn:
+            rows = conn.execute("SELECT job_id, created_at FROM bid_job").fetchall()
+            return {r["job_id"]: (r["created_at"] or "") for r in rows}
+
     def _connect(self) -> sqlite3.Connection:
         conn = sqlite3.connect(self._path, timeout=10)
         conn.row_factory = sqlite3.Row

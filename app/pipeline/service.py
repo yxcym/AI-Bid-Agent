@@ -6,9 +6,11 @@
 
 from __future__ import annotations
 
+import inspect
 import logging
 import re
 import threading
+import time
 from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
@@ -188,19 +190,33 @@ class PipelineService:
         # ---- 出文档：只写增量，没有增量就不产空文档 ----
         if write_doc:
             if fresh:
+                fresh_fps = [n.fingerprint for n in fresh]
                 # 摘要只在有文档时才做：没有文档就没有落点，白烧 token
                 summary = self._summarize(intent, fresh, result)
-                path = self._docgen.generate(intent, fresh, summary, coverage)
-                result.doc_path = _display_path(path)
-                # ---- 推送：文档生成了就送达（无文档即无新增，天然免打扰） ----
-                for pusher in self._pushers:
-                    if not pusher.enabled:
-                        continue
-                    try:
-                        result.pushed_to.append(pusher.send_digest(intent, fresh, path, summary))
-                    except Exception as exc:
-                        channel = getattr(pusher, "label", "推送")
-                        result.warnings.append(f"{channel}推送失败：{exc}")
+                doc_ok = False
+                path: Path | None = None
+                try:
+                    path = self._docgen.generate(intent, fresh, summary, coverage)
+                    result.doc_path = _display_path(path)
+                    doc_ok = True
+                    self._safe_dedup("set_doc_ready", fresh_fps, True)
+                except Exception as exc:
+                    # D5：指纹已原子入库，若 Word 异常直接抛出会导致下轮全变 dup、文档永久丢失。
+                    # 捕获异常留在 warnings，doc_ready 保持 0，等用户手动「补推未送达」重新生成并补发。
+                    result.doc_path = None
+                    result.warnings.append(
+                        f"Word 生成失败：{type(exc).__name__}: {exc}（指纹已保留，可稍后点「补推未送达」重试）"
+                    )
+                    log.exception("Word 生成失败（已保留指纹待补推）")
+                # ---- 推送：文档生成成功才按通道送达并逐通道记账（无文档即无新增，天然免打扰） ----
+                if doc_ok and path is not None:
+                    for key, label, send_fn in self._push_units():
+                        try:
+                            dest = send_fn(intent, fresh, path, summary)
+                            result.pushed_to.append(dest)
+                            self._safe_dedup("mark_channels_pushed", fresh_fps, key)
+                        except Exception as exc:
+                            result.warnings.append(f"{label}推送失败：{exc}")
             elif failed_sites:
                 # 有站点没抓到时，「0 新增」不等于「今天没有新公告」，必须把话说全
                 result.failures.append(
@@ -210,6 +226,9 @@ class PipelineService:
             else:
                 # 0 新增是增量语义的正常结果，不是故障：走中性提示，别用告警色吓人
                 result.notes.append("本轮无新增条目，未生成文档（增量推送语义）")
+        elif fresh:
+            # 用户明确只看不产文档（write_doc=False）：新指纹不制造「未送达」补推欠账
+            self._safe_dedup("skip_delivery_tracking", [n.fingerprint for n in fresh])
 
         # ---- 定时：原话带频率才注册 ----
         if allow_schedule and intent.cron:
@@ -313,6 +332,150 @@ class PipelineService:
             except Exception as exc:
                 log.warning("失败告警发送失败：%s", exc)
 
+    # ------------------------------------------------------ 投递追踪与手动补推（D5）
+
+    def _push_units(self) -> list[tuple[str, Any, Any]]:
+        """展开当前启用的推送单元，返回 (通道 key, 展示 label, send_digest 可调用对象) 三元组。
+
+        WebhookPusher 拆成单个群机器人通道（feishu / dingtalk 各自独立记账与重试，避免飞书失败拖死钉钉）；
+        其它鸭子类型推送器（邮件、测试假推送器）各自作为独立单元。
+        """
+        units: list[tuple[str, str, Any]] = []
+        for idx, pusher in enumerate(getattr(self, "_pushers", []) or []):
+            channels = getattr(pusher, "channels", None)
+            if isinstance(channels, list):
+                for ch in channels:
+                    if getattr(ch, "enabled", False) and hasattr(ch, "send_digest"):
+                        units.append((str(ch.kind), str(ch.label), ch.send_digest))
+                continue
+            if not getattr(pusher, "enabled", False):
+                continue
+            send_fn = getattr(pusher, "send_digest", None)
+            if send_fn is None:
+                continue
+            label = str(getattr(pusher, "label", "") or "")
+            explicit_key = getattr(pusher, "channel_key", None)
+            if explicit_key:
+                key = str(explicit_key)
+            elif label in ("邮件", "email") or type(pusher).__name__ == "EmailPusher":
+                key = "email"
+            elif label in ("群机器人", "webhook") or type(pusher).__name__ == "WebhookPusher":
+                key = "webhook"
+            else:
+                key = label or ("email" if idx == 0 else f"channel_{idx}")
+            units.append((key, label or key, send_fn))
+        return units
+
+    def pending_delivery_summary(self) -> dict:
+        """给 health 的只读汇总；记账存储异常时不拖垮 health。"""
+        try:
+            keys = [key for key, _, _ in self._push_units()]
+            return self._dedup.pending_delivery_summary(keys)
+        except Exception:
+            log.exception("读取待补推汇总失败")
+            return {"items": 0, "by_channel": {}, "hours": 72}
+
+    def retry_undelivered(self, hours: int = 72) -> dict[str, Any]:
+        """手动补推近 `hours` 小时内未完整送达的条目（不清指纹，每个通道只补自己没发成功的条目）。
+
+        与 `run()` 共用进程内互斥锁：全链路正在跑时拒绝并发补推，抛 `BusyException`（接口层转 409）。
+        补推重发使用「本次用库存正文与字段重新生成的 Word」，不额外调用模型摘要（避免补推再烧 token、
+        也不因模型超时拖慢补推）；推送成功后才把该通道记入 `pushed_channels`。
+        """
+        if not PipelineService._run_lock.acquire(blocking=False):
+            raise BusyException()
+        try:
+            units = self._push_units()
+            channel_keys = [key for key, _, _ in units]
+            if not units:
+                msg = "当前没有已启用的推送渠道，无法补推（请先在 secrets.yaml 配置邮件或群机器人）"
+                return {
+                    "retried_items": 0, "sent_to": [], "failed": [], "doc_path": None,
+                    "remaining_items": 0, "message": msg,
+                }
+            rows = self._dedup.list_pending_delivery(channel_keys, hours=hours)
+            if not rows:
+                msg = f"近 {hours} 小时内没有待补推的条目"
+                return {
+                    "retried_items": 0, "sent_to": [], "failed": [], "doc_path": None,
+                    "remaining_items": 0, "message": msg,
+                }
+
+            notices = [
+                Notice(
+                    source_code=self._site_code_for(r["url"], r["source"]),
+                    source_name=r["source"],
+                    title=r["title"],
+                    url=r["url"],
+                    publish_date=r["publish_date"],
+                    content=r["content"],
+                    fingerprint=r["fingerprint"],
+                    is_new=True,
+                    fields=dict(r["fields"] or {}),
+                )
+                for r in rows
+            ]
+            intent = ParsedIntent(raw_query="手动补推未送达公告", keyword="补推公告")
+            try:
+                path = self._docgen.generate(intent, notices)
+            except Exception as exc:
+                log.exception("补推文档生成失败")
+                raise BizException(f"补推 Word 重新生成失败：{type(exc).__name__}: {exc}（未清除任何指纹）") from exc
+
+            self._safe_dedup("set_doc_ready", [n.fingerprint for n in notices], True)
+            sent_to: list[str] = []
+            failed: list[str] = []
+            for key, label, send_fn in units:
+                targets = [
+                    n for r, n in zip(rows, notices) if key in r["pending_channels"]
+                ]
+                if not targets:
+                    continue
+                try:
+                    dest = send_fn(intent, targets, path, None)
+                    sent_to.append(str(dest or label))
+                    self._safe_dedup("mark_channels_pushed", [n.fingerprint for n in targets], key)
+                except Exception as exc:
+                    failed.append(f"{label}补推失败：{exc}")
+                    log.warning("手动补推通道失败(%s): %s", label, exc)
+
+            remaining = self._dedup.pending_delivery_summary(channel_keys, hours=hours)["items"]
+            if sent_to and not failed and remaining == 0:
+                message = f"补推完成：已送达 {len(sent_to)} 个通道，涉及 {len(rows)} 条待补公告，指纹未清除"
+            elif sent_to and failed:
+                message = f"部分补推成功（{len(sent_to)} 个通道已送达），仍有 {remaining} 条待补：{'；'.join(failed)}"
+            else:
+                message = f"补推仍未成功（剩余 {remaining} 条待补），可检查推送配置后再次点击：{'；'.join(failed)}"
+            return {
+                "retried_items": len(rows),
+                "sent_to": sent_to,
+                "failed": failed,
+                "doc_path": _display_path(path),
+                "remaining_items": remaining,
+                "message": message,
+            }
+        finally:
+            PipelineService._run_lock.release()
+
+    def _site_code_for(self, url: str, source_name: str) -> str:
+        for s in self._config.enabled_sites():
+            if source_name and s.name == source_name:
+                return s.code
+        for s in self._config.enabled_sites():
+            if s.base_url and url.startswith(s.base_url.rstrip("/")):
+                return s.code
+        return ""
+
+    def _safe_dedup(self, method_name: str, *args: Any) -> None:
+        """投递记账失败只记日志、绝不把已经跑完的主链路搞崩（兼容只实现旧接口的假 dedup）。"""
+        fn = getattr(getattr(self, "_dedup", None), method_name, None)
+        if not callable(fn):
+            return
+        try:
+            fn(*args)
+        except Exception:
+            log.exception("投递状态记账失败（不影响主链路）method=%s", method_name)
+
     # ------------------------------------------------------ 内部
 
     def _fill_fields(
@@ -405,12 +568,23 @@ class PipelineService:
         return picked
 
     def _enrich_details(self, fresh: list[Notice], sites: list[SiteConfig], result: PipelineResult) -> None:
-        """对新增条目补抓详情页正文：按站点分组、每站限量、失败只记一条汇总。"""
+        """对新增条目补抓详情页正文：按站点分组、每站限量与总时间预算、失败只记一条汇总。"""
         fetch_details = getattr(self._crawler, "fetch_details", None)
         if fetch_details is None or not self._config.crawler.detail_enabled or not fresh:
             return
 
         cfg = self._config.crawler
+        budget = float(getattr(cfg, "detail_site_budget_seconds", 45.0) or 45.0)
+        # 老测试/外部自定义爬虫可能只有 (site, notices, limit) 签名：检测到支持 budget_seconds 才透传
+        supports_budget = False
+        try:
+            params = inspect.signature(fetch_details).parameters
+            supports_budget = "budget_seconds" in params or any(
+                p.kind == inspect.Parameter.VAR_KEYWORD for p in params.values()
+            )
+        except (TypeError, ValueError):
+            supports_budget = False
+
         site_map = {s.code: s for s in sites}
         groups: dict[str, list[Notice]] = {}
         for notice in fresh:
@@ -426,16 +600,34 @@ class PipelineService:
             # 摘要已经很长的条目即便超预算也损失有限（2026-12-01 基线实测 195 字短条都在预算外）
             cap = min(len(group), cfg.detail_max_per_site)
             ordered = sorted(group, key=lambda n: len(n.content))
-            attempted += cap
+            t0 = time.monotonic()
             try:
-                urls = fetch_details(site, ordered, cap)
+                if supports_budget:
+                    urls = fetch_details(site, ordered, cap, budget_seconds=budget)
+                else:
+                    urls = fetch_details(site, ordered, cap)
             except PlaywrightUnavailableError as exc:  # 轻量版不含浏览器：提示而非告警
-                attempted -= cap  # 整站跳过不计入补全率，否则还会多一条「补全 0/N」告警
                 result.notes.append(exc.short)
                 continue
             except Exception as exc:  # 单站详情失败不影响主链路
+                attempted += cap
                 result.warnings.append(f"站点[{site.name}]详情页抓取失败：{type(exc).__name__}: {exc}")
                 continue
+            elapsed = time.monotonic() - t0
+            urls = list(urls or [])
+            # 超预算停止属于「防拖垮整轮的主动控时」，不进橙色告警，只写中性 notes 说明多少条沿用摘要
+            budget_hit = bool(getattr(self._crawler, "last_detail_budget_exceeded", False)) or (
+                elapsed >= budget and len(urls) < cap
+            )
+            if budget_hit:
+                missed_here = max(0, cap - len(urls))
+                attempted += len(urls)
+                result.notes.append(
+                    f"站点[{site.name}]详情补抓达时间预算（{budget:g}秒），"
+                    f"{missed_here}/{cap} 条未补详情、沿用列表摘要"
+                )
+            else:
+                attempted += cap
             if not urls:
                 continue
             hit = set(urls)

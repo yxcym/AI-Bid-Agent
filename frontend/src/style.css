@@ -393,6 +393,24 @@ body {
   opacity: 0.85;
 }
 
+.delivery-retry-actions {
+  margin-top: 8px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  color: var(--ink-2);
+}
+
+.delivery-retry-msg {
+  font-size: var(--fs-xs);
+}
+
+.missed-badge {
+  margin-top: 6px;
+  cursor: help;
+}
+
 /* ---------------- 首跑配置引导条 ---------------- */
 
 .setup {

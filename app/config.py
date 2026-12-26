@@ -116,6 +116,8 @@ class CrawlerConfig(BaseModel):
     detail_max_chars: int = 1200
     # 抓详情页的请求间隔（秒），比列表页更保守
     detail_delay_seconds: float = 0.25
+    # 单站详情补抓总时间预算（秒）：防止某站半死不活逐条卡满超时、拖垮整轮同步请求
+    detail_site_budget_seconds: float = Field(default=45.0, gt=0)
 
 
 class AppSection(BaseModel):

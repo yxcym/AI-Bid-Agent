@@ -166,6 +166,19 @@ class SqliteRunHistory:
             ).fetchone()
         return dict(row) if row else None
 
+    def has_run_since(self, query: str, since_iso: str) -> bool:
+        """某个查询在 `since_iso`（含该时刻）之后是否已有运行记录（含失败/跳过留痕）。
+
+        供 D7 判断停机错过用：只要计划时刻之后真跑过或已留痕跳过，就不算悄悄漏掉。
+        复用 `run_date` 索引先缩日期范围，再按带时区的 ISO `ts` 精确比较。
+        """
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT 1 FROM run_history WHERE query = ? AND run_date >= ? AND ts >= ? LIMIT 1",
+                (query, since_iso[:10], since_iso),
+            ).fetchone()
+        return row is not None
+
     def latest(self) -> dict | None:
         """最近一次运行——界面上「昨天到底跑没跑、跑成什么样」就靠这一条。"""
         with self._connect() as conn:

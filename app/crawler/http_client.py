@@ -36,6 +36,8 @@ def _first_line(exc: Exception) -> str:
 
 
 class HttpCrawlerClient:
+    last_detail_budget_exceeded = False
+
     def __init__(self, config: AppConfig) -> None:
         self._config = config
 
@@ -82,17 +84,26 @@ class HttpCrawlerClient:
     # ------------------------------------------------------ 详情页正文
 
     def fetch_details(
-        self, site: SiteConfig, notices: list[RawNotice], limit: int | None = None
+        self,
+        site: SiteConfig,
+        notices: list[RawNotice],
+        limit: int | None = None,
+        budget_seconds: float | None = None,
     ) -> list[str]:
         """给列表页条目补抓详情页正文，返回成功补到正文的 URL 列表。
 
-        只换 content（且新正文要比原来长才换），失败静默跳过——调用方按
-        "尝试/成功"差额记一条汇总 warning，不逐条刷屏。
+        只换 content（且新正文要比原来长才换），失败跳过——调用方按汇总记提示。
+        `budget_seconds` 为该站本轮详情补抓总时间预算：超预算即停止剩余条目（并打
+        `last_detail_budget_exceeded` 标记供流水线写中性 notes），单请求超时也收窄到剩余预算，
+        避免「每条卡满 20 秒 × 24 条」把整轮同步请求拖穿 nginx 300 秒超时。
         """
+        self.last_detail_budget_exceeded = False
         cfg = self._config.crawler
         if not cfg.detail_enabled or not notices:
             return []
         cap = cfg.detail_max_per_site if limit is None else max(0, limit)
+        budget = getattr(cfg, "detail_site_budget_seconds", 45.0) if budget_seconds is None else budget_seconds
+        deadline = (time.monotonic() + max(0.0, float(budget))) if budget is not None else None
         headers = {"User-Agent": cfg.user_agent, **site.request_headers}
         done: list[str] = []
 
@@ -102,10 +113,27 @@ class HttpCrawlerClient:
             follow_redirects=True,
         ) as client:
             for idx, notice in enumerate(notices[:cap]):
-                if idx:  # 间隔放开头：上一条失败也要慢下来，别连发
+                req_timeout = cfg.timeout_seconds
+                if deadline is not None:
+                    remaining = deadline - time.monotonic()
+                    if idx and remaining > 0:
+                        time.sleep(min(cfg.detail_delay_seconds, remaining))
+                        remaining = deadline - time.monotonic()
+                    if remaining <= 0:
+                        self.last_detail_budget_exceeded = True
+                        break
+                    if remaining < req_timeout:
+                        req_timeout = max(1.0, remaining)
+                elif idx:
                     time.sleep(cfg.detail_delay_seconds)
                 try:
-                    resp = client.get(notice.url)
+                    if req_timeout != cfg.timeout_seconds:
+                        try:
+                            resp = client.get(notice.url, timeout=req_timeout)
+                        except TypeError:  # 兼容只收 url 参数的简单假客户端
+                            resp = client.get(notice.url)
+                    else:
+                        resp = client.get(notice.url)
                     resp.raise_for_status()
                     text = extract_detail(
                         resp.text, site.detail_selector, cfg.detail_max_chars, site.detail_meta_selector

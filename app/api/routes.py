@@ -109,6 +109,10 @@ def health(request: Request) -> dict:
         "consecutive_failures": ctx.history.consecutive_failures(),
     }
     # 统一信封：前端解包逻辑要求 {success, data}，裸dict会被前端判为失败
+    try:
+        data["pending_delivery"] = ctx.pipeline.pending_delivery_summary()
+    except Exception:
+        data["pending_delivery"] = {"items": 0, "by_channel": {}, "hours": 72}
     return {"success": True, "data": data}
 
 
@@ -145,6 +149,15 @@ def clear_fingerprints(request: Request) -> dict:
     ctx = _ctx(request)
     removed = ctx.dedup.clear()
     return {"success": True, "message": f"已清空 {removed} 条指纹", "data": {"removed": removed}}
+
+
+@router.post("/fingerprints/retry")
+def retry_fingerprints(request: Request) -> dict:
+    """手动补推近 72 小时内 Word 生成失败或未送达的条目（不清指纹，每个通道只补未送达部分）。"""
+    _forbid_demo(request, "补推未送达")
+    ctx = _ctx(request)
+    data = ctx.pipeline.retry_undelivered()
+    return {"success": True, "message": data["message"], "data": data}
 
 
 # ---------------------------------------------------------------- 历史趋势
@@ -209,8 +222,11 @@ def test_push(request: Request) -> dict:
 def list_tasks(request: Request) -> dict:
     ctx = _ctx(request)
     jobs = ctx.scheduler.list_jobs()
+    missed_fn = getattr(ctx.scheduler, "missed_jobs", None)
+    missed = missed_fn(ctx.history) if callable(missed_fn) else {}
     for job in jobs:
         job["last_run"] = ctx.history.latest_for_query(job["query"])
+        job["missed_scheduled_at"] = missed.get(job["id"])
     return {"success": True, "data": jobs}
 
 

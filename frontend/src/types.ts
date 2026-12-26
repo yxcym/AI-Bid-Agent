@@ -142,6 +142,8 @@ export interface Health {
   } | null
   /** 从最近一条往前数的连续失败轮次；用于判断「是不是已经很久没跑成」 */
   consecutive_failures?: number
+  /** 近 72 小时内有 Word 生成失败或未送达的条目汇总（D5 补推按钮数据源） */
+  pending_delivery?: { items: number; by_channel?: Record<string, number>; hours?: number }
 }
 
 export interface JobLastRun {
@@ -163,6 +165,8 @@ export interface Job {
   next_run: string | null
   paused: boolean
   last_run?: JobLastRun | null
+  /** 非空表示上次计划触发疑似因停机错过，可一键立即执行补跑（D7） */
+  missed_scheduled_at?: string | null
 }
 
 /** 最近一轮运行的持久化记录，has_result=1 时可点开回看完整快照 */
