@@ -11,6 +11,10 @@ export interface ParsedIntent {
   frequency_text: string | null
   sites: string[]
   parser: string
+  /** S1：标题排除词，默认空＝不排除 */
+  exclude_keywords?: string[]
+  /** S1：阶段偏好（如「招标中」），默认空＝不限阶段 */
+  stage_filter?: string[]
 }
 
 export interface Notice {
@@ -56,6 +60,20 @@ export interface StageItem {
   source_name: string
   content: string
   fields?: Record<string, string>
+  /** S4：classify_stage 阶段口径（招标中/更正答疑/结果公示等） */
+  stage_kind?: string
+  deadline?: string
+  deadline_changed?: boolean
+}
+
+export interface TimelinePoint {
+  date: string
+  stage: string
+  stage_kind: string
+  title: string
+  url: string
+  deadline: string
+  deadline_changed: boolean
 }
 
 /** 读侧聚合：同一项目的招标/更正/中标/见证书并成一组，只影响展示 */
@@ -67,6 +85,14 @@ export interface ProjectGroup {
   latest_date: string
   sources: string[]
   stages: StageItem[]
+  /** S3：按项目编号归并时带出编号，未命中编号为空串 */
+  project_no?: string
+  /** S4：时间线摘要（仅多阶段组给非空标签） */
+  earliest_tender_date?: string
+  latest_clarify_date?: string
+  extended?: boolean
+  deadline_changed?: boolean
+  timeline?: TimelinePoint[]
 }
 
 export interface PipelineResult {
@@ -75,6 +101,8 @@ export interface PipelineResult {
   fetched: number
   fresh: number
   deduplicated: number
+  /** S1：被排除词/阶段偏好筛除的条数（未占用已见指纹） */
+  filtered?: number
   detail_fetched: number
   doc_path: string | null
   scheduled_job: string | null

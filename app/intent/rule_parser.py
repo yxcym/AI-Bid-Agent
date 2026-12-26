@@ -63,7 +63,10 @@ class RuleIntentParser:
         self._tz = tz
 
     def parse(self, query: str, available_sites: list[SiteConfig]) -> ParsedIntent:
-        text = _normalize(query)
+        # S1：先在原始标点文本上剥离「只要招标公告 / 不要中标 / 排除中标、废标」等筛选子句，
+        # 防止「只要」或「排除」残留进关键词（ANCHORS 锚点切词之前必须清干净）。
+        exclude_keywords, stage_filter, cleaned = _extract_filters(query)
+        text = _normalize(cleaned)
 
         frequency_text, cron = _extract_frequency(text)
         if frequency_text:
@@ -92,7 +95,83 @@ class RuleIntentParser:
             frequency_text=frequency_text,
             sites=sites,
             parser=self.name,
+            exclude_keywords=exclude_keywords,
+            stage_filter=stage_filter,
         )
+
+
+# ---------------------------------------------------------------- S1：排除词与阶段偏好
+
+# 阶段偏好：映射到 app.pipeline.fields.classify_stage 的中文阶段名；先长后短，避免「招标」截胡「招标和更正」
+_STAGE_RULES: tuple[tuple[re.Pattern[str], tuple[str, ...]], ...] = (
+    (
+        re.compile(r"(?:只要|只看|仅看|仅要)\s*招标(?:公告|阶段)?\s*(?:和|与|、|以及|加)\s*(?:更正|答疑|变更|澄清)(?:公告)?"),
+        ("招标中", "更正答疑"),
+    ),
+    (re.compile(r"(?:只要|只看|仅看|仅要)\s*(?:招标公告|招标阶段|招标中|招标)"), ("招标中",)),
+    (re.compile(r"(?:只要|只看|仅看|仅要)\s*(?:更正|答疑|变更|澄清)(?:公告)?"), ("更正答疑",)),
+    (re.compile(r"(?:只要|只看|仅看|仅要)\s*(?:结果公示|中标结果|成交结果|结果|中标|成交)(?:公告|公示)?"), ("结果公示",)),
+    (re.compile(r"(?:只要|只看|仅看|仅要)\s*(?:意向公开|采购意向|意向)(?:公告)?"), ("意向公开",)),
+)
+
+# 排除子句：「排除中标、废标」「不要中标」「剔除废标和终止」；截到下一个指令词或句读/句尾
+_EXCLUDE_CLAUSE_RE = re.compile(
+    r"(?:排除|剔除|去掉|不要|不想要|不含|不看|屏蔽)\s*(?:掉|去)?\s*"
+    r"([^，,。；;\n]+?)"
+    r"(?=\s*(?:不要|不想要|排除|剔除|去掉|只要|只看|仅看|给我|发我|发给我|推送|定时|然后|并且|同时|的|$|[，,。；;]))"
+)
+_EXCLUDE_STOP_TOKENS = frozenset({"公告", "项目", "信息", "的的"})
+
+
+def _clean_exclude_tokens(blob: str) -> list[str]:
+    tokens: list[str] = []
+    for raw_part in re.split(r"[、,，;；/／]+", blob or ""):
+        part = raw_part.strip()
+        if not part or len(part) > 24:
+            continue
+        # 「中标和废标」拆开；限制后半段 ≤4 字，防误切长专名里的「和/与」
+        subparts = re.split(r"\s+|[和与](?=[^和与]{1,4}$)", part)
+        for sp in subparts:
+            t = re.sub(r"^(?:相关的?|一些|部分)", "", sp.strip())
+            while True:
+                before = t
+                for suf in ("的公告", "公告", "公示", "项目", "信息", "相关", "的", "等"):
+                    if t.endswith(suf) and len(t) - len(suf) >= 2:
+                        t = t[: -len(suf)]
+                        break
+                if t == before:
+                    break
+            t = t.strip("的了 ")
+            if 2 <= len(t) <= 8 and t not in _EXCLUDE_STOP_TOKENS and t not in tokens:
+                tokens.append(t)
+    return tokens
+
+
+def _extract_filters(raw_query: str) -> tuple[list[str], list[str], str]:
+    """返回 (排除词, 阶段偏好, 剥离筛选子句后的剩余查询文本)。"""
+    text = (raw_query or "").strip()
+    stage_filter: list[str] = []
+    for pattern, stages in _STAGE_RULES:
+        while True:
+            m = pattern.search(text)
+            if not m:
+                break
+            for s in stages:
+                if s not in stage_filter:
+                    stage_filter.append(s)
+            text = text[: m.start()] + " " + text[m.end():]
+
+    exclude_keywords: list[str] = []
+    while True:
+        m = _EXCLUDE_CLAUSE_RE.search(text)
+        if not m:
+            break
+        for kw in _clean_exclude_tokens(m.group(1)):
+            if kw not in exclude_keywords:
+                exclude_keywords.append(kw)
+        text = text[: m.start()] + " " + text[m.end():]
+
+    return exclude_keywords, stage_filter, text
 
 
 # ---------------------------------------------------------------- 频率

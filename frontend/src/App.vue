@@ -3,7 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } 
 import echarts from './echarts'
 import type { EChartsType } from 'echarts/core'
 import { api } from './api'
-import type { FileItem, Health, HistoryDaily, HistoryRecent, Job, ParsedIntent, PipelineResult, ProjectGroup, ReminderPreview } from './types'
+import type { FileItem, Health, HistoryDaily, HistoryRecent, Job, ParsedIntent, PipelineResult, ProjectGroup, ReminderPreview, StageItem } from './types'
 
 const EXAMPLES = [
   '最近3个月的上海充电桩招标信息都有哪些，请汇总后每天9:00发送给我',
@@ -220,8 +220,125 @@ const resultGroups = computed<ProjectGroup[]>(() => {
   }))
 })
 const visibleGroups = computed(() => {
-  const groups = resultGroups.value
+  const groups = filteredGroups.value
   return tableExpanded.value ? groups : groups.slice(0, TABLE_PAGE)
+})
+
+// ---------------- S5：结果卡读侧筛选与排序（纯前端，不改原始 result） ----------------
+// 筛选片作用于「项目组」行；多片同选为「并且」关系。清空筛选与排序恢复原数组顺序。
+// 注：「仅关注」片依赖 S13 星标数据源（计划排在第05轮可选，注明与 S5 联动）；
+// 这里预留 pinnedOnly 过滤位与 resetResultFilters 钩子，待 S13 接入星标数据后再渲染对应按钮，避免出现永远为 0 的空片。
+type GroupSortMode = 'default' | 'deadline_asc' | 'budget_desc' | 'budget_asc'
+const filterOpenOnly = ref(false)
+const filterHasBudget = ref(false)
+const filterDueIn7 = ref(false)
+const filterPinnedOnly = ref(false)
+const groupSortMode = ref<GroupSortMode>('default')
+
+function resetResultFilters() {
+  filterOpenOnly.value = false
+  filterHasBudget.value = false
+  filterDueIn7.value = false
+  filterPinnedOnly.value = false
+  groupSortMode.value = 'default'
+}
+
+const hasActiveResultFilter = computed(
+  () =>
+    filterOpenOnly.value ||
+    filterHasBudget.value ||
+    filterDueIn7.value ||
+    filterPinnedOnly.value ||
+    groupSortMode.value !== 'default',
+)
+
+// 「仅招标中」口径：组内最新一条公告（stages 已按日期倒序）的阶段口径为「招标中」；
+// 若项目已出中标结果则不再算正在招标。老历史快照缺 stage_kind 时退回标题粗判。
+function isGroupOpenTender(g: ProjectGroup): boolean {
+  const latest = g.stages[0]
+  if (!latest) return false
+  if (latest.stage_kind) return latest.stage_kind === '招标中'
+  const t = latest.title || ''
+  if (/中标|成交|结果|终止|废标|流标|更正|变更|答疑|合同|意向/.test(t)) return false
+  return true
+}
+
+function groupHasBudget(g: ProjectGroup): boolean {
+  return g.stages.some((s) => Boolean((s.fields?.budget || '').trim()))
+}
+
+// 预算换算成元：支持「1.2亿元 / 350万元 / 8000元」，多标包文本取最大单项金额作为排序代表值（无预算为 null）
+function groupBudgetAmount(g: ProjectGroup): number | null {
+  let best: number | null = null
+  for (const s of g.stages) {
+    const raw = (s.fields?.budget || '').replace(/,/g, '').replace(/，/g, '')
+    for (const m of raw.matchAll(/([0-9]+(?:\.[0-9]+)?)\s*(亿元|万元|元)/g)) {
+      const unit = m[2]
+      const num = Number(m[1]) * (unit === '亿元' ? 1e8 : unit === '万元' ? 1e4 : 1)
+      if (Number.isFinite(num) && (best === null || num > best)) best = num
+    }
+  }
+  return best
+}
+
+// 组内有效截止日：取最新一条带截止时间阶段的截止（与 S4 延期改期后的新口径一致）
+function groupDeadlineRaw(g: ProjectGroup): string {
+  for (const s of g.stages) {
+    const d = (s.fields?.deadline || s.deadline || '').slice(0, 10)
+    if (/^\d{4}-\d{2}-\d{2}$/.test(d)) return d
+  }
+  return ''
+}
+
+function groupDeadlineDaysLeft(raw: string): number | null {
+  if (!raw) return null
+  const d = new Date(raw + 'T00:00:00')
+  if (isNaN(d.getTime())) return null
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+  return Math.round((d.getTime() - today.getTime()) / 86400000)
+}
+
+const filteredGroups = computed<ProjectGroup[]>(() => {
+  const base = resultGroups.value
+  const kept = base.filter((g) => {
+    if (filterOpenOnly.value && !isGroupOpenTender(g)) return false
+    if (filterHasBudget.value && !groupHasBudget(g)) return false
+    if (filterDueIn7.value) {
+      // 已出结果公示/终止/合同/意向的项目，不拿历史旧投标截止冒充「7 天内可投标」
+      const latestKind = g.stages[0]?.stage_kind || ''
+      if (['结果公示', '终止废标', '合同公示', '意向公开'].includes(latestKind)) return false
+      const days = groupDeadlineDaysLeft(groupDeadlineRaw(g))
+      if (days === null || days < 0 || days > 7) return false
+    }
+    if (filterPinnedOnly.value) {
+      // S13 联动位：仅当组内出现已关注标记时保留；S13 落地前按钮不渲染
+      if (!g.stages.some((s) => (s as StageItem & { pinned?: boolean }).pinned)) return false
+    }
+    return true
+  })
+  if (groupSortMode.value === 'default') return kept
+  const decorated = kept.map((g, i) => ({ g, i }))
+  decorated.sort((a, b) => {
+    let diff = 0
+    if (groupSortMode.value === 'deadline_asc') {
+      const da = groupDeadlineRaw(a.g)
+      const db = groupDeadlineRaw(b.g)
+      // 无截止日期的排最后
+      const ka = da || '9999-99-99'
+      const kb = db || '9999-99-99'
+      diff = ka.localeCompare(kb)
+    } else {
+      const ba = groupBudgetAmount(a.g)
+      const bb = groupBudgetAmount(b.g)
+      if (ba === null && bb === null) diff = 0
+      else if (ba === null) diff = 1
+      else if (bb === null) diff = -1
+      else diff = groupSortMode.value === 'budget_desc' ? bb - ba : ba - bb
+    }
+    return diff !== 0 ? diff : a.i - b.i
+  })
+  return decorated.map((x) => x.g)
 })
 const freshCount = computed(() => (result.value?.items ?? []).filter((n) => n.is_new).length)
 const dupCount = computed(() => (result.value?.items.length ?? 0) - freshCount.value)
@@ -298,9 +415,10 @@ const FIELD_LABELS: [string, string][] = [
   ['buyer', '采购人'],
   ['method', '采购方式'],
 ]
-// 仅结果类公告有的成交金额：抽到了展示，抽不到不计入「未提取到」提示
+// 仅结果类公告有的成交金额、抽到了才展示的项目编号：不计入「未提取到」提示
 const OPTIONAL_FIELD_LABELS: [string, string][] = [
   ['deal_amount', '成交金额'],
+  ['project_no', '项目编号'],
 ]
 function fieldEntries(fields?: Record<string, string>): { key: string; label: string; value: string }[] {
   if (!fields) return []
@@ -317,21 +435,12 @@ function missingFieldText(fields?: Record<string, string>): string {
   return missing.length ? `未提取到：${missing.join('、')}` : ''
 }
 
-// 同一项目多个阶段取最近的截止日；没有就不显示，不做推测
+// 同一项目取最新一条带截止时间的阶段的截止日（S4：延期/改期后按新截止展示，不拿旧日期误导）；没有就不显示
 function groupDeadline(g: ProjectGroup): { text: string; days: number; urgent: boolean; expired: boolean } | null {
-  let best: { raw: string; d: Date } | null = null
-  for (const s of g.stages) {
-    const raw = s.fields?.deadline?.slice(0, 10)
-    if (!raw) continue
-    const d = new Date(raw + 'T00:00:00')
-    if (isNaN(d.getTime())) continue
-    if (!best || d < best.d) best = { raw, d }
-  }
-  if (!best) return null
-  const today = new Date()
-  today.setHours(0, 0, 0, 0)
-  const days = Math.round((best.d.getTime() - today.getTime()) / 86400000)
-  const full = g.stages.find((s) => s.fields?.deadline?.slice(0, 10) === best.raw)?.fields?.deadline || best.raw
+  const raw = groupDeadlineRaw(g)
+  const days = groupDeadlineDaysLeft(raw)
+  if (!raw || days === null) return null
+  const full = g.stages.find((s) => (s.fields?.deadline || '').slice(0, 10) === raw)?.fields?.deadline || raw
   return { text: full.slice(5, 16), days, urgent: days >= 0 && days <= 3, expired: days < 0 }
 }
 
@@ -481,6 +590,7 @@ function onResize() {
 
 watch(result, (r) => {
   tableExpanded.value = false
+  resetResultFilters()
   if (r) animateKpis(r)
   nextTick(renderCharts)
 })
@@ -1000,6 +1110,17 @@ function docUrl(path: string | null): string {
             </dd>
           </div>
           <div><dt>解析器</dt><dd><span class="tag tag-muted">{{ intent.parser }}</span></dd></div>
+          <div v-if="intent.stage_filter?.length">
+            <dt>阶段偏好</dt>
+            <dd>
+              <span v-for="s in intent.stage_filter" :key="s" class="tag tag-ok" style="margin-right: 4px">{{ s }}</span>
+              <span class="muted-xs">只看这些阶段</span>
+            </dd>
+          </div>
+          <div v-if="intent.exclude_keywords?.length">
+            <dt>排除词</dt>
+            <dd>标题含「{{ intent.exclude_keywords.join('、') }}」的不展示<span v-if="result?.filtered" class="muted-xs">（本轮筛除 {{ result.filtered }} 条）</span></dd>
+          </div>
           <div>
             <dt>指定站点</dt>
             <dd>{{ intent.sites.length ? intent.sites.join('、') : '全部启用站点' }}</dd>
@@ -1085,12 +1206,71 @@ function docUrl(path: string | null): string {
           <li v-for="w in result.warnings" :key="w">{{ w }}</li>
         </ul>
 
-        <table v-if="result.items.length">
+        <div v-if="resultGroups.length" class="result-filters" aria-label="结果筛选与排序">
+          <div class="filter-chips">
+            <button
+              type="button"
+              class="filter-chip-btn"
+              :class="{ active: filterOpenOnly }"
+              :aria-pressed="filterOpenOnly"
+              title="组内最新公告为招标/采购阶段（已出中标或更正结果的不算）"
+              @click="filterOpenOnly = !filterOpenOnly; tableExpanded = false"
+            >
+              仅招标中
+            </button>
+            <button
+              type="button"
+              class="filter-chip-btn"
+              :class="{ active: filterHasBudget }"
+              :aria-pressed="filterHasBudget"
+              title="组内至少一条公告提取到预算金额"
+              @click="filterHasBudget = !filterHasBudget; tableExpanded = false"
+            >
+              有预算
+            </button>
+            <button
+              type="button"
+              class="filter-chip-btn"
+              :class="{ active: filterDueIn7 }"
+              :aria-pressed="filterDueIn7"
+              title="有效投标截止在未来 7 天内（含今天，不含已截止及已出结果项目）"
+              @click="filterDueIn7 = !filterDueIn7; tableExpanded = false"
+            >
+              7 天内截止
+            </button>
+          </div>
+          <label class="filter-sort">
+            <span class="muted-xs">排序</span>
+            <select v-model="groupSortMode" class="filter-sort-select" aria-label="项目排序方式">
+              <option value="default">默认（最新日期）</option>
+              <option value="deadline_asc">截止时间升序</option>
+              <option value="budget_desc">预算从高到低</option>
+              <option value="budget_asc">预算从低到高</option>
+            </select>
+          </label>
+          <span v-if="hasActiveResultFilter" class="filter-count" data-testid="filter-count">
+            筛选显示 {{ filteredGroups.length }}/{{ resultGroups.length }}
+          </span>
+          <button
+            v-if="hasActiveResultFilter"
+            type="button"
+            class="btn btn-sm filter-reset"
+            data-testid="filter-reset"
+            @click="resetResultFilters"
+          >
+            清空筛选
+          </button>
+        </div>
+        <p v-if="hasActiveResultFilter" class="note filter-kpi-note" data-testid="filter-kpi-note">
+          筛选显示 {{ filteredGroups.length }}/{{ resultGroups.length }} 个项目；上方 KPI 与「共 {{ result.items.length }} 条」仍为本轮整体口径，原始结果未改动。
+        </p>
+
+        <table v-if="filteredGroups.length" data-testid="result-table">
           <thead>
             <tr><th>项目 / 标题</th><th class="col-src">来源</th><th class="col-date">最新日期</th><th class="col-state">状态</th></tr>
           </thead>
           <tbody>
-            <tr v-for="(g, idx) in visibleGroups" :key="g.key" :style="{ '--i': idx }">
+            <tr v-for="(g, idx) in visibleGroups" :key="g.key" :data-group-key="g.key" :style="{ '--i': idx }">
               <td>
                 <a :href="g.stages[0]?.url" target="_blank" rel="noopener">{{ g.title }}</a>
                 <template v-if="groupDeadline(g)">
@@ -1104,6 +1284,16 @@ function docUrl(path: string | null): string {
                 </template>
                 <template v-if="g.count > 1">
                   <span class="tag tag-muted group-count">同项目 {{ g.count }} 条</span>
+                  <span v-if="g.extended" class="tag tag-warn group-extended" title="组内截止时间往后推迟或公告标题含延期/顺延">延期</span>
+                  <p
+                    v-if="g.earliest_tender_date || g.latest_clarify_date"
+                    class="timeline-summary"
+                    :title="(g.timeline || []).map((t) => `${t.date} ${t.stage}`).join(' → ')"
+                  >
+                    <template v-if="g.earliest_tender_date">最早招标 {{ g.earliest_tender_date }}</template>
+                    <template v-if="g.earliest_tender_date && g.latest_clarify_date"> · </template>
+                    <template v-if="g.latest_clarify_date">最新更正 {{ g.latest_clarify_date }}</template>
+                  </p>
                   <div class="stage-chips">
                     <a
                       v-for="s in g.stages"
@@ -1113,17 +1303,20 @@ function docUrl(path: string | null): string {
                       :href="s.url"
                       target="_blank"
                       rel="noopener"
-                      :title="`${s.title}（${s.date || '日期未知'}）`"
+                      :title="`${s.title}（${s.date || '日期未知'}）${s.deadline && s.deadline !== (s.fields?.deadline || '') ? '，截止 ' + s.deadline : ''}`"
                     >
                       <span class="stage-name">{{ s.stage }}</span>
                       <span class="stage-date">{{ s.date ? s.date.slice(5) : '—' }}</span>
+                      <span v-if="s.deadline_changed" class="stage-change-flag" title="该公告投标截止与更早一条公告不同">截止变更</span>
                     </a>
                   </div>
                   <details>
                     <summary><span class="chev" aria-hidden="true">▸</span>展开逐条摘要</summary>
                     <div v-for="s in g.stages" :key="s.fingerprint" class="stage-detail">
                       <p class="stage-detail-head">
-                        <b>{{ s.stage }}</b> · {{ s.date || '—' }} · {{ shortSource(s.source_name) }} · {{ s.title }}
+                        <b>{{ s.stage }}</b>
+                        <span v-if="s.deadline_changed" class="tag tag-warn stage-detail-change">截止变更</span>
+                        · {{ s.date || '—' }} · {{ shortSource(s.source_name) }} · {{ s.title }}
                       </p>
                       <p v-if="fieldEntries(s.fields).length || missingFieldText(s.fields)" class="field-chips">
                         <span v-for="f in fieldEntries(s.fields)" :key="f.key" class="field-chip">
@@ -1146,14 +1339,19 @@ function docUrl(path: string | null): string {
                   <p class="content">{{ g.stages[0]?.content }}</p>
                 </details>
               </td>
-              <td class="col-src" :title="g.sources.join('、')">{{ g.sources.map(shortSource).join(' / ') }}</td>
-              <td class="col-date">{{ g.latest_date || '—' }}</td>
-              <td class="col-state">
+              <td class="col-src" data-label="来源" :title="g.sources.join('、')">{{ g.sources.map(shortSource).join(' / ') }}</td>
+              <td class="col-date" data-label="日期">{{ g.latest_date || '—' }}</td>
+              <td class="col-state" data-label="状态">
                 <span class="tag" :class="g.has_new ? 'tag-ok' : 'tag-muted'">{{ g.has_new ? '新增' : '重复' }}</span>
               </td>
             </tr>
           </tbody>
         </table>
+        <div v-else-if="result.items.length" class="empty">
+          <b>没有符合当前筛选条件的项目</b>
+          <span>本轮共 {{ resultGroups.length }} 个项目（{{ result.items.length }} 条），当前筛选把它们都过滤掉了。</span>
+          <button type="button" class="btn btn-sm" style="margin-top: 10px" @click="resetResultFilters">清空筛选与排序</button>
+        </div>
         <div v-else class="empty">
           <svg viewBox="0 0 48 48" width="40" height="40" aria-hidden="true">
             <circle cx="24" cy="24" r="20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-dasharray="4 6" />
@@ -1162,11 +1360,11 @@ function docUrl(path: string | null): string {
           <b>本轮无新增条目</b>
           <span>增量推送语义：见过的不再推，也不产空文档。</span>
         </div>
-        <p v-if="resultGroups.length > TABLE_PAGE" class="more">
+        <p v-if="filteredGroups.length > TABLE_PAGE" class="more">
           <button class="btn btn-sm" @click="tableExpanded = !tableExpanded">
-            {{ tableExpanded ? '收起' : `展开全部 ${resultGroups.length} 个项目` }}
+            {{ tableExpanded ? '收起' : `展开全部 ${filteredGroups.length} 个项目` }}
           </button>
-          <span class="muted-xs" v-if="!tableExpanded">当前显示前 {{ TABLE_PAGE }} 个项目（共 {{ result.items.length }} 条）</span>
+          <span class="muted-xs" v-if="!tableExpanded">当前显示前 {{ TABLE_PAGE }} 个项目（筛选后共 {{ filteredGroups.length }} 个项目）</span>
         </p>
       </section>
     </div>

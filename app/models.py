@@ -29,6 +29,10 @@ class ParsedIntent:
     sites: list[str] = field(default_factory=list)
     # 解析器名称，便于排查是规则命中还是模型解析
     parser: str = "rule"
+    # S1：标题排除词与阶段偏好（stage_filter 取 classify_stage 的阶段名，如「招标中」）。
+    # 默认空＝保持现状全量；只控制「这次查什么」，不改变全局指纹归属。
+    exclude_keywords: list[str] = field(default_factory=list)
+    stage_filter: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
         data = asdict(self)
@@ -81,6 +85,8 @@ class PipelineResult:
     fetched: int = 0
     fresh: int = 0
     deduplicated: int = 0
+    # 被 S1 排除词/阶段偏好筛掉的条数（筛除发生在指纹判新之前，不占已见指纹）
+    filtered: int = 0
     # 成功补抓到详情页正文的条数（0 表示全部沿用列表页摘要）
     detail_fetched: int = 0
     doc_path: str | None = None
@@ -109,6 +115,7 @@ class PipelineResult:
             "fetched": self.fetched,
             "fresh": self.fresh,
             "deduplicated": self.deduplicated,
+            "filtered": self.filtered,
             "detail_fetched": self.detail_fetched,
             "doc_path": self.doc_path,
             "scheduled_job": self.scheduled_job,

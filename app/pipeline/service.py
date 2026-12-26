@@ -25,7 +25,7 @@ from app.intent.base import IntentParser
 from app.models import Notice, ParsedIntent, PipelineResult, RawNotice
 from app.pipeline.cleaner import RuleCleaner
 from app.pipeline.aggregate import group_notices
-from app.pipeline.fields import extract_fields, is_deadline_revision, merge_fields
+from app.pipeline.fields import classify_stage, extract_fields, is_deadline_revision, merge_fields
 from app.pipeline.dedup import SqliteFingerprintStore
 from app.schedule.scheduler import TaskScheduler
 
@@ -171,6 +171,11 @@ class PipelineService:
         clipped: list[str] = []  # 条数撞到上限、且没铺到窗口起点的站点
         cap = self._config.crawler.max_items_per_site
         window_start = _window_start(intent, self._config.schedule.timezone)
+        # S1：排除词与阶段偏好只作用于「这次查什么」，且在指纹判新之前筛除——
+        # 被排除的中标/废标公告不占全局已见指纹，后续不带排除词的查询仍能把它们当新增抓到。
+        exclude_kws = [re.sub(r"\s+", "", str(k)) for k in (intent.exclude_keywords or []) if str(k).strip()]
+        stage_wants = [str(s).strip() for s in (intent.stage_filter or []) if str(s).strip()]
+        filtered_out = 0
         for site in sites:
             raw_list, failed = self._safe_fetch(site, intent, result)
             if failed:
@@ -187,7 +192,24 @@ class PipelineService:
                 notice = self._cleaner.clean(raw)
                 if not self._cleaner.is_relevant(notice, intent.keyword):
                     continue
+                title_ns = re.sub(r"\s+", "", notice.title)
+                if (exclude_kws and any(kw in title_ns for kw in exclude_kws)) or (
+                    stage_wants and classify_stage(notice.title) not in stage_wants
+                ):
+                    filtered_out += 1
+                    continue
                 all_notices.append(notice)
+
+        result.filtered = filtered_out
+        if filtered_out:
+            parts = []
+            if stage_wants:
+                parts.append(f"阶段限「{'、'.join(stage_wants)}」")
+            if exclude_kws:
+                parts.append(f"标题排除「{'、'.join(exclude_kws)}」")
+            result.notes.append(
+                f"已按查询偏好（{'；'.join(parts)}）筛除 {filtered_out} 条，只影响本次查询、未占用已见指纹"
+            )
 
         if clipped:
             window = (

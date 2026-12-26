@@ -221,12 +221,59 @@ def _extract_deal_amount(text: str) -> str:
     return ""
 
 
+# 项目编号：只认明确「项目编号/采购项目编号/招标编号」标签，且值必须含数字（S3）
+_PROJECT_NO_RE = re.compile(
+    r"(?:采购项目编号|项目编号|招标编号)\s*(?:[（(][^）)\n]{0,12}[）)])?\s*[：:]?\s*"
+    r"([A-Za-z0-9一-龥\-—–_./()（）\[\]【】〔〕]{3,40})"
+)
+# 无冒号粘连下一段字段/标题事件词时，在这里截断（防把「预算金额」「中标公告」等吞进编号）
+_PROJECT_NO_CUT_WORDS = (
+    "预算金额", "采购预算", "项目预算", "最高限价", "采购人", "采购单位", "招标人",
+    "采购方式", "开标时间", "投标截止", "项目概况", "合同履行", "代理机构", "项目内容",
+    "中标", "成交", "竞争性磋商", "竞争性谈判", "公开招标", "询价公告", "公告", "公示",
+)
+_BRACKET_MAP = str.maketrans({"〔": "[", "〕": "]", "【": "[", "】": "]", "（": "(", "）": ")", "—": "-", "–": "-", "－": "-"})
+
+
+def _normalize_project_no(raw: str) -> str:
+    s = (raw or "").strip().strip(" \t\r\n:：，,。；;、\"'“”‘’").translate(_BRACKET_MAP)
+    for cut in _PROJECT_NO_CUT_WORDS:
+        idx = s.find(cut)
+        if idx > 0:
+            s = s[:idx]
+    # 公文式「…123号」与「…123」统一去掉末尾「号」；外层括号包住的编号会残留不成对的右括号，一并收干净
+    while s.endswith(")") and s.count(")") > s.count("("):
+        s = s[:-1]
+    s = s.rstrip("号").rstrip("，,。；;、")
+    if not re.search(r"\d", s):
+        return ""
+    if re.fullmatch(r"(?:19|20)\d{2}", s):
+        return ""  # 单独一个年份绝不可能是可靠编号
+    min_len = 5 if s.isdigit() else 4
+    if not (min_len <= len(s) <= 40):
+        return ""
+    return s
+
+
+def extract_project_no(text: str) -> str:
+    """抽取并归一项目编号：统一全半角括号与横线、去空白、转大写；抽不到返回空串。"""
+    if not text:
+        return ""
+    m = _PROJECT_NO_RE.search(text)
+    if not m:
+        return ""
+    return _normalize_project_no(m.group(1)).upper()
+
+
 def extract_fields(title: str, content: str) -> dict[str, str]:
     text = "\n".join(x for x in (title or "", content or "") if x)
     if not text:
         return {}
     fields: dict[str, str] = {}
     stage = classify_stage(title)
+
+    if pno := extract_project_no(text):
+        fields["project_no"] = pno
 
     if budget := _extract_budget(text):
         fields["budget"] = budget
