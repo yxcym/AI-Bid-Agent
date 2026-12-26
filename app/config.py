@@ -10,9 +10,11 @@ import os
 import re
 from functools import lru_cache
 from pathlib import Path
+from typing import Annotated
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import yaml
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError, field_validator
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
@@ -145,6 +147,20 @@ class ScheduleSection(BaseModel):
     enabled: bool = True
     timezone: str = "Asia/Shanghai"
 
+    @field_validator("timezone")
+    @classmethod
+    def _check_timezone(cls, value: str) -> str:
+        tz = (value or "").strip()
+        if not tz:
+            raise ValueError("schedule.timezone 不能为空（请填 IANA 时区名，如 Asia/Shanghai）")
+        try:
+            ZoneInfo(tz)
+        except (ZoneInfoNotFoundError, ValueError) as exc:
+            raise ValueError(
+                f"schedule.timezone 时区无效：{tz}（请填 IANA 时区名，如 Asia/Shanghai、UTC）"
+            ) from exc
+        return tz
+
 
 class LlmSection(BaseModel):
     """意图解析 LLM。key 属敏感项：放 config/secrets.yaml 的 intent.llm 下，或环境变量。"""
@@ -203,9 +219,21 @@ class ReminderSection(BaseModel):
     """
 
     enabled: bool = True
-    hour: int = 8
-    minute: int = 30
-    days_before: list[int] = Field(default_factory=lambda: [7, 3, 1, 0])
+    hour: int = Field(default=8, ge=0, le=23)
+    minute: int = Field(default=30, ge=0, le=59)
+    # 空列表允许且等价于「不提醒」：AppContext 看到空列表不会注册定时提醒任务。
+    # 上限 30 与 main._reminder_tiers 的运行时口径一致，避免「校验放行但运行忽略」。
+    days_before: list[Annotated[int, Field(ge=0, le=30)]] = Field(default_factory=lambda: [7, 3, 1, 0])
+
+    @field_validator("days_before")
+    @classmethod
+    def _check_days_before(cls, value: list[int]) -> list[int]:
+        for item in value:
+            if isinstance(item, bool) or not isinstance(item, int) or not 0 <= item <= 30:
+                raise ValueError(
+                    f"reminder.days_before 元素须为 0~30 的整数，收到：{item!r}（0 表示当天提醒）"
+                )
+        return value
 
 
 class SummarySection(BaseModel):
@@ -450,4 +478,36 @@ def load_config(path: Path | None = None) -> AppConfig:
         llm_overrides = _env_llm_overrides()
         if llm_overrides:
             raw = _deep_merge(raw, {"intent": {"llm": llm_overrides}})
-    return AppConfig.model_validate(raw)
+    try:
+        return AppConfig.model_validate(raw)
+    except ValidationError as exc:
+        # 直接抛 pydantic 英文堆栈，用户改 config.yaml 时很难一眼定位是哪一行写错
+        raise ValueError(_format_validation_error(target, exc)) from exc
+
+
+def _format_validation_error(source: Path, exc: ValidationError) -> str:
+    """把 pydantic 错误列表压成中文可读的「字段路径：原因」逐行文本（ValueError）。"""
+    lines = [f"配置校验失败（{source}），请检查以下 {exc.error_count()} 处："]
+    for err in exc.errors():
+        loc = ".".join(str(p) for p in err.get("loc", ())) or "(根节点)"
+        ctx = err.get("ctx") or {}
+        etype = err.get("type", "")
+        orig = ctx.get("error")
+        if orig is not None:
+            reason = str(orig)
+        elif "ge" in ctx:
+            reason = f"取值不能小于 {ctx['ge']}"
+        elif "gt" in ctx:
+            reason = f"取值必须大于 {ctx['gt']}"
+        elif "le" in ctx:
+            reason = f"取值不能大于 {ctx['le']}"
+        elif "lt" in ctx:
+            reason = f"取值必须小于 {ctx['lt']}"
+        elif etype in ("int_parsing", "int_type"):
+            reason = "必须是整数"
+        elif etype == "missing":
+            reason = "缺少必填项"
+        else:
+            reason = str(err.get("msg", "格式不合法"))
+        lines.append(f"  - {loc}：{reason}")
+    return "\n".join(lines)

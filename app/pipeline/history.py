@@ -9,6 +9,9 @@ from __future__ import annotations
 
 import logging
 import sqlite3
+from contextlib import closing
+
+from app.common.db import connect_sqlite
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -72,7 +75,7 @@ class SqliteRunHistory:
 
         now = datetime.now(self._tz)
         payload = json.dumps(result, ensure_ascii=False) if result is not None else None
-        with self._connect() as conn:
+        with closing(self._connect()) as conn, conn:
             conn.execute(
                 "INSERT INTO run_history (ts, run_date, query, keyword, region, fetched, fresh, "
                 "deduplicated, has_doc, parser, warnings, status, error, result_json) "
@@ -102,7 +105,7 @@ class SqliteRunHistory:
 
     def daily(self, days: int = 14) -> list[dict]:
         """按日聚合，缺数的日期补零，前端折线不用自己补。"""
-        with self._connect() as conn:
+        with closing(self._connect()) as conn, conn:
             rows = conn.execute(
                 "SELECT run_date, COUNT(1) AS runs, SUM(fetched) AS fetched, SUM(fresh) AS fresh, "
                 "SUM(deduplicated) AS deduplicated, SUM(has_doc) AS docs "
@@ -160,7 +163,7 @@ class SqliteRunHistory:
         page_limit = max(1, min(limit, 100))
         page_offset = max(0, offset)
 
-        with self._connect() as conn:
+        with closing(self._connect()) as conn, conn:
             total = int(
                 conn.execute(f"SELECT COUNT(1) FROM run_history{clause}", params).fetchone()[0]
             )
@@ -181,7 +184,7 @@ class SqliteRunHistory:
         """按运行记录 ID 取回完整结果快照；没有快照或已过期返回 None。"""
         import json
 
-        with self._connect() as conn:
+        with closing(self._connect()) as conn, conn:
             row = conn.execute("SELECT result_json FROM run_history WHERE id = ?", (run_id,)).fetchone()
         if not row or not row["result_json"]:
             return None
@@ -192,7 +195,7 @@ class SqliteRunHistory:
 
     def latest_for_query(self, query: str) -> dict | None:
         """某个订阅（按原话精确匹配）最近一轮的结果摘要。"""
-        with self._connect() as conn:
+        with closing(self._connect()) as conn, conn:
             row = conn.execute(
                 "SELECT id, ts, fetched, fresh, has_doc, warnings, status, error, "
                 "(result_json IS NOT NULL) AS has_result "
@@ -207,7 +210,7 @@ class SqliteRunHistory:
         供 D7 判断停机错过用：只要计划时刻之后真跑过或已留痕跳过，就不算悄悄漏掉。
         复用 `run_date` 索引先缩日期范围，再按带时区的 ISO `ts` 精确比较。
         """
-        with self._connect() as conn:
+        with closing(self._connect()) as conn, conn:
             row = conn.execute(
                 "SELECT 1 FROM run_history WHERE query = ? AND run_date >= ? AND ts >= ? LIMIT 1",
                 (query, since_iso[:10], since_iso),
@@ -216,7 +219,7 @@ class SqliteRunHistory:
 
     def latest(self) -> dict | None:
         """最近一次运行——界面上「昨天到底跑没跑、跑成什么样」就靠这一条。"""
-        with self._connect() as conn:
+        with closing(self._connect()) as conn, conn:
             row = conn.execute(
                 "SELECT ts, query, fetched, fresh, has_doc, warnings, status, error "
                 "FROM run_history ORDER BY id DESC LIMIT 1"
@@ -225,7 +228,7 @@ class SqliteRunHistory:
 
     def consecutive_failures(self) -> int:
         """从最近一条往前数，连续 failed 的条数。撞锁跳过（skipped）不算失败，遇 ok/partial 即停。"""
-        with self._connect() as conn:
+        with closing(self._connect()) as conn, conn:
             rows = conn.execute(
                 "SELECT status FROM run_history ORDER BY id DESC LIMIT ?", (_TRAILING_SCAN,)
             ).fetchall()
@@ -238,18 +241,16 @@ class SqliteRunHistory:
         return n
 
     def count(self) -> int:
-        with self._connect() as conn:
+        with closing(self._connect()) as conn, conn:
             return int(conn.execute("SELECT COUNT(1) FROM run_history").fetchone()[0])
 
     # ------------------------------------------------------ 内部
 
     def _connect(self) -> sqlite3.Connection:
-        conn = sqlite3.connect(self._path, timeout=10)
-        conn.row_factory = sqlite3.Row
-        return conn
+        return connect_sqlite(self._path)
 
     def _init_schema(self) -> None:
-        with self._connect() as conn:
+        with closing(self._connect()) as conn, conn:
             conn.executescript(SCHEMA)
             have = {r["name"] for r in conn.execute("PRAGMA table_info(run_history)")}
             for name, decl in _ADDED_COLUMNS:

@@ -15,6 +15,7 @@ import sqlite3
 from contextlib import closing
 from datetime import date, datetime, timedelta
 from app.common.tz import DEFAULT_TZ, now_in
+from app.common.db import connect_sqlite
 from pathlib import Path
 
 # 投递追踪特殊标记（存在 pushed_channels JSON 列表里）：
@@ -346,9 +347,7 @@ class SqliteFingerprintStore:
     # ------------------------------------------------------ 内部
 
     def _connect(self) -> sqlite3.Connection:
-        conn = sqlite3.connect(self._path, timeout=10)
-        conn.row_factory = sqlite3.Row
-        return conn
+        return connect_sqlite(self._path)
 
     def _init_schema(self) -> None:
         # `with conn` 只管提交/回滚、不关连接；外面再套 closing，长跑进程才不会攒句柄

@@ -17,6 +17,18 @@ export interface ParsedIntent {
   stage_filter?: string[]
 }
 
+/** E1：GET /api/pipeline/progress 返回的进程内实时进度快照 */
+export interface PipelineProgress {
+  running: boolean
+  stage: string | null
+  step_index: number
+  sites_total: number
+  sites_done: number
+  query: string
+  started_at: number | null
+  elapsed_seconds: number
+}
+
 export interface Notice {
   source_code: string
   source_name: string

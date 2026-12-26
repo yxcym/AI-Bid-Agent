@@ -26,6 +26,12 @@ services:
       retries: 3
       start_period: 20s
     restart: unless-stopped
+    # json-file 不设上限会一直涨；10MB×3 足够回看近期排障且永不撑爆磁盘
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
   nginx:
     image: nginx:alpine
@@ -39,3 +45,8 @@ services:
     depends_on:
       - app
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

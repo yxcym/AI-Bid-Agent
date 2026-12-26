@@ -9,7 +9,9 @@ push_channels（S9）为空字符串＝沿用全局默认推送通道；可选�
 from __future__ import annotations
 
 import sqlite3
+from contextlib import closing
 from app.common.tz import DEFAULT_TZ, now_in
+from app.common.db import connect_sqlite
 from pathlib import Path
 
 SCHEMA = """
@@ -32,7 +34,7 @@ class SqliteJobStore:
         self._init_schema()
 
     def save(self, job_id: str, query: str, cron: str, push_channels: str = "") -> None:
-        with self._connect() as conn:
+        with closing(self._connect()) as conn, conn:
             conn.execute(
                 "INSERT OR REPLACE INTO bid_job (job_id, query, cron, created_at, push_channels) "
                 "VALUES (?, ?, ?, ?, ?)",
@@ -47,7 +49,7 @@ class SqliteJobStore:
         push_channels: str | None = None,
     ) -> bool:
         """S8/S9 修改订阅：只更新 query/cron/push_channels，保留原 created_at 与 paused 状态。"""
-        with self._connect() as conn, conn:
+        with closing(self._connect()) as conn, conn:
             cur = conn.execute(
                 "UPDATE bid_job SET query = ?, cron = ?, "
                 "push_channels = COALESCE(?, push_channels) WHERE job_id = ?",
@@ -56,18 +58,18 @@ class SqliteJobStore:
             return cur.rowcount > 0
 
     def delete(self, job_id: str) -> bool:
-        with self._connect() as conn:
+        with closing(self._connect()) as conn, conn:
             cur = conn.execute("DELETE FROM bid_job WHERE job_id = ?", (job_id,))
             return cur.rowcount > 0
 
     def all(self) -> list[tuple[str, str, str]]:
-        with self._connect() as conn:
+        with closing(self._connect()) as conn, conn:
             cur = conn.execute("SELECT job_id, query, cron FROM bid_job ORDER BY created_at")
             return [(r["job_id"], r["query"], r["cron"]) for r in cur.fetchall()]
 
     def rows(self) -> list[dict]:
         """完整行（含 push_channels / paused / created_at），供重启 restore 使用。"""
-        with self._connect() as conn:
+        with closing(self._connect()) as conn, conn:
             cur = conn.execute(
                 "SELECT job_id, query, cron, push_channels, paused, created_at "
                 "FROM bid_job ORDER BY created_at"
@@ -85,27 +87,25 @@ class SqliteJobStore:
             ]
 
     def set_paused(self, job_id: str, paused: bool) -> None:
-        with self._connect() as conn, conn:
+        with closing(self._connect()) as conn, conn:
             conn.execute("UPDATE bid_job SET paused = ? WHERE job_id = ?", (int(paused), job_id))
 
     def paused_ids(self) -> set[str]:
-        with self._connect() as conn:
+        with closing(self._connect()) as conn, conn:
             rows = conn.execute("SELECT job_id FROM bid_job WHERE paused = 1").fetchall()
             return {r["job_id"] for r in rows}
 
     def created_map(self) -> dict[str, str]:
         """任务 ID → 首次入库时间：D7 判断停机错过时排除「注册时刻之前」的计划触发点。"""
-        with self._connect() as conn:
+        with closing(self._connect()) as conn, conn:
             rows = conn.execute("SELECT job_id, created_at FROM bid_job").fetchall()
             return {r["job_id"]: (r["created_at"] or "") for r in rows}
 
     def _connect(self) -> sqlite3.Connection:
-        conn = sqlite3.connect(self._path, timeout=10)
-        conn.row_factory = sqlite3.Row
-        return conn
+        return connect_sqlite(self._path)
 
     def _init_schema(self) -> None:
-        with self._connect() as conn, conn:
+        with closing(self._connect()) as conn, conn:
             conn.executescript(SCHEMA)
             have = {r["name"] for r in conn.execute("PRAGMA table_info(bid_job)")}
             if "paused" not in have:

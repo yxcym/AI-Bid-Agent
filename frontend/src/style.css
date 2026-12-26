@@ -732,6 +732,19 @@ textarea::placeholder {
   animation: lineSweep 1.2s linear infinite;
 }
 
+.pipe-live {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--muted, #6b7280);
+}
+
+.pipe-notice {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: #b45309;
+  font-weight: 600;
+}
+
 .pipe-done .pipe-step:last-child .pipe-dot {
   box-shadow: 0 0 0 3px var(--accent-soft);
 }

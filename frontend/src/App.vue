@@ -10,6 +10,7 @@ import type {
   HistoryRecent,
   Job,
   ParsedIntent,
+  PipelineProgress,
   PipelineResult,
   ProjectGroup,
   ReminderPreview,
@@ -23,9 +24,11 @@ const EXAMPLES = [
   '上个月北京的无人机采购招标信息',
 ]
 
-// 全链路流程轨道：只做过程可视化提示，不代表后端真实分步进度
+// 全链路流程轨道：activeStep 来自后端真实阶段（E1），不再按 1.2 秒自己往前走
 const PIPE_STEPS = ['意图解析', '多源抓取', '清洗去重', '项目聚合', 'Word 生成', '定时推送']
 const activeStep = ref(-1)
+const pipeProgress = ref<PipelineProgress | null>(null)
+const pipeNotice = ref('')
 let pipeTimer: number | undefined
 
 const WEEKDAYS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
@@ -415,7 +418,12 @@ function animateKpis(r: ParsedResult) {
 }
 
 function pipeState(i: number): string {
-  if (loading.run) return i < activeStep.value ? 'done' : i === activeStep.value ? 'active' : ''
+  if (loading.run) {
+    // 请求刚发出、第一次进度还没拉回来时先亮第 1 步；之后完全以后端 step_index 为准
+    const cur = activeStep.value
+    if (cur < 0) return i === 0 ? 'active' : ''
+    return i < cur ? 'done' : i === cur ? 'active' : ''
+  }
   if (loading.parse) return i === 0 ? 'active' : ''
   if (result.value) return 'done'
   if (intent.value) return i === 0 ? 'done' : ''
@@ -627,21 +635,29 @@ watch(result, (r) => {
   nextTick(renderCharts)
 })
 
-// 执行期间：流程轨道的激活节点每 1.2 秒向后推一格，到最后一格停住
-watch(
-  () => loading.run,
-  (run) => {
-    window.clearInterval(pipeTimer)
-    if (run) {
-      activeStep.value = 0
-      pipeTimer = window.setInterval(() => {
-        if (activeStep.value < PIPE_STEPS.length - 1) activeStep.value += 1
-      }, 1200)
-    } else {
-      activeStep.value = -1
-    }
-  },
-)
+// E1：仅在「执行全链路」请求未返回期间每 1.5 秒拉取一次后端真实进度，结束后停止
+async function fetchPipeProgress() {
+  try {
+    const p = await api.pipelineProgress()
+    if (!loading.run) return // 请求已结束，迟到的响应不再回写
+    pipeProgress.value = p
+    // 阶段只前进不后退，避免慢响应乱序导致轨道倒跳
+    if (p.running && p.step_index > activeStep.value) activeStep.value = p.step_index
+  } catch {
+    // 进度轮询失败不打断主流程，轨道停在最近一次已知阶段
+  }
+}
+
+function startPipePolling() {
+  window.clearInterval(pipeTimer)
+  void fetchPipeProgress()
+  pipeTimer = window.setInterval(() => void fetchPipeProgress(), 1500)
+}
+
+function stopPipePolling() {
+  window.clearInterval(pipeTimer)
+  pipeTimer = undefined
+}
 
 onMounted(() => {
   window.addEventListener('resize', onResize)
@@ -738,15 +754,24 @@ async function doRun() {
     error.value = '先输入一句话需求'
     return
   }
+  pipeNotice.value = ''
+  pipeProgress.value = null
+  activeStep.value = 0
   loading.run = true
+  startPipePolling()
   try {
     result.value = await api.run(query.value, writeDoc.value, schedule.value)
     intent.value = result.value.intent
     await refreshMeta()
   } catch (e) {
+    if ((e as Error & { status?: number }).status === 409) {
+      pipeNotice.value = '上一轮进行中'
+    }
     error.value = (e as Error).message
   } finally {
     loading.run = false
+    stopPipePolling()
+    activeStep.value = -1
   }
 }
 
@@ -1143,6 +1168,11 @@ function docUrl(path: string | null): string {
           <span class="pipe-label">{{ step }}</span>
         </div>
       </div>
+      <p v-if="loading.run" class="pipe-live" data-testid="pipe-live">
+        <template v-if="pipeProgress?.stage === 'fetch' && pipeProgress.sites_total">正在抓取站点 {{ pipeProgress.sites_done }}/{{ pipeProgress.sites_total }} · </template>
+        已耗时 {{ (pipeProgress?.elapsed_seconds ?? 0).toFixed(0) }}s（同步后端真实进度）
+      </p>
+      <p v-if="pipeNotice" class="pipe-notice" role="status" data-testid="pipe-notice">{{ pipeNotice }}</p>
     </section>
 
     <p v-if="error" ref="errorEl" class="error" role="alert">{{ error }}</p>
@@ -1268,8 +1298,8 @@ function docUrl(path: string | null): string {
             原文档已不在产物目录 <code>{{ result.doc_path }}</code>（可能被清理或换了机器）
             <button
               class="btn btn-sm"
-              :disabled="loading.export || viewingRunId == null"
-              :title="viewingRunId == null ? '只有历史回看才需要重新导出' : '照本轮快照重新生成一份 Word，不抓站、不推送'"
+              :disabled="loading.export || viewingRunId == null || isDemoMode"
+              :title="isDemoMode ? '演示模式下不可重新导出' : viewingRunId == null ? '只有历史回看才需要重新导出' : '照本轮快照重新生成一份 Word，不抓站、不推送'"
               @click="reexportDoc(viewingRunId)"
             >{{ loading.export ? '导出中…' : '重新导出' }}</button>
           </template>
@@ -1554,7 +1584,7 @@ function docUrl(path: string | null): string {
             </td>
             <td class="nowrap" data-label="">
               <span class="task-actions">
-                <button class="btn btn-sm" :disabled="!!busyTask[j.id] || loading.run" @click="runTaskNow(j)">
+                <button class="btn btn-sm" :disabled="!!busyTask[j.id] || loading.run || isDemoMode" :title="isDemoMode ? '演示模式下不可立即执行任务' : '立即按该订阅设置跑一轮'" @click="runTaskNow(j)">
                   {{ busyTask[j.id] === 'run' ? '执行中…' : '立即执行' }}
                 </button>
                 <button class="btn btn-sm" :disabled="!!busyTask[j.id]" @click="toggleTask(j)">

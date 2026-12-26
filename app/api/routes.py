@@ -38,7 +38,7 @@ _NULL_DEVICES = {"nul", "null"}
 
 
 def _log_file() -> str | None:
-    """反查根 logger 上的文件 handler：只有 exe 形态才落盘，源码态为 None。
+    """反查根 logger 上的文件 handler：exe 默认落盘；源码/Docker 开 BIDAGENT_FILE_LOG=1 时落盘，否则为 None。
 
     放进 health 是为了让人知道「日志在哪」，而不是遇到问题再去猜。
     跳过指向空设备的 handler——pytest 之类的测试框架会挂一个，那不是给人看的日志。
@@ -148,6 +148,13 @@ def run_pipeline(req: RunRequest, request: Request) -> dict:
     return {"success": True, "data": result.to_dict()}
 
 
+@router.get("/pipeline/progress")
+def pipeline_progress(request: Request) -> dict:
+    """E1：流程轨道真实进度（进程内只读快照，不碰库、不抢执行锁；前端仅在运行期间轮询）。"""
+    ctx = _ctx(request)
+    return {"success": True, "data": ctx.pipeline.progress()}
+
+
 @router.post("/fingerprints/clear")
 def clear_fingerprints(request: Request) -> dict:
     """清空去重库。演示“首次全量 / 二次增量”时用。"""
@@ -212,6 +219,7 @@ def history_result(run_id: int, request: Request) -> dict:
 @router.post("/history/recent/{run_id}/export")
 def history_export(run_id: int, request: Request) -> dict:
     """S10：照着历史快照重新导出一份 Word（不抓站、不改指纹、不推送）。"""
+    _forbid_demo(request, "历史补导出 Word")
     ctx = _ctx(request)
     snapshot = ctx.history.get_result(run_id)
     if snapshot is None:
@@ -358,6 +366,7 @@ def update_task(job_id: str, body: TaskUpdateRequest, request: Request) -> dict:
 @router.post("/tasks/{job_id}/run")
 def run_task_now(job_id: str, request: Request) -> dict:
     """立即执行某个订阅：与定时触发同语义（不重新注册任务，沿用订阅通道选择），受并发锁约束。"""
+    _forbid_demo(request, "立即执行定时任务")
     ctx = _ctx(request)
     job = ctx.scheduler.get_job(job_id)
     if job is None:

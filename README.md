@@ -66,16 +66,17 @@ app 容器以非 root 用户（`app`，uid 1000）运行。Linux 主机上若容
 | GET | `/api/health` | 运行状态、站点清单、指纹数；也是容器的 healthcheck 探针 |
 | POST | `/api/intent/parse` | 只解析不抓取，调解析规则用 |
 | POST | `/api/pipeline/run` | 全链路：解析→抓取→清洗→意图过滤→去重→出Word→挂定时；支持 `intent.exclude_keywords`/`stage_filter` 与 `filtered` 筛除计数、`groups` 编号并组与时间线字段。上一轮未结束时返回`409` |
+| GET | `/api/pipeline/progress` | 只读查询流水线真实阶段与抓取进度（流程轨道据此推进；空闲不轮询） |
 | POST | `/api/fingerprints/clear` | 清空指纹库（演示“首次全量/二次增量”） |
 | POST | `/api/fingerprints/retry` | 手动补推近 72 小时生成失败或未送达的公告（不清指纹、只补未收到的通道；演示模式禁用） |
 | GET | `/api/tasks` | 查看定时任务（含 `cron`、`push_channels`、`next_run`、`paused`、上次运行摘要与 `missed_scheduled_at` 停机错过标记） |
 | PATCH | `/api/tasks/{id}` | 修改订阅的频率 `cron`、查询原话 `query` 或推送通道 `push_channels`（不触发抓取、保留暂停态与任务 ID；演示模式禁用） |
-| POST | `/api/tasks/{id}/pause`、`/resume`、`/run` | 暂停 / 恢复 / 立即执行一个订阅任务（立即执行沿用该订阅的通道选择） |
+| POST | `/api/tasks/{id}/pause`、`/resume`、`/run` | 暂停 / 恢复 / 立即执行一个订阅任务（立即执行沿用该订阅的通道选择；演示模式下 `/run` 禁用） |
 | DELETE | `/api/tasks/{id}` | 删除定时任务 |
 | GET | `/api/reminders/preview` | 只读预览截止提醒会筛出哪些条目（可选 `?date=YYYY-MM-DD` 看某天会推什么；不发送、不写提醒账本） |
 | POST | `/api/reminders/test` | 发一条标明「【测试】」的截止提醒样例（不消耗正式提醒名额、不写提醒账本；演示模式禁用） |
 | GET | `/api/history/recent`、`/api/history/recent/{run_id}` | 最近运行一页（`limit/offset/q/status`，回 `items/total/limit/offset`；`q` 匹配原话/关键词/区域）/ 取某轮快照回看，附 `doc_exists` 标记原始 Word 是否还在 |
-| POST | `/api/history/recent/{run_id}/export` | 照快照重新导出一份 Word（不抓站、不改指纹、不推送） |
+| POST | `/api/history/recent/{run_id}/export` | 照快照重新导出一份 Word（不抓站、不改指纹、不推送；演示模式禁用） |
 | GET | `/api/files`、`/api/files/{name}` | 列出/下载生成的Word |
 
 ## 当前进度与边界
@@ -96,7 +97,8 @@ app 容器以非 root 用户（`app`，uid 1000）运行。Linux 主机上若容
 - [x] 投递追踪与手动补推（指纹表新增 `doc_ready`、`pushed_channels`，Word 生成失败不再抛崩丢件；飞书/钉钉按单群机器人独立发送与记账，互不因一方失败而漏发另一方；界面在 72 小时内有未生成或未送达条目时显示「补推未送达（N 条）」，用库存正文重新生成 Word 只补发未送达通道、不清指纹；升级前老库历史行与「只看界面不产 Word」轮次默认不纳入，防止误报）
 - [x] 详情补抓时间预算（`crawler.detail_site_budget_seconds` 默认 45 秒：单站详情补抓总耗时超预算即停止剩余补抓、收窄单请求超时，并写中性提示说明多少条沿用列表摘要，避免个别慢站逐条卡满超时拖垮整轮）
 - [x] 时区口径统一（`app/common/tz.py`：用户可见日期时间、「今天/本周」解析、摘要 prompt、邮件/群消息生成时间、定时与落库时间全部走 `config.schedule.timezone` 默认 `Asia/Shanghai`，修复容器 UTC 下时间慢 8 小时与凌晨日期算到前一天的问题）
-- [x] 演示模式（`app.demo_mode`：禁推送自测/提醒试发/清指纹/手动补推/改删与暂停恢复任务/定时注册，前端显示只读药丸，补推与提醒试发按钮禁用并提示，只读预览仍可用）
+- [x] 演示模式（`app.demo_mode`：禁推送自测/提醒试发/清指纹/手动补推/改删与暂停恢复任务/立即执行任务/历史补导出/定时注册，前端显示只读药丸，对应按钮禁用并提示，只读预览仍可用）
+- [x] 工程底座加固（流程轨道接后端真实阶段与抓取进度、409 提示「上一轮进行中」；SQLite `busy_timeout=10s` 统一与连接句柄 `closing` 释放；配置时区/提醒时刻/提前天数 0–30 中文强校验，提前天数空列表不注册提醒 job；新增写路由自动登记门禁测试防漏演示禁用；ECharts 按 `zrender`/`echarts` 拆包消除 500KB 构建告警；日志支持按需开启按天滚动保留 7 天、exe 2MB×3 滚动、Docker json-file 10MB×3 限额）
 - [x] Playwright 渲染引擎（`engine: playwright`，中国政府采购网已启用并实测过 WAF；exe 形态缺包自动降级为 warning）
 - [x] Basic Auth 局域网形态（`docker-compose.auth.yml`＋`nginx-auth.conf`）＋容器镜像离线包（590.3MB，另附前端产物包，见`release/离线包说明.md`）
 - [x] 详情页正文抽取（三层降级：站点选择器 → 常见命名 → 文本密度；只对新增且出文档的条目补抓，每站限 24 条、预算优先给列表摘要最短的条目，正文按 600 字截断入档且截断落在换行/句末边界；选择器失效时会退回外层容器，此时 `warnings` 提示「详情正文 N/M 条带站点元数据样板行」，用于尽早发现站点改版）

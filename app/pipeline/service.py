@@ -35,6 +35,9 @@ log = logging.getLogger(__name__)
 # 连续失败到这个次数才提醒一次（按整数倍，见 _alert_consecutive_failures）。
 FAILURE_ALERT_THRESHOLD = 3
 
+# E1 流程轨道阶段 key：顺序与前端 App.vue 的 PIPE_STEPS 一一对应
+PIPELINE_STAGE_KEYS = ("intent", "fetch", "clean", "aggregate", "doc", "push")
+
 
 def _norm_date(text: str) -> str | None:
     """列表页的日期原文压成 YYYY-MM-DD。
@@ -98,6 +101,65 @@ class PipelineService:
         self._summarizer = summarizer
         # 运行历史（.record），失败只记日志不阻断主链路
         self._history = history
+        # E1：进程内只读进度快照（纯内存，不落库、不加业务锁）。执行全链路期间由接口轮询读取。
+        self._progress_lock = threading.Lock()
+        self._progress: dict[str, Any] = self._empty_progress()
+
+    @staticmethod
+    def _empty_progress() -> dict[str, Any]:
+        return {
+            "running": False,
+            "stage": None,
+            "step_index": -1,
+            "sites_total": 0,
+            "sites_done": 0,
+            "query": "",
+            "started_at": None,
+            "elapsed_seconds": 0.0,
+        }
+
+    def _ensure_progress(self) -> None:
+        """兼容绕过 __init__ 用 __new__ 构造的测试实例：进度字段懒初始化，绝不因缺属性打断流水线。"""
+        if getattr(self, "_progress_lock", None) is None:
+            self._progress_lock = threading.Lock()
+        if getattr(self, "_progress", None) is None:
+            self._progress = self._empty_progress()
+
+    def _start_progress(self, query: str) -> None:
+        try:
+            self._ensure_progress()
+            with self._progress_lock:
+                self._progress = self._empty_progress()
+            self._set_progress("intent", running=True, started_at=time.time(), query=query)
+        except Exception:
+            log.debug("进度快照初始化忽略异常", exc_info=True)
+
+    def _set_progress(self, stage: str | None, **extra: Any) -> None:
+        # 进度只是轨道可视化辅助：任何内部异常都不得外抛影响主流程或占用执行锁
+        try:
+            self._ensure_progress()
+            with self._progress_lock:
+                self._progress["stage"] = stage
+                self._progress["step_index"] = PIPELINE_STAGE_KEYS.index(stage) if stage in PIPELINE_STAGE_KEYS else -1
+                for key, val in extra.items():
+                    if key in self._progress:
+                        self._progress[key] = val
+                if self._progress["running"] and self._progress["started_at"]:
+                    self._progress["elapsed_seconds"] = round(time.time() - float(self._progress["started_at"]), 2)
+        except Exception:
+            log.debug("进度快照更新忽略异常", exc_info=True)
+
+    def progress(self) -> dict[str, Any]:
+        """只读进度快照（供 GET /api/pipeline/progress），纯内存不碰库、不抢执行锁。"""
+        try:
+            self._ensure_progress()
+            with self._progress_lock:
+                snap = dict(self._progress)
+        except Exception:
+            snap = self._empty_progress()
+        if snap["running"] and snap["started_at"]:
+            snap["elapsed_seconds"] = round(time.time() - float(snap["started_at"]), 2)
+        return snap
 
     @staticmethod
     def _normalize_push_mode(push_channels: str | list[str] | None) -> str:
@@ -149,9 +211,12 @@ class PipelineService:
         if not PipelineService._run_lock.acquire(blocking=False):
             raise BusyException()
         try:
+            self._start_progress(query.strip())
             return self._run(query.strip(), write_doc, allow_schedule, push_mode)
         finally:
+            # 必须先释放执行锁！绝不能让进度清理抛错导致 _run_lock 永久卡死
             PipelineService._run_lock.release()
+            self._set_progress(None, running=False)
 
     def _run(self, query: str, write_doc: bool, allow_schedule: bool, push_mode: str = "") -> PipelineResult:
         intent = self.parse_only(query)
@@ -164,6 +229,7 @@ class PipelineService:
 
         result = PipelineResult(query=query, intent=intent)
         sites = self._pick_sites(intent)
+        self._set_progress("fetch", sites_total=len(sites), sites_done=0)
 
         all_notices: list[Notice] = []
         failed_sites: list[str] = []  # 没抓到的站点：决定「0 新增」这句话该怎么说
@@ -177,7 +243,7 @@ class PipelineService:
         exclude_kws = [re.sub(r"\s+", "", str(k)) for k in (intent.exclude_keywords or []) if str(k).strip()]
         stage_wants = [str(s).strip() for s in (intent.stage_filter or []) if str(s).strip()]
         filtered_out = 0
-        for site in sites:
+        for site_idx, site in enumerate(sites):
             raw_list, failed = self._safe_fetch(site, intent, result)
             if failed:
                 failed_sites.append(site.name)
@@ -200,6 +266,7 @@ class PipelineService:
                     filtered_out += 1
                     continue
                 all_notices.append(notice)
+            self._set_progress("fetch", sites_done=site_idx + 1)
 
         result.filtered = filtered_out
         if filtered_out:
@@ -225,6 +292,7 @@ class PipelineService:
             )
 
         # ---- 去重：新指纹入库，旧指纹计为重复 ----
+        self._set_progress("clean")
         fresh: list[Notice] = []
         for notice in all_notices:
             # 判新与入库是同一条 INSERT OR IGNORE：并发 run 不会同时判新而重复出文档、重复推送
@@ -241,6 +309,7 @@ class PipelineService:
             self._enrich_details(fresh, sites, result)
         # 关键字段：规则优先，详情补抓后能拿到更多上下文；抽不到就留空。
         # 非新增条目回填库中空缺的字段（老库条目也能进截止提醒）；更正公告明确改期时允许更新截止时间。
+        self._set_progress("aggregate")
         changes = self._fill_fields(all_notices, fresh_ids={n.fingerprint for n in fresh})
         if changes:
             brief = "；".join(f"{c['title']}（{c['old']}→{c['new']}）" for c in changes[:3])
@@ -254,6 +323,7 @@ class PipelineService:
             if fresh:
                 fresh_fps = [n.fingerprint for n in fresh]
                 # 摘要只在有文档时才做：没有文档就没有落点，白烧 token
+                self._set_progress("doc")
                 summary = self._summarize(intent, fresh, result)
                 doc_ok = False
                 path: Path | None = None
@@ -273,6 +343,7 @@ class PipelineService:
                 # ---- 推送：文档生成成功才按通道送达并逐通道记账（无文档即无新增，天然免打扰） ----
                 # S9：push_mode 只控制本轮「发给谁」，不改变全局指纹去重归属
                 if doc_ok and path is not None:
+                    self._set_progress("push")
                     all_units = self._push_units()
                     if push_mode == "none":
                         # 只出文档不推送：明确标记无需补推，避免未选通道计入投递欠账

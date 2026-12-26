@@ -7,6 +7,7 @@ import type {
   HistoryPage,
   Job,
   ParsedIntent,
+  PipelineProgress,
   PipelineResult,
   ReminderPreview,
 } from './types'
@@ -36,7 +37,9 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
     // 非 JSON 响应（如网关错误页），落到下面的统一报错
   }
   if (!resp.ok || !body?.success) {
-    throw new Error(body?.message || `请求失败（HTTP ${resp.status}）`)
+    const err = new Error(body?.message || `请求失败（HTTP ${resp.status}）`) as Error & { status?: number }
+    err.status = resp.status
+    throw err
   }
   return body.data as T
 }
@@ -56,6 +59,9 @@ export const api = {
 
   run: (query: string, writeDoc: boolean, schedule: boolean) =>
     post<PipelineResult>('/api/pipeline/run', { query, write_doc: writeDoc, schedule }),
+
+  /** E1：流程轨道真实进度（进程内只读快照，仅在全链路请求进行中轮询） */
+  pipelineProgress: () => request<PipelineProgress>('/api/pipeline/progress'),
 
   tasks: () => request<Job[]>('/api/tasks'),
 

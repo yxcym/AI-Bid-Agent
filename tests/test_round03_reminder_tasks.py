@@ -491,7 +491,7 @@ def test_s9_订阅通道重启保留并透传到定时与立即执行(tmp_path) 
     assert pipe.calls == [("查询A", True, False, "email")]
 
     sched_fake = SimpleNamespace(get_job=lambda jid: {"id": jid, "query": "查询B", "push_channels": "none"})
-    ctx = SimpleNamespace(scheduler=sched_fake, pipeline=pipe)
+    ctx = SimpleNamespace(scheduler=sched_fake, pipeline=pipe, config=cfg)
     req = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(ctx=ctx)))
     routes.run_task_now("bid-1", req)
     assert pipe.calls[-1] == ("查询B", True, False, "none")

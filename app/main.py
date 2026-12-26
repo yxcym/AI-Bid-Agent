@@ -7,10 +7,11 @@
 from __future__ import annotations
 
 import logging
+import os
 import sys
 from contextlib import asynccontextmanager
 from datetime import timedelta
-from logging.handlers import RotatingFileHandler
+from logging.handlers import RotatingFileHandler, TimedRotatingFileHandler
 from pathlib import Path
 
 from fastapi import FastAPI, Request
@@ -53,24 +54,51 @@ logging.basicConfig(
 )
 
 
-def _setup_file_logging() -> Path | None:
-    """exe 形态没有控制台（PyInstaller 下 stderr 不可见），日志等于丢进虚空。
+_FILE_LOG_FORMAT = "%(asctime)s %(levelname)-7s %(name)s | %(message)s"
+# 源码/Docker 文件日志保留天数（按天滚动，含当前文件最多 1 + 7 份）
+TIMED_LOG_BACKUP_DAYS = 7
 
-    落一份到 exe 旁 data/app.log：用户遇到「抓不到 / 推不出去」时能自己翻，
-    也省去让对方截图复现。只对打包形态启用——源码运行有终端，落盘只会给开发和测试添垃圾。
+
+def _build_timed_log_handler(target: Path, backup_days: int = TIMED_LOG_BACKUP_DAYS) -> TimedRotatingFileHandler:
+    """按天午夜滚动、只保留最近 backup_days 天的文件 handler（跨天日志必须带完整年月日）。"""
+    handler = TimedRotatingFileHandler(
+        target, when="midnight", interval=1, backupCount=backup_days, encoding="utf-8", delay=True
+    )
+    handler.setFormatter(logging.Formatter(_FILE_LOG_FORMAT))
+    return handler
+
+
+def _setup_file_logging() -> Path | None:
+    """日志落盘分两种形态，均幂等（重复调用不会挂第二个写同一文件的 handler）：
+
+    1. exe 形态（sys.frozen）：没有控制台，默认落 exe 旁 data/app.log，按大小滚（2MB×3）；
+    2. 源码 / Docker 形态：默认只输出 stdout/stderr 由终端或容器 json-file 接管；
+       显式设环境变量 BIDAGENT_FILE_LOG=1（或 true/yes/on）时，额外落
+       BIDAGENT_LOG_FILE 指定路径（默认 data/logs/app.log），按天滚动保留 7 天。
+       Docker 里 data 目录已挂载到宿主机，开启后重启容器日志仍在。
     目录不可写时静默放弃，日志不该把主流程拖死。
     """
-    if not getattr(sys, "frozen", False):
+    is_frozen = bool(getattr(sys, "frozen", False))
+    env_log = os.environ.get("BIDAGENT_FILE_LOG", "").strip().lower() in ("1", "true", "yes", "on")
+    if not is_frozen and not env_log:
         return None
     try:
-        log_dir = BASE_DIR / "data"
-        log_dir.mkdir(parents=True, exist_ok=True)
-        target = log_dir / "app.log"
+        if is_frozen:
+            target = BASE_DIR / "data" / "app.log"
+        else:
+            custom = os.environ.get("BIDAGENT_LOG_FILE", "").strip()
+            target = Path(custom) if custom else BASE_DIR / "data" / "logs" / "app.log"
+        target.parent.mkdir(parents=True, exist_ok=True)
         # 幂等：重复调用不该挂第二个 handler，否则每条日志都写两遍
         if any(getattr(h, "baseFilename", None) == str(target) for h in logging.getLogger().handlers):
             return target
-        handler = RotatingFileHandler(target, maxBytes=2 * 1024 * 1024, backupCount=3, encoding="utf-8")
-        handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)-7s %(name)s | %(message)s"))
+        if is_frozen:
+            handler = RotatingFileHandler(
+                target, maxBytes=2 * 1024 * 1024, backupCount=3, encoding="utf-8", delay=True
+            )
+            handler.setFormatter(logging.Formatter(_FILE_LOG_FORMAT))
+        else:
+            handler = _build_timed_log_handler(target)
         logging.getLogger().addHandler(handler)
         return target
     except Exception:  # 只读目录、权限不足
@@ -150,7 +178,8 @@ class AppContext:
             history=self.history,
         )
         self.scheduler.bind(self._run_scheduled)
-        if config.schedule.enabled and config.reminder.enabled:
+        # days_before=[] 等价于「不提醒」：不注册定时提醒 job，避免空跑产生误导
+        if config.schedule.enabled and config.reminder.enabled and self._reminder_tiers():
             self.scheduler.add_reminder_job(
                 self._send_deadline_reminders, config.reminder.hour, config.reminder.minute
             )
@@ -172,14 +201,14 @@ class AppContext:
         return RuleIntentParser(tz=tz)
 
     def _reminder_tiers(self) -> list[int]:
-        """合法的提前天数档位（0..90），降序去重；0 代表 T-0 当天。"""
+        """合法的提前天数档位（0..30，与 config.ReminderSection 校验一致），降序去重；0 代表 T-0 当天。"""
         tiers: set[int] = set()
         for raw in self.config.reminder.days_before or []:
             try:
                 v = int(raw)
             except (TypeError, ValueError):
                 continue
-            if 0 <= v <= 90:
+            if 0 <= v <= 30:
                 tiers.add(v)
         return sorted(tiers, reverse=True)
 
