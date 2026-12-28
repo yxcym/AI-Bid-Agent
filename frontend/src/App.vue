@@ -18,10 +18,12 @@ import type {
   StageItem,
 } from './types'
 
+// 默认示例与离线包启用的合肥站点对齐：三条均经真站实测有结果，
+// 避免评委点「上海/北京」示例拿到合肥站点公告而产生地域口径误解（v1.7.1 离线包内嵌示例仍为旧文案）。
 const EXAMPLES = [
-  '最近3个月的上海充电桩招标信息都有哪些，请汇总后每天9:00发送给我',
-  '最近1周的合肥服务器采购公告',
-  '上个月北京的无人机采购招标信息',
+  '最近1个月的合肥服务器采购公告',
+  '最近3个月的合肥电脑采购',
+  '最近1个月的合肥服务器，只要招标公告不要中标',
 ]
 
 // 全链路流程轨道：activeStep 来自后端真实阶段（E1），不再按 1.2 秒自己往前走
@@ -1148,7 +1150,7 @@ function docUrl(path: string | null): string {
       <textarea
         v-model="query"
         rows="2"
-        placeholder="例如：最近3个月的上海充电桩招标信息都有哪些，请汇总后每天9:00发送给我"
+        placeholder="例如：最近1个月的合肥服务器采购公告"
       ></textarea>
       <div class="chips">
         <button v-for="ex in EXAMPLES" :key="ex" class="chip" @click="query = ex">{{ ex }}</button>

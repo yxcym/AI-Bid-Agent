@@ -102,6 +102,7 @@ app 容器以非 root 用户（`app`，uid 1000）运行。Linux 主机上若容
 - [x] 构建提速与运维发版工具（`Dockerfile` 浏览器层位于 `COPY app` 前且保持 `app` 用户安装，改代码重建命中缓存且镜像仍约 2.08GB；`scripts/check_sites.py` 演示前手动巡检启用站列表与少量详情、纯内存不碰库；`scripts/housekeeping.py` 支持清理超期提醒账本与无快照历史计数行（默认只报告）；`scripts/publish_release.py` 幂等核对并上传四附件与三行 LF 校验和）
 - [x] 公网演示就绪包（`scripts/pub_demo.py` 一键初始化/预检/启停回退；`BIDAGENT_DEMO_MODE` 环境变量强制沙箱模式：每轮独立临时沙箱账本不污染正式指纹库、代码强制免推送与后台任务静默、只挂独立空推送凭据文件物理隔离；nginx 默认拒绝接口白名单、全链路/解析限速与 403/429 JSON；支持回环隧道回源、云服务器 IP 与自有域名 HTTPS 三种形态，见 `docs/公网演示部署指南.md`）
 - [x] 评委自助离线包（`scripts/make_offline_bundle.py` 一键出 zip：单文件 exe ＋ 评委版预设 `config/config.offline.yaml`（演示模式/不推送/停用单文件形态跑不了的站点，首次运行自动落为 `config/config.yaml`）＋ `使用说明.txt` ＋ `常见问题与报错对照.txt` ＋ `诊断.bat`／`check.ps1` 四项自检，支持 `--neutral-name` 换包名应对计设文件名禁忌；源码形态 `run.ps1`/`启动.bat` 去硬编码解释器并按 `py`→`python`→`python3` 探测，见 `docs/评委版使用说明.md`）
+- [x] 竞赛演示脚本与预检（`docs/演示脚本.md`：5 分钟逐秒口播主线、3 分钟录屏分镜、400 输入拒绝/规则速览兜底/单站故障 partial 降级三类实测、非演示订阅与去重加餐、Top 10 救场与 16 张实拍图；`scripts/demo_rehearse.py` 演示前预检与候选池打分推荐，默认只在 `demo_mode=true` 下试跑；首屏默认示例同步为合肥实测词，随下一版 exe 生效）
 - [x] Playwright 渲染引擎（`engine: playwright`，中国政府采购网已启用并实测过 WAF；exe 形态缺包自动降级为 warning）
 - [x] Basic Auth 局域网形态（`docker-compose.auth.yml`＋`nginx-auth.conf`）＋容器镜像离线包（590.3MB，另附前端产物包，见`release/离线包说明.md`）
 - [x] 详情页正文抽取（三层降级：站点选择器 → 常见命名 → 文本密度；只对新增且出文档的条目补抓，每站限 24 条、预算优先给列表摘要最短的条目，正文按 600 字截断入档且截断落在换行/句末边界；选择器失效时会退回外层容器，此时 `warnings` 提示「详情正文 N/M 条带站点元数据样板行」，用于尽早发现站点改版）
