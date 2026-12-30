@@ -39,7 +39,8 @@ EXCLUDE_FILE_PATTERNS = [
     "*.pyc", "*.pyo", "*.log", "*.db", "*.sqlite", "*.sqlite3",
     "*.tar", "*.tar.gz", "*.tgz", "*.zip", "*.7z", "*.exe", "*.msi",
     "*.bak", "*.orig", "*.rej", "*.pem", "*.key", "*.p12", "*.pfx",
-    "secrets.yaml", "secrets.yaml.bak", "*-secrets.yaml", "htpasswd", ".env", ".env.*",
+    "secrets.yaml", "secrets.yaml.bak", "*-secrets.yaml", "company_profile.yaml",
+    "htpasswd", ".env", ".env.*",
 ]
 
 # 单文件与整包体积上限：超过就说明混进了镜像/视频/模型，直接拦

@@ -14,6 +14,8 @@ __pycache__/
 config/secrets.yaml
 config/secrets.yaml.bak
 config/*.secret.yaml
+# 企业真实资质画像：含公司名、人员、业绩，只存本机，不打进镜像（镜像只带 .example 模板）
+config/company_profile.yaml
 
 # 部署脚本与文档不参与运行时
 docs/

@@ -28,6 +28,7 @@ def fake_repo(tmp_path: Path) -> Path:
     _write(repo / "README.md", "AI-Bid-Agent\n")
     _write(repo / "config" / "config.yaml", "app:\n  name: demo\n")
     _write(repo / "config" / "company_profile.yaml", "name: 示例公司\n")
+    _write(repo / "config" / "company_profile.yaml.example", "name: 示例公司\n")
     # 以下都必须被剔除
     _write(repo / ".git" / "config", "secret\n")
     _write(repo / ".venv" / "pyvenv.cfg", "home = x\n")
@@ -47,7 +48,7 @@ def test_collect_files_skips_env_data_and_secrets(fake_repo: Path):
         "app/main.py",
         "README.md",
         "config/config.yaml",
-        "config/company_profile.yaml",
+        "config/company_profile.yaml.example",
     }
     assert result.total_bytes > 0
     assert "data" in result.skipped_dirs and ".git" in result.skipped_dirs
@@ -102,6 +103,8 @@ def test_build_package_creates_zip_with_manifest(fake_repo: Path, tmp_path: Path
         assert "SOURCE_MANIFEST.txt" in names
         assert "app/main.py" in names
         assert "config/secrets.yaml" not in names
+        assert "config/company_profile.yaml" not in names
+        assert "config/company_profile.yaml.example" in names
         assert "data/app.db" not in names
         manifest = zf.read("SOURCE_MANIFEST.txt").decode("utf-8")
     assert "2026123456" in manifest
