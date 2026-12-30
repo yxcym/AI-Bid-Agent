@@ -19,6 +19,8 @@ frontend/dist/
 .env.*
 config/secrets.yaml
 config/secrets.yaml.bak
+# 企业资质画像（含公司真实信息，只存本机；仓库只放 .example 模板）
+config/company_profile.yaml
 !config/config.yaml
 
 # Basic Auth 口令文件（含口令哈希，只存本机）

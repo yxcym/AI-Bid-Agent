@@ -1,0 +1,27 @@
+# 企业资质画像（模板）：复制本文件为 config/company_profile.yaml，填真实值后再用。
+# company_profile.yaml 已 gitignore：判断层只在本机读它，不上传、不进源码包、不写日志。
+# 字段不确定就留空——留空会输出「待人工核实」，不会替企业猜。
+
+name: 示例科技有限公司
+registered_capital_wan: 1000      # 注册资本（万元）；不确定就删掉这一行
+established_year: 2018            # 成立年份；用于「成立满 N 年」类条款
+region: 合肥
+is_small_micro: true              # 是否小微企业；用于价格扣除/预留份额类条款
+
+# 资质名称: 等级。名称要写成公告里的原词（判断层按原名精确匹配，不做同义词猜测）
+qualifications:
+  电子与智能化工程专业承包: 二级
+  ISO9001质量管理体系认证: 已认证
+
+# 持证人员：项目经理/技术负责人等；role 用公告里的称呼
+personnel:
+  - role: 项目经理
+    cert: 一级建造师（机电工程）
+    level: 一级
+
+# 同类业绩：判断「近 N 年完成 N 项类似业绩」时按条数统计
+similar_projects:
+  - name: 某园区智能化改造项目
+    amount_wan: 860
+    year: 2024
+    category: 智能化

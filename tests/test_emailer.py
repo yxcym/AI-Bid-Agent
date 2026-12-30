@@ -5,7 +5,7 @@ from app.push.emailer import EmailPusher, mask_address
 
 
 def test_mask_address_keeps_domain_hides_account():
-    assert mask_address("yangzerui2025@126.com") == "ya***@126.com"
+    assert mask_address("someone@example.com") == "so***@example.com"
     assert mask_address("a@163.com") == "a***@163.com"
     assert mask_address("  b@qq.com  ") == "b***@qq.com"
 
