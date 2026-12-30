@@ -21,7 +21,7 @@ import type {
 // 默认示例与离线包启用的合肥站点对齐：三条均经真站实测有结果，
 // 避免评委点「上海/北京」示例拿到合肥站点公告而产生地域口径误解（v1.7.1 离线包内嵌示例仍为旧文案）。
 const EXAMPLES = [
-  '最近1个月的合肥服务器采购公告',
+  '最近3个月的合肥云平台采购',
   '最近3个月的合肥电脑采购',
   '最近1个月的合肥服务器，只要招标公告不要中标',
 ]
@@ -1150,7 +1150,7 @@ function docUrl(path: string | null): string {
       <textarea
         v-model="query"
         rows="2"
-        placeholder="例如：最近1个月的合肥服务器采购公告"
+        placeholder="例如：最近3个月的合肥云平台采购"
       ></textarea>
       <div class="chips">
         <button v-for="ex in EXAMPLES" :key="ex" class="chip" @click="query = ex">{{ ex }}</button>
@@ -1256,6 +1256,10 @@ function docUrl(path: string | null): string {
             <b>{{ kpi.groups }}</b><span>项目（{{ result.items.length }} 条）</span>
           </div>
         </div>
+        <p v-if="result.query_stats && result.query_stats.query_total" class="note query-stats-note">
+          本查询命中 {{ result.query_stats.matched_now }} 条 · 该检索条件累计命中 {{ result.query_stats.query_total }} 条
+          （全局指纹去重口径不变：同一公告跨查询仍只提醒一次）
+        </p>
 
         <div class="charts" v-if="result.items.length" :class="{ 'charts-single': ringDegraded }">
           <!-- 只有一类时环图是个整圆（新增全 0 或重复全 0），没有信息量：换成一行数字 -->

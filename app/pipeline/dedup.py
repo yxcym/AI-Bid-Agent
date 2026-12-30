@@ -39,6 +39,14 @@ CREATE TABLE IF NOT EXISTS deadline_reminder_log (
     channel     TEXT NOT NULL,
     PRIMARY KEY (fingerprint, days_left, sent_date, channel)
 );
+-- 按查询命中统计（D6 读侧视图）：只记「哪个查询见过哪些指纹」，
+-- 判新仍只看 bid_fingerprint 的 INSERT OR IGNORE，全局「只提醒一次」语义完全不变。
+CREATE TABLE IF NOT EXISTS query_hit_stat (
+    query_key   TEXT NOT NULL,
+    fingerprint TEXT NOT NULL,
+    last_hit    TEXT NOT NULL,
+    PRIMARY KEY (query_key, fingerprint)
+);
 """
 
 # 老库补列：存最近一次抓到的正文与关键字段，供截止提醒跨轮读取
@@ -338,11 +346,34 @@ class SqliteFingerprintStore:
                 )
 
     def clear(self) -> int:
-        """清空指纹库。演示“首次全量 vs 二次增量”时用。"""
+        """清空指纹库（同时清空按查询命中统计，保持「清空即全新账本」口径一致）。演示“首次全量 vs 二次增量”时用。"""
         with closing(self._connect()) as conn, conn:
             total = int(conn.execute("SELECT COUNT(1) FROM bid_fingerprint").fetchone()[0])
             conn.execute("DELETE FROM bid_fingerprint")
+            conn.execute("DELETE FROM query_hit_stat")
         return total
+
+    def record_query_hits(self, query_key: str, fingerprints: list[str]) -> dict[str, int]:
+        """记录某查询本轮命中的指纹集合（含非新增老指纹），返回本轮命中数与该查询累计命中数。
+
+        只写 query_hit_stat，绝不触碰 bid_fingerprint 与任何判新逻辑。
+        同一查询内同一条公告去重计数；跨查询可各自统计命中。
+        """
+        uniq = sorted({fp for fp in fingerprints if fp})
+        now_iso = now_in(self._tz).isoformat(timespec="seconds")
+        with closing(self._connect()) as conn, conn:
+            for i in range(0, len(uniq), 500):
+                chunk = uniq[i : i + 500]
+                rows = [(query_key, fp, now_iso) for fp in chunk]
+                conn.executemany(
+                    "INSERT OR IGNORE INTO query_hit_stat (query_key, fingerprint, last_hit) "
+                    "VALUES (?, ?, ?)",
+                    rows,
+                )
+            total = int(conn.execute(
+                "SELECT COUNT(1) FROM query_hit_stat WHERE query_key = ?", (query_key,)
+            ).fetchone()[0])
+        return {"matched_now": len(uniq), "query_total": total}
 
     # ------------------------------------------------------ 内部
 

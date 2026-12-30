@@ -110,6 +110,172 @@ def test_later_page_failure_keeps_earlier_items(monkeypatch):
     assert len(info.value.partial) == 3
 
 
+def test_json_endpoint_waf_html_keeps_partial_and_chinese_reason(monkeypatch):
+    """JSON 接口第 1 页正常、第 2 页返回 WAF 动态质询 HTML：抛 CrawlError 且保留第 1 页 partial，不抛英文 JSONDecodeError。"""
+    site = SiteConfig(
+        code="json_demo", name="JSON演示站", base_url="https://demo.example.com",
+        list_url="https://demo.example.com/api?kw={keyword}&page={page}",
+        data_format="json", json_items_path="custom.infoList", json_title_field="title", json_url_field="url",
+    )
+    items_json = {
+        "custom": {"infoList": [
+            {"title": "项目A招标公告", "url": "https://demo.example.com/a"},
+            {"title": "项目B招标公告", "url": "https://demo.example.com/b"},
+        ]}
+    }
+
+    class _JsonResp:
+        status_code = 200
+        encoding = "utf-8"
+        text = ""
+
+        def __init__(self, payload=None, html=None):
+            self._payload = payload
+            self._html = html
+
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            if self._html is not None:
+                raise ValueError("Expecting value: line 1 column 1 (char 0)")
+            return self._payload
+
+    class _SeqClient:
+        def __init__(self):
+            self.calls = 0
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def get(self, url):
+            self.calls += 1
+            if self.calls == 1:
+                return _JsonResp(payload=items_json)
+            return _JsonResp(html="<!DOCTYPE HTML><script>challenge()</script>")
+
+    monkeypatch.setattr(httpx, "Client", lambda **kw: _SeqClient())
+    cfg = AppConfig()
+    cfg.crawler.max_items_per_site = 20
+    cfg.crawler.max_pages = 2
+    with pytest.raises(CrawlError) as info:
+        HttpCrawlerClient(cfg).fetch(site, ParsedIntent(raw_query="q", keyword="项目"))
+    assert len(info.value.partial) == 2  # 第 1 页抓到的 2 条不能丢
+    assert "反爬" in str(info.value) and "JSONDecodeError" not in str(info.value)
+
+
+def test_waf_auto_cookie_retries_and_reuses_cached_cookie(monkeypatch):
+    """遇到质询 HTML → 调浏览器拿 Cookie → 带 Cookie 重跑循环拿到真数据，且同 host 后续站点直接复用 Cookie。"""
+    site = SiteConfig(
+        code="json_waf", name="网宿演示站", base_url="https://ggzy.demo.example.com",
+        list_url="https://ggzy.demo.example.com/api?kw={keyword}&page={page}",
+        data_format="json", json_items_path="custom.infoList",
+        json_url_template="/d/{infoid}.html", json_title_field="title",
+    )
+    good_payload = {
+        "status": {"code": "200", "state": "error"},  # 实测该接口正常有数据时 state 也为 error，绝不能拿它当失败
+        "custom": '{"infoList":[{"title":"真实招标公告","infoid":"abc","infodate":"2026-12-30"}]}',
+    }
+
+    class _RespObj:
+        status_code = 200
+        encoding = "utf-8"
+        text = ""
+
+        def __init__(self, html=False):
+            self._html = html
+
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            if self._html:
+                raise ValueError("Expecting value")
+            return good_payload
+
+    seen_cookie_headers = []
+    client_instances = []
+
+    class _Client:
+        def __init__(self, **kw):
+            h = kw.get("headers") or {}
+            self.cookie = h.get("Cookie", "")
+            seen_cookie_headers.append(self.cookie)
+            client_instances.append(self)
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def get(self, url):
+            return _RespObj(html=(self.cookie != "wzws_cid=TOKEN123"))
+
+    monkeypatch.setattr(httpx, "Client", _Client)
+    monkeypatch.setattr("app.crawler.http_client.time.sleep", lambda s: None)
+    cfg = AppConfig()
+    cfg.crawler.max_pages = 1
+    client = HttpCrawlerClient(cfg)
+    boot_calls = []
+    monkeypatch.setattr(client, "_fetch_waf_cookie_via_browser", lambda s: boot_calls.append(s.code) or "wzws_cid=TOKEN123")
+
+    got1 = client.fetch(site, ParsedIntent(raw_query="q", keyword="电脑"))
+    assert len(got1) == 1 and got1[0].title == "真实招标公告"
+    assert boot_calls == ["json_waf"]  # 只开了一次浏览器
+    assert seen_cookie_headers == ["", "wzws_cid=TOKEN123"]  # 第一次裸请求，第二次带 Cookie
+
+    # 同 host 另一个站点（如工程与采购两个栏目）：直接复用缓存 Cookie，不再开浏览器
+    site2 = site.model_copy(update={"code": "json_waf_2", "name": "网宿演示站2", "list_url": "https://ggzy.demo.example.com/api2?kw={keyword}"})
+    got2 = client.fetch(site2, ParsedIntent(raw_query="q", keyword="电脑"))
+    assert len(got2) == 1
+    assert boot_calls == ["json_waf"]
+    assert seen_cookie_headers[-1] == "wzws_cid=TOKEN123"
+
+
+def test_waf_auto_cookie_failure_keeps_partial_without_loop(monkeypatch):
+    """浏览器也拿不到 Cookie 时：最多尝试一次后抛 CrawlError 中文提示，不反复重试。"""
+    cfg = AppConfig()
+    cfg.crawler.max_pages = 1
+    client = HttpCrawlerClient(cfg)
+    monkeypatch.setattr(client, "_fetch_waf_cookie_via_browser", lambda s: "")
+
+    class _Client:
+        def __init__(self, **kw):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def get(self, url):
+            class _R:
+                status_code = 200
+                encoding = "utf-8"
+                text = "<html>challenge</html>"
+
+                def raise_for_status(self):
+                    pass
+
+                def json(self):
+                    raise ValueError("bad json")
+
+            return _R()
+
+    monkeypatch.setattr(httpx, "Client", _Client)
+    site = SiteConfig(
+        code="waf_x", name="被拦站", base_url="https://waf.example.com",
+        list_url="https://waf.example.com/api", data_format="json", json_items_path="custom.infoList",
+    )
+    with pytest.raises(CrawlError, match="反爬"):
+        client.fetch(site, ParsedIntent(raw_query="q", keyword="a"))
+
+
 def test_success_path_unchanged(monkeypatch):
     monkeypatch.setattr(httpx, "Client", lambda **kw: _FakeClient([_Resp(200), _Resp(200)]))
     monkeypatch.setattr(HttpCrawlerClient, "_parse_list", lambda self, site, html: _raw(2))

@@ -99,6 +99,23 @@ def test_scores_prefer_rich_small_main_and_reject_zero_fetch():
     assert mod.score_showcase_candidate(showcase) > 0
 
 
+def test_site_failures_never_recommended_as_main_or_zero_hit():
+    failed_zero = mod.summarize_result(
+        {"fetched": 0, "groups": [], "failures": ["站点[合肥]返回非数据响应（疑似触发反爬验证/访问频率限制）"]},
+        date(2026, 12, 30),
+    )
+    assert failed_zero["failures_count"] == 1
+    assert mod.score_main_candidate(failed_zero) == -1.0
+    assert mod.score_showcase_candidate(failed_zero) == -1.0
+
+    # 有站点失败但第一页 partial 抓到不少条目的词，也不推为主线
+    partial_fail = mod.summarize_result({
+        "fetched": 20, "doc_path": "output/a.docx", "failures": ["站点B失败——已抓到的 20 条仍计入本轮，其余缺失"],
+        "groups": [_group("n1", 3, extended=True, dc=True, budgets=2, ddls=["2027-01-08", "", ""])],
+    }, date(2026, 12, 30))
+    assert mod.score_main_candidate(partial_fail) == -1.0
+
+
 def test_can_run_probes_gate_blocks_nondemo_by_default():
     ok, _ = mod.can_run_probes({"demo_mode": True}, False)
     assert ok is True
@@ -131,6 +148,49 @@ def test_pick_main_pair_keeps_p1_when_fresh_and_switches_when_expired():
     }, date(2026, 12, 28)))
     main_pick2, backup2 = mod.pick_main_pair([p1_old, p2_strong])
     assert main_pick2[1] == mod.PRESET_P2 and backup2[1] == mod.PRESET_P1
+
+
+def test_summarize_excludes_terminated_and_past_time_today():
+    # 同日但 09:30 已过当前时刻 13:26：传 datetime 时应判过期；组内最新为「终止废标」时不算有效投标组
+    data = {
+        "fetched": 6,
+        "groups": [
+            _group("2026BFAHZ51268", 5, extended=True, dc=True, budgets=0,
+                   ddls=["", "", "2026-12-30 09:30", "2026-12-30 09:30", "2026-12-23 09:30"]),
+            _group("2027A", 1, budgets=1, ddls=["2027-01-05 09:30"]),
+        ],
+    }
+    data["groups"][0]["stages"][0]["stage"] = "终止废标"
+    st = mod.summarize_result(data, datetime(2026, 12, 30, 13, 26))
+    assert st["due_in_7_groups"] == 1  # 终止组被排除，只剩 2027A（在 7 天内）
+    assert st["active_future_groups"] == 1
+    assert st["future_deadline_items"] == 1  # 只剩 2027-01-05 那条，同日 09:30 两条不再算未过期
+
+    # 传 date（纯日期口径）仍兼容原语义：12-30 当天不算过期
+    st_date = mod.summarize_result(data, date(2026, 12, 30))
+    assert st_date["due_in_7_groups"] == 1  # 终止组同样被排除
+
+
+def test_pick_main_pair_switches_when_p1_terminated_even_with_old_future_ddl():
+    p1_dead_raw = {
+        "fetched": 4,
+        "groups": [_group("dead1", 3, extended=True, budgets=1, ddls=["2027-01-05", "2026-12-30", "2026-12-30"])],
+        "doc_path": "output/a.docx",
+    }
+    p1_dead_raw["groups"][0]["stages"][0]["stage"] = "终止废标"
+    p1_dead = ("P1", mod.PRESET_P1, mod.summarize_result(p1_dead_raw, datetime(2026, 12, 30, 13, 26)))
+
+    strong = ("F1", "最近2个月的合肥医疗设备采购", mod.summarize_result({
+        "fetched": 20,
+        "groups": [
+            _group(f"n{i}", 3, extended=(i == 0), dc=(i == 1), budgets=2, ddls=["2027-01-04 09:30", "", ""])
+            for i in range(6)
+        ],
+        "doc_path": "output/b.docx",
+    }, datetime(2026, 12, 30, 13, 26)))
+    assert p1_dead[2]["active_future_groups"] == 0
+    main_pick, backup = mod.pick_main_pair([p1_dead, strong])
+    assert main_pick[1] == strong[1] and backup[1] == mod.PRESET_P1
 
 
 def test_build_markdown_report_contains_numbers_and_word_status():

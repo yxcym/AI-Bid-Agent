@@ -24,6 +24,7 @@ Write-Host "使用解释器: $py"
     --add-data "$root\frontend\dist;frontend/dist" `
     --add-data "$root\config\config.yaml;config" `
     --add-data "$root\config\config.offline.yaml;config" `
+    --add-data "$root\config\intent_lexicon.yaml;config" `
     --add-data "$root\config\secrets.yaml.example;config" `
     --hidden-import app.main `
     --collect-all uvicorn `

@@ -134,6 +134,12 @@ export interface PipelineResult {
   notes: string[]
   pushed_to?: string[]
   summary?: SummaryResult | null
+  /** 按查询命中统计（读侧视图）：全局指纹仍只提醒一次，这里给出该检索条件下的累计命中条数 */
+  query_stats?: {
+    matched_now: number
+    query_total: number
+    fresh_global?: number
+  }
 }
 
 export interface SiteInfo {

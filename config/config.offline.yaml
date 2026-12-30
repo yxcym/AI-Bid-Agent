@@ -30,6 +30,7 @@ crawler:
 
   sites:
     - code: hefei_gc
+      region: "合肥"
       name: 合肥公共资源交易中心·工程建设
       base_url: https://ggzy.hefei.gov.cn
       list_url: "https://ggzy.hefei.gov.cn/EpointWebBuilderService/hfggzyGetGgInfo.action?cmd=getinfojyxxlistZfcg&pageIndex={page}&pageSize=10&siteguid=7eb5f7f1-9041-43ad-8e13-8fcb82ea831a&Categorynum=002001&infoC=&title={keyword}&ggstartdate={start_date}&ggenddate={end_date}&zhaobiaofangshi=&projectno=&hangye=&quyu="
@@ -46,6 +47,7 @@ crawler:
       enabled: true
 
     - code: hefei_cg
+      region: "合肥"
       name: 合肥公共资源交易中心·政府采购
       base_url: https://ggzy.hefei.gov.cn
       list_url: "https://ggzy.hefei.gov.cn/EpointWebBuilderService/hfggzyGetGgInfo.action?cmd=getinfojyxxlistZfcg&pageIndex={page}&pageSize=10&siteguid=7eb5f7f1-9041-43ad-8e13-8fcb82ea831a&Categorynum=002002&infoC=&title={keyword}&ggstartdate={start_date}&ggenddate={end_date}&zhaobiaofangshi=&projectno=&hangye=&quyu="
@@ -63,6 +65,7 @@ crawler:
 
     # 单文件 exe 不含 Chromium：本站在 exe 形态会降级为中性提示，故作预设停用，避免演示时被当成故障
     - code: ccgp
+      region: "全国"
       name: 中国政府采购网
       base_url: https://www.ccgp.gov.cn
       list_url: "https://search.ccgp.gov.cn/bxsearch?searchtype=1&page_index={page}&bidSort=0&pinMu=0&bidType=0&kw={keyword}&start_time={start_date_colon}&end_time={end_date_colon}&timeType=6"
@@ -77,6 +80,7 @@ crawler:
       enabled: false
 
     - code: ggzy
+      region: "全国"
       name: 全国公共资源交易平台
       base_url: https://www.ggzy.gov.cn
       list_url: "https://www.ggzy.gov.cn/deal/dealList.html?HEADER_DEAL_TYPE=02"

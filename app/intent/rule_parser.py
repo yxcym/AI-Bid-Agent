@@ -3,6 +3,9 @@
 为什么先写规则：模型一上就要钱、要 key、要处理幻觉，
 而“最近3个月 / 上海 / 充电桩 / 每天9:00”这种表达用正则就能拿到 80% 的准确率。
 等 LLM 解析器接上以后，这个类继续当兜底（模型失败时回退到这里）。
+
+D9 词表外置：区域、锚点、噪声词、阶段规则等词表统一来自 config/intent_lexicon.yaml
+（LexiconConfig 强校验），改词无需改代码；模块级常量保留默认导出以兼容外部引用。
 """
 
 from __future__ import annotations
@@ -12,39 +15,20 @@ from datetime import date, timedelta
 
 from app.common.tz import DEFAULT_TZ, today_in
 from app.config import DEFAULT_WINDOW_DAYS, SiteConfig
+from app.intent.lexicon import LexiconConfig, default_lexicon, load_default_lexicon
 from app.models import ParsedIntent
 
 NAME = "rule"
 
-# ---------------------------------------------------------------- 词典
-
-# 省级行政区 + 常见地级市。命中即视为“区域”，够覆盖赛题演示场景。
-REGIONS: tuple[str, ...] = (
-    "北京", "天津", "上海", "重庆", "河北", "山西", "辽宁", "吉林", "黑龙江",
-    "江苏", "浙江", "安徽", "福建", "江西", "山东", "河南", "湖北", "湖南",
-    "广东", "海南", "四川", "贵州", "云南", "陕西", "甘肃", "青海", "台湾",
-    "内蒙古", "广西", "西藏", "宁夏", "新疆", "香港", "澳门",
-    "合肥", "芜湖", "蚌埠", "安庆", "南京", "苏州", "无锡", "常州", "南通",
-    "徐州", "杭州", "宁波", "温州", "绍兴", "嘉兴", "金华", "武汉", "长沙",
-    "南昌", "郑州", "洛阳", "济南", "青岛", "烟台", "太原", "西安", "成都",
-    "绵阳", "昆明", "贵阳", "南宁", "桂林", "福州", "厦门", "泉州", "广州",
-    "深圳", "珠海", "佛山", "东莞", "中山", "惠州", "沈阳", "大连", "长春",
-    "哈尔滨", "石家庄", "唐山", "呼和浩特", "乌鲁木齐", "兰州", "西宁", "银川",
-    "海口", "三亚", "拉萨",
-)
-
-# 关键词的锚点：这些词之前的那一段就是业务主题
-ANCHORS: tuple[str, ...] = (
-    "招标信息", "招标公告", "采购公告", "中标公告", "招投标", "招标", "采购", "公告",
-)
-
-# 意图噪声词，提取关键词前先剥掉
-NOISE_WORDS: tuple[str, ...] = (
-    "帮我找一下", "帮我找", "帮我看一下", "帮我看", "帮帮我", "我想找", "帮我查",
-    "查一下", "找一下", "看一下", "看看", "看下", "查查", "帮我", "请帮我",
-    "请汇总", "汇总", "发送给我", "发给我", "都有哪些", "有哪些", "有什么",
-    "相关信息", "信息", "一下", "请",
-)
+# 模块级默认词表导出（向后兼容；解析器实例使用 self._lex，由 YAML 配置驱动）
+_DEF = default_lexicon()
+REGIONS: tuple[str, ...] = tuple(_DEF.regions)
+ANCHORS: tuple[str, ...] = tuple(_DEF.anchors)
+NOISE_WORDS: tuple[str, ...] = tuple(_DEF.noise_words)
+_STAGE_RULES: tuple[tuple[re.Pattern[str], tuple[str, ...]], ...] = _DEF.compiled_stage_rules()
+_EXCLUDE_CLAUSE_RE = re.compile(_DEF.exclude_clause_pattern)
+_EXCLUDE_STOP_TOKENS = frozenset(_DEF.exclude_stop_tokens)
+_TAIL_GENERIC_RE = _DEF.tail_generic_re()
 
 _CN_DIGITS = {
     "一": 1, "二": 2, "三": 3, "四": 4, "五": 5,
@@ -59,13 +43,16 @@ _WEEKDAY_CRON = {"日": "0", "天": "0", "一": "1", "二": "2", "三": "3", "�
 class RuleIntentParser:
     name = NAME
 
-    def __init__(self, tz: str = DEFAULT_TZ) -> None:
+    def __init__(self, tz: str = DEFAULT_TZ, lexicon: LexiconConfig | None = None) -> None:
         self._tz = tz
+        self._lex = lexicon if lexicon is not None else load_default_lexicon()
+        self._stage_rules = self._lex.compiled_stage_rules()
+        self._exclude_clause_re = re.compile(self._lex.exclude_clause_pattern)
 
     def parse(self, query: str, available_sites: list[SiteConfig]) -> ParsedIntent:
         # S1：先在原始标点文本上剥离「只要招标公告 / 不要中标 / 排除中标、废标」等筛选子句，
-        # 防止「只要」或「排除」残留进关键词（ANCHORS 锚点切词之前必须清干净）。
-        exclude_keywords, stage_filter, cleaned = _extract_filters(query)
+        # 防止「只要」或「排除」残留进关键词（锚点切词之前必须清干净）。
+        exclude_keywords, stage_filter, cleaned = _extract_filters(query, lex=self._lex)
         text = _normalize(cleaned)
 
         frequency_text, cron = _extract_frequency(text)
@@ -77,11 +64,11 @@ class RuleIntentParser:
         if time_text:
             text = text.replace(time_text, " ")
 
-        region, region_phrase = _extract_region(text)
+        region, region_phrase = _extract_region(text, lex=self._lex)
         if region_phrase:
             text = text.replace(region_phrase, " ")
 
-        keyword = _extract_keyword(text)
+        keyword = _extract_keyword(text, lex=self._lex)
         sites = _match_sites(query, available_sites)
 
         return ParsedIntent(
@@ -102,28 +89,9 @@ class RuleIntentParser:
 
 # ---------------------------------------------------------------- S1：排除词与阶段偏好
 
-# 阶段偏好：映射到 app.pipeline.fields.classify_stage 的中文阶段名；先长后短，避免「招标」截胡「招标和更正」
-_STAGE_RULES: tuple[tuple[re.Pattern[str], tuple[str, ...]], ...] = (
-    (
-        re.compile(r"(?:只要|只看|仅看|仅要)\s*招标(?:公告|阶段)?\s*(?:和|与|、|以及|加)\s*(?:更正|答疑|变更|澄清)(?:公告)?"),
-        ("招标中", "更正答疑"),
-    ),
-    (re.compile(r"(?:只要|只看|仅看|仅要)\s*(?:招标公告|招标阶段|招标中|招标)"), ("招标中",)),
-    (re.compile(r"(?:只要|只看|仅看|仅要)\s*(?:更正|答疑|变更|澄清)(?:公告)?"), ("更正答疑",)),
-    (re.compile(r"(?:只要|只看|仅看|仅要)\s*(?:结果公示|中标结果|成交结果|结果|中标|成交)(?:公告|公示)?"), ("结果公示",)),
-    (re.compile(r"(?:只要|只看|仅看|仅要)\s*(?:意向公开|采购意向|意向)(?:公告)?"), ("意向公开",)),
-)
-
-# 排除子句：「排除中标、废标」「不要中标」「剔除废标和终止」；截到下一个指令词或句读/句尾
-_EXCLUDE_CLAUSE_RE = re.compile(
-    r"(?:排除|剔除|去掉|不要|不想要|不含|不看|屏蔽)\s*(?:掉|去)?\s*"
-    r"([^，,。；;\n]+?)"
-    r"(?=\s*(?:不要|不想要|排除|剔除|去掉|只要|只看|仅看|给我|发我|发给我|推送|定时|然后|并且|同时|的|$|[，,。；;]))"
-)
-_EXCLUDE_STOP_TOKENS = frozenset({"公告", "项目", "信息", "的的"})
-
-
-def _clean_exclude_tokens(blob: str) -> list[str]:
+def _clean_exclude_tokens(blob: str, lex: LexiconConfig | None = None) -> list[str]:
+    lex = lex or default_lexicon()
+    stop = set(lex.exclude_stop_tokens)
     tokens: list[str] = []
     for raw_part in re.split(r"[、,，;；/／]+", blob or ""):
         part = raw_part.strip()
@@ -135,23 +103,26 @@ def _clean_exclude_tokens(blob: str) -> list[str]:
             t = re.sub(r"^(?:相关的?|一些|部分)", "", sp.strip())
             while True:
                 before = t
-                for suf in ("的公告", "公告", "公示", "项目", "信息", "相关", "的", "等"):
+                for suf in lex.exclude_suffixes:
                     if t.endswith(suf) and len(t) - len(suf) >= 2:
                         t = t[: -len(suf)]
                         break
                 if t == before:
                     break
             t = t.strip("的了 ")
-            if 2 <= len(t) <= 8 and t not in _EXCLUDE_STOP_TOKENS and t not in tokens:
+            if 2 <= len(t) <= 8 and t not in stop and t not in tokens:
                 tokens.append(t)
     return tokens
 
 
-def _extract_filters(raw_query: str) -> tuple[list[str], list[str], str]:
+def _extract_filters(
+    raw_query: str, lex: LexiconConfig | None = None
+) -> tuple[list[str], list[str], str]:
     """返回 (排除词, 阶段偏好, 剥离筛选子句后的剩余查询文本)。"""
+    lex = lex or default_lexicon()
     text = (raw_query or "").strip()
     stage_filter: list[str] = []
-    for pattern, stages in _STAGE_RULES:
+    for pattern, stages in lex.compiled_stage_rules():
         while True:
             m = pattern.search(text)
             if not m:
@@ -162,11 +133,12 @@ def _extract_filters(raw_query: str) -> tuple[list[str], list[str], str]:
             text = text[: m.start()] + " " + text[m.end():]
 
     exclude_keywords: list[str] = []
+    clause_re = re.compile(lex.exclude_clause_pattern)
     while True:
-        m = _EXCLUDE_CLAUSE_RE.search(text)
+        m = clause_re.search(text)
         if not m:
             break
-        for kw in _clean_exclude_tokens(m.group(1)):
+        for kw in _clean_exclude_tokens(m.group(1), lex=lex):
             if kw not in exclude_keywords:
                 exclude_keywords.append(kw)
         text = text[: m.start()] + " " + text[m.end():]
@@ -263,8 +235,9 @@ def _extract_time(text: str, today: date | None = None) -> tuple[str | None, dat
 
 # ---------------------------------------------------------------- 区域
 
-def _extract_region(text: str) -> tuple[str | None, str | None]:
-    for region in sorted(REGIONS, key=len, reverse=True):
+def _extract_region(text: str, lex: LexiconConfig | None = None) -> tuple[str | None, str | None]:
+    lex = lex or default_lexicon()
+    for region in sorted(lex.regions, key=len, reverse=True):
         if region not in text:
             continue
         # 把“上海区域内 / 上海地区 / 上海市”整段吃掉，避免残字污染关键词
@@ -275,26 +248,21 @@ def _extract_region(text: str) -> tuple[str | None, str | None]:
 
 # ---------------------------------------------------------------- 关键词
 
-# 主题词尾部的泛词：留着它们会让搜索变成"全网找含'建设'二字的公告"
-_TAIL_GENERIC_RE = re.compile(
-    r"(?:建设|工程|项目|采购|招标|投标|施工|安装|调试|服务|设备|货物|总承包|信息|公告|汇总|情况|相关"
-    r"|最近|最新|近期|目前|现在|有关|关于)+$"
-)
-
-
-def _trim_generic(segment: str) -> str:
+def _trim_generic(segment: str, lex: LexiconConfig | None = None) -> str:
     """剥掉尾部的“的”和泛词；剥完不足两个字就返回空（说明这段本身没信息量）。"""
-    trimmed = _TAIL_GENERIC_RE.sub("", segment.strip("的")).strip("的")
+    lex = lex or default_lexicon()
+    trimmed = lex.tail_generic_re().sub("", segment.strip("的")).strip("的")
     return trimmed if len(trimmed) >= 2 else ""
 
 
-def _extract_keyword(text: str) -> str:
-    for noise in NOISE_WORDS:
+def _extract_keyword(text: str, lex: LexiconConfig | None = None) -> str:
+    lex = lex or default_lexicon()
+    for noise in lex.noise_words:
         text = text.replace(noise, " ")
 
     # 截到锚点之前：锚点后面通常只是“都有哪些”“发给我”之类的壳
     head = text
-    for anchor in ANCHORS:
+    for anchor in lex.anchors:
         idx = text.find(anchor)
         if idx > 0:
             head = text[:idx]
@@ -307,9 +275,10 @@ def _extract_keyword(text: str) -> str:
 
     # 从后往前找“剥掉泛词后还有内容”的那一段：业务主题一般在最后，
     # 但最后一段常常是“建设/招标/采购”这种放之四海皆准的词
+    tail_re = lex.tail_generic_re()
     picked = ""
     for seg in reversed(parts):
-        candidate = _trim_generic(seg)
+        candidate = _trim_generic(seg, lex=lex)
         if candidate:
             picked = candidate
             break
@@ -317,7 +286,7 @@ def _extract_keyword(text: str) -> str:
     if not picked:
         # 整句都是泛词（例如只说“最近的招标公告”），剥完仍没东西就返回空，
         # 让上层直接提示用户补主题，而不是拿去全网搜“公告”两个字
-        fallback = _TAIL_GENERIC_RE.sub("", parts[-1].strip("的")).strip("的")
+        fallback = tail_re.sub("", parts[-1].strip("的")).strip("的")
         picked = fallback if len(fallback) >= 2 else ""
 
     if not picked:

@@ -107,6 +107,9 @@ class PipelineResult:
     # 读侧聚合：同一项目的多条公告归成一组（见 app/pipeline/aggregate.py）。
     # 只影响展示，不改 items 里的条数、指纹与推送口径。
     groups: list[dict[str, Any]] = field(default_factory=list)
+    # 按查询命中统计（读侧视图，不参与判新）：matched_now=本轮筛选后命中条数，query_total=该条件累计命中不同公告数。
+    # 全局指纹「只提醒一次」语义不变，query_stats 只回答「这个词到底命中了多少条」。
+    query_stats: dict[str, int] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -126,4 +129,5 @@ class PipelineResult:
             "summary": self.summary,
             "items": [n.to_dict() for n in self.items],
             "groups": self.groups,
+            "query_stats": self.query_stats,
         }

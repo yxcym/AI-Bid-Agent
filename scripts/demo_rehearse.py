@@ -20,6 +20,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import time
 from datetime import date, datetime
 from pathlib import Path
 from typing import Any
@@ -28,25 +29,25 @@ from urllib.parse import quote
 import httpx
 
 # 预置演示词（与 docs/演示脚本.md 对齐；真实站点每天更新，口播数字以脚本实测为准）
-PRESET_P1 = "最近1个月的合肥服务器采购公告"
+PRESET_P1 = "最近3个月的合肥云平台采购"
 PRESET_P2 = "最近3个月的合肥电脑采购"
 PRESET_P3 = "最近1个月的合肥服务器，只要招标公告不要中标"
 ZERO_HIT_CANDIDATE = "最近1个月的合肥学校实验室设备"
 
 QUICK_QUERIES: list[tuple[str, str]] = [
-    ("P1 主线（编号并组/延期/截止变更）", PRESET_P1),
-    ("P2 扩展（大组与读侧筛选）", PRESET_P2),
+    ("P1 主线（7天内可投大标/编号并组）", PRESET_P1),
+    ("P2 扩展（延期变更与多阶段筛选）", PRESET_P2),
     ("P3 阶段偏好与排除词", PRESET_P3),
     ("P4 零命中候选（不产空 Word）", ZERO_HIT_CANDIDATE),
 ]
 
 EXTRA_FULL_QUERIES: list[tuple[str, str]] = [
-    ("F1 候选·2月服务器", "最近2个月的合肥服务器"),
-    ("F2 候选·3月电梯", "最近3个月的合肥电梯采购"),
+    ("F1 候选·3月人工智能", "最近3个月的合肥人工智能采购"),
+    ("F2 候选·3月电子政务", "最近3个月的合肥电子政务采购"),
     ("F3 候选·2月医疗设备", "最近2个月的合肥医疗设备采购"),
     ("F4 候选·1月物业", "最近1个月的合肥物业采购"),
     ("F5 候选·3月空调", "最近3个月的合肥空调采购"),
-    ("F6 候选·3月配电设备", "最近3个月的合肥配电设备"),
+    ("F6 候选·3月系统集成", "最近3个月的合肥系统集成采购"),
 ]
 
 # 触发 400 意图校验（不抓站、不产文档、不写指纹）的固定句式
@@ -64,8 +65,36 @@ def parse_date_prefix(text: str | None) -> date | None:
         return None
 
 
-def summarize_result(data: dict[str, Any], today: date) -> dict[str, Any]:
-    """把一次流水线返回的 data 汇总成演示口播与推荐打分用的指标。"""
+_NON_ACTIVE_KINDS = ("结果公示", "终止废标", "合同公示", "意向公开")
+
+
+def _stage_kind_of(s: dict[str, Any]) -> str:
+    return str(s.get("stage_kind") or s.get("stage") or "").strip()
+
+
+def _deadline_passed(raw: str, today: date | datetime) -> bool:
+    """传入 date 按日期比（兼容纯日期口径）；传入 datetime 按时刻精确比（09:30 已过时当天也算过期）。"""
+    d = parse_date_prefix(raw)
+    if d is None:
+        return False
+    if isinstance(today, datetime) and len(raw.strip()) >= 16 and ":" in raw:
+        for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M"):
+            try:
+                return datetime.strptime(raw.strip()[:19], fmt) < today
+            except ValueError:
+                continue
+    t_date = today.date() if isinstance(today, datetime) else today
+    return d < t_date
+
+
+def summarize_result(data: dict[str, Any], today: date | datetime) -> dict[str, Any]:
+    """把一次流水线返回的 data 汇总成演示口播与推荐打分用的指标。
+
+    与前端筛选口径对齐（2026-12-30 修复「已终止项目仍被算有未过期截止」问题）：
+    - `due_in_7_groups`：与前端「7 天内截止」chip 一致（组内最新阶段非结果/终止/合同/意向，且组有效截止距今 0~7 天）。
+    - `active_future_groups`：最新阶段未出结果/终止、且组内有效截止尚未过期（传 datetime 时精确到时分）的组数。
+    """
+    t_date = today.date() if isinstance(today, datetime) else today
     groups = data.get("groups") or []
     stages_all = [s for g in groups for s in (g.get("stages") or [])]
     budget_n = 0
@@ -75,12 +104,32 @@ def summarize_result(data: dict[str, Any], today: date) -> dict[str, Any]:
         fields = s.get("fields") or {}
         if str(fields.get("budget") or "").strip():
             budget_n += 1
-        ddl_raw = fields.get("deadline") or s.get("deadline") or ""
-        if str(ddl_raw).strip():
+        ddl_raw = str(fields.get("deadline") or s.get("deadline") or "").strip()
+        if ddl_raw:
             deadline_n += 1
-            d = parse_date_prefix(str(ddl_raw))
-            if d is not None and d >= today:
+            if parse_date_prefix(ddl_raw) is not None and not _deadline_passed(ddl_raw, today):
                 future_ddl_n += 1
+
+    due_in_7_groups = 0
+    active_future_groups = 0
+    for g in groups:
+        st_list = g.get("stages") or []
+        if not st_list:
+            continue
+        latest_kind = _stage_kind_of(st_list[0])
+        # 取组内第一个非空截止（stages 按日期倒序，最新在前）
+        g_ddl_raw = ""
+        for s in st_list:
+            cand = str((s.get("fields") or {}).get("deadline") or s.get("deadline") or "").strip()
+            if cand:
+                g_ddl_raw = cand
+                break
+        d_obj = parse_date_prefix(g_ddl_raw) if g_ddl_raw else None
+        days_left = (d_obj - t_date).days if d_obj is not None else None
+        if latest_kind not in _NON_ACTIVE_KINDS and days_left is not None and 0 <= days_left <= 7:
+            due_in_7_groups += 1
+        if latest_kind not in _NON_ACTIVE_KINDS and g_ddl_raw and not _deadline_passed(g_ddl_raw, today):
+            active_future_groups += 1
 
     doc_path = data.get("doc_path") or ""
     doc_name = doc_path.replace("\\", "/").split("/")[-1] if doc_path else ""
@@ -102,6 +151,8 @@ def summarize_result(data: dict[str, Any], today: date) -> dict[str, Any]:
         "budget_items": budget_n,
         "deadline_items": deadline_n,
         "future_deadline_items": future_ddl_n,
+        "active_future_groups": active_future_groups,
+        "due_in_7_groups": due_in_7_groups,
         "summary_mode": summary.get("mode"),
         "doc_name": doc_name,
         "has_doc": bool(doc_name),
@@ -119,13 +170,17 @@ def score_main_candidate(stats: dict[str, Any]) -> float:
 
     未过期截止权重高（评委能看到「还剩 X 天」而不是一排「已截止」）；
     组数 <= 5 给聚焦奖励（一页内看完，5 分钟口播不绕）。
+    硬门槛：failures_count > 0（有站点未抓到，如触发反爬质询）一律不推荐。
     """
+    if stats.get("failures_count", 0) > 0:
+        return -1.0
     if stats["fetched"] <= 0 or stats["groups"] <= 0:
         return -1.0
     score = 0.0
     score += 25 if stats["extended"] > 0 else 0
     score += 20 if stats["deadline_changed"] > 0 else 0
-    score += min(stats["future_deadline_items"], 5) * 12
+    score += min(stats.get("active_future_groups", stats["future_deadline_items"]), 4) * 14
+    score += min(stats.get("due_in_7_groups", 0), 2) * 10
     score += min(stats["budget_items"], 5) * 3
     score += min(stats["multi_stage"], 3) * 8
     score += min(stats["by_no"], 3) * 2
@@ -153,13 +208,14 @@ def pick_main_pair(
     )
     best = next(((label, q, st) for sc, label, q, st in scored if sc > 0), None)
     preset = next(((label, q, st) for label, q, st in candidates if q == PRESET_P1), None)
-    if preset is not None and preset[2]["has_doc"] and preset[2]["groups"] >= 1:
+    if preset is not None and preset[2]["has_doc"] and preset[2]["groups"] >= 1 and preset[2].get("failures_count", 0) == 0:
         preset_score = score_main_candidate(preset[2])
         best_score = score_main_candidate(best[2]) if best is not None else -1.0
+        preset_inactive = preset[2].get("active_future_groups", preset[2]["future_deadline_items"]) == 0
         if (
             best is not None
             and best[1] != PRESET_P1
-            and preset[2]["future_deadline_items"] == 0
+            and preset_inactive
             and preset_score < best_score - 25
         ):
             return best, preset
@@ -172,6 +228,8 @@ def pick_main_pair(
 
 def score_showcase_candidate(stats: dict[str, Any]) -> float:
     """扩展推荐分：组多、多阶段全生命周期、字段多，适合演示读侧筛选与排序。"""
+    if stats.get("failures_count", 0) > 0:
+        return -1.0
     if stats["fetched"] < 8 or stats["multi_stage"] < 2:
         return -1.0
     score = (
@@ -218,7 +276,7 @@ def _fmt_table_row(label: str, query: str, st: dict[str, Any] | None, elapsed: f
         word_cell = ("可下载" if word_ok else "下载异常") if word_ok is not None else "未测"
     return (
         f"| {label} | `{query}` | {st['fetched']}/{st['fresh']}（筛除 {st['filtered']}）"
-        f" | {st['groups']} 组（多阶段 {st['multi_stage']}、最大 {st['max_group']} 阶段）"
+        f" | {st['groups']} 组（多阶段 {st['multi_stage']}、最大 {st['max_group']} 阶段；7天内截止筛 {st.get('due_in_7_groups', 0)} 组）"
         f" | 延期 {st['extended']} / 截止变更 {st['deadline_changed']}"
         f" | 预算 {st['budget_items']} / 截止 {st['deadline_items']}（未过期 {st['future_deadline_items']}）"
         f" | {st['summary_mode'] or '—'} | {word_cell} | {elapsed:.1f}s |"
@@ -293,6 +351,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--skip-runs", action="store_true", help="只查健康与演示开关，不触发抓取")
     parser.add_argument("--i-know-nondemo", action="store_true", help="确认在非演示模式下试跑（会写当前库指纹）")
     parser.add_argument("--timeout", type=float, default=180.0, help="单次流水线超时秒数（默认 180）")
+    parser.add_argument("--interval", type=float, default=4.0, help="相邻试跑之间的礼貌间隔秒数，防触发目标站反爬（默认 4，传 0 关闭）")
     parser.add_argument("--out", default="", help="可选：把 Markdown 报告写到指定路径")
     args = parser.parse_args(argv)
 
@@ -340,7 +399,7 @@ def main(argv: list[str] | None = None) -> int:
                         rows.append((label, q, None, elapsed, None))
                         continue
                     data = body.get("data") or body
-                    st = summarize_result(data, today)
+                    st = summarize_result(data, datetime.now())
                     word_ok: bool | None = None
                     if st["has_doc"]:
                         try:
@@ -363,6 +422,9 @@ def main(argv: list[str] | None = None) -> int:
                     elapsed = (datetime.now() - t0).total_seconds()
                     print(f"[异常] {label} 请求出错：{type(exc).__name__}: {exc}")
                     rows.append((label, q, None, elapsed, None))
+                finally:
+                    if args.interval > 0:
+                        time.sleep(args.interval)
 
             # 400 输入拒绝测试（在演示沙箱下执行，不抓站不产文档）
             r400 = client.post("/api/pipeline/run", json={"query": BAD_QUERY_FOR_400})
@@ -386,7 +448,10 @@ def main(argv: list[str] | None = None) -> int:
             ),
             None,
         )
-        zero_item = next(((label, q, st) for label, q, st in cands if st["fetched"] == 0), None)
+        zero_item = next(
+            ((label, q, st) for label, q, st in cands if st["fetched"] == 0 and st.get("failures_count", 0) == 0),
+            None,
+        )
 
         if main_pick:
             label, q, st = main_pick

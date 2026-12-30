@@ -35,11 +35,62 @@ def _first_line(exc: Exception) -> str:
     return (lines[0] if lines else type(exc).__name__)[:200]
 
 
+class _WafChallengeError(Exception):
+    """JSON 接口返回了非 JSON 的 HTML 动态质询页（内部信号，不对外抛）。"""
+
+
 class HttpCrawlerClient:
     last_detail_budget_exceeded = False
 
     def __init__(self, config: AppConfig) -> None:
         self._config = config
+        # WAF 质询 Cookie 缓存：host -> "name=value; ..."，客户端生命周期内跨站点/跨页复用
+        self._waf_cookie_cache: dict[str, str] = {}
+        self._waf_bootstrapped_hosts: set[str] = set()
+
+    def _host_of(self, url: str) -> str:
+        return (httpx.URL(url).host or "").lower()
+
+    def _cookie_headers(self, base_headers: dict[str, str], target_url: str) -> dict[str, str]:
+        host = self._host_of(target_url)
+        cookie = self._waf_cookie_cache.get(host)
+        if cookie:
+            merged = dict(base_headers)
+            merged["Cookie"] = cookie
+            return merged
+        return base_headers
+
+    def _fetch_waf_cookie_via_browser(self, site: SiteConfig) -> str:
+        """用无头 Chromium 打开站点首页执行 JS 质询，取回 wzws_cid 等 Cookie 拼成 Cookie 头字符串。
+
+        惰性 import、全程异常吞掉返回空串：exe 形态无 Playwright / 浏览器缺失时不影响原有报错路径。
+        """
+        try:
+            from playwright.sync_api import sync_playwright
+        except ImportError:
+            return ""
+        cfg = self._config.crawler
+        try:
+            with sync_playwright() as p:
+                browser = p.chromium.launch(
+                    headless=True,
+                    args=["--disable-blink-features=AutomationControlled"],
+                )
+                try:
+                    ctx = browser.new_context(
+                        user_agent=cfg.user_agent,
+                        locale="zh-CN",
+                        viewport={"width": 1440, "height": 900},
+                    )
+                    page = ctx.new_page()
+                    page.goto(site.base_url, wait_until="domcontentloaded", timeout=min(30, cfg.timeout_seconds) * 1000)
+                    page.wait_for_timeout(int(cfg.waf_cookie_wait_seconds * 1000))
+                    cookies = ctx.cookies(site.base_url)
+                finally:
+                    browser.close()
+            return "; ".join(f"{c['name']}={c['value']}" for c in cookies if c.get("name"))
+        except Exception:  # 质询过不了/浏览器启动失败均回退到中文失败可见
+            return ""
 
     def fetch(self, site: SiteConfig, intent: ParsedIntent) -> list[RawNotice]:
         if site.needs_login:
@@ -47,39 +98,66 @@ class HttpCrawlerClient:
 
         cfg = self._config.crawler
         notices: list[RawNotice] = []
-        headers = {"User-Agent": cfg.user_agent, **site.request_headers}
+        base_headers = {"User-Agent": cfg.user_agent, **site.request_headers}
+        host = self._host_of(site.list_url)
 
-        with httpx.Client(
-            timeout=cfg.timeout_seconds,
-            headers=headers,
-            follow_redirects=True,
-        ) as client:
-            for page in range(1, cfg.max_pages + 1):
-                url = site.list_url.format(**self._format_map(site, intent, page, self._config.schedule.timezone))
-                try:
-                    resp = client.get(url)
-                    resp.raise_for_status()
-                except httpx.HTTPStatusError as exc:
-                    # 不能 break 了事：静默返回空列表会让「站点 403」在用户眼里变成「本轮 0 条新增」
-                    raise CrawlError(
-                        f"站点[{site.name}]返回 HTTP {exc.response.status_code}（第 {page} 页）", partial=notices
-                    ) from exc
-                except httpx.HTTPError as exc:
-                    raise CrawlError(f"站点[{site.name}]请求失败（第 {page} 页）：{_first_line(exc)}", partial=notices) from exc
+        for attempt in range(2):
+            headers = self._cookie_headers(base_headers, site.list_url)
+            try:
+                with httpx.Client(
+                    timeout=cfg.timeout_seconds,
+                    headers=headers,
+                    follow_redirects=True,
+                ) as client:
+                    for page in range(1, cfg.max_pages + 1):
+                        url = site.list_url.format(**self._format_map(site, intent, page, self._config.schedule.timezone))
+                        try:
+                            resp = client.get(url)
+                            resp.raise_for_status()
+                        except httpx.HTTPStatusError as exc:
+                            # 不能 break 了事：静默返回空列表会让「站点 403」在用户眼里变成「本轮 0 条新增」
+                            raise CrawlError(
+                                f"站点[{site.name}]返回 HTTP {exc.response.status_code}（第 {page} 页）", partial=notices
+                            ) from exc
+                        except httpx.HTTPError as exc:
+                            raise CrawlError(
+                                f"站点[{site.name}]请求失败（第 {page} 页）：{_first_line(exc)}", partial=notices
+                            ) from exc
 
-                # 中文站点编码常见 gb2312，httpx 有时猜错
-                resp.encoding = resp.encoding or "utf-8"
-                if site.data_format == "json":
-                    items = self._parse_json(site, resp)
-                else:
-                    items = self._parse_list(site, resp.text)
-                notices.extend(items)
+                        # 中文站点编码常见 gb2312，httpx 有时猜错
+                        resp.encoding = resp.encoding or "utf-8"
+                        if site.data_format == "json":
+                            try:
+                                items = self._parse_json(site, resp)
+                            except ValueError as exc:
+                                # 网宿等 WAF 返回 HTTP 200 HTML 动态质询页：外层捕获后先过浏览器质询拿 Cookie 再整体重试
+                                raise _WafChallengeError(page) from exc
+                        else:
+                            items = self._parse_list(site, resp.text)
+                        notices.extend(items)
 
-                if len(notices) >= cfg.max_items_per_site:
-                    break
-                time.sleep(0.3)  # 轻限流，别把人家站点打疼
-
-        return notices[: cfg.max_items_per_site]
+                        if len(notices) >= cfg.max_items_per_site:
+                            break
+                        time.sleep(0.3)  # 轻限流，别把人家站点打疼
+                return notices[: cfg.max_items_per_site]
+            except _WafChallengeError as exc:
+                page_no = exc.args[0] if exc.args else 1
+                if (
+                    attempt == 0
+                    and cfg.waf_auto_cookie
+                    and host
+                    and host not in self._waf_bootstrapped_hosts
+                ):
+                    self._waf_bootstrapped_hosts.add(host)
+                    cookie_str = self._fetch_waf_cookie_via_browser(site)
+                    if cookie_str:
+                        self._waf_cookie_cache[host] = cookie_str
+                        notices = []
+                        continue
+                raise CrawlError(
+                    f"站点[{site.name}]返回非数据响应（疑似触发反爬验证/访问频率限制），第 {page_no} 页接口未返回有效 JSON，请稍后重试",
+                    partial=notices,
+                ) from exc
 
     # ------------------------------------------------------ 详情页正文
 
@@ -104,7 +182,7 @@ class HttpCrawlerClient:
         cap = cfg.detail_max_per_site if limit is None else max(0, limit)
         budget = getattr(cfg, "detail_site_budget_seconds", 45.0) if budget_seconds is None else budget_seconds
         deadline = (time.monotonic() + max(0.0, float(budget))) if budget is not None else None
-        headers = {"User-Agent": cfg.user_agent, **site.request_headers}
+        headers = self._cookie_headers({"User-Agent": cfg.user_agent, **site.request_headers}, site.list_url)
         done: list[str] = []
 
         with httpx.Client(

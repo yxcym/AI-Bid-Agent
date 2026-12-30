@@ -36,6 +36,7 @@ crawler:
     # 数据 = {"custom": "<json字符串>" -> infoList[]}，详情页 URL 可按模板构造，
     # 免去逐条 pageredirect 换链。模板占位：{keyword} {page} {start_date} {end_date}
     - code: hefei_gc
+      region: "合肥"
       name: 合肥公共资源交易中心·工程建设
       base_url: https://ggzy.hefei.gov.cn
       list_url: "https://ggzy.hefei.gov.cn/EpointWebBuilderService/hfggzyGetGgInfo.action?cmd=getinfojyxxlistZfcg&pageIndex={page}&pageSize=10&siteguid=7eb5f7f1-9041-43ad-8e13-8fcb82ea831a&Categorynum=002001&infoC=&title={keyword}&ggstartdate={start_date}&ggenddate={end_date}&zhaobiaofangshi=&projectno=&hangye=&quyu="
@@ -53,6 +54,7 @@ crawler:
       enabled: true
 
     - code: hefei_cg
+      region: "合肥"
       name: 合肥公共资源交易中心·政府采购
       base_url: https://ggzy.hefei.gov.cn
       list_url: "https://ggzy.hefei.gov.cn/EpointWebBuilderService/hfggzyGetGgInfo.action?cmd=getinfojyxxlistZfcg&pageIndex={page}&pageSize=10&siteguid=7eb5f7f1-9041-43ad-8e13-8fcb82ea831a&Categorynum=002002&infoC=&title={keyword}&ggstartdate={start_date}&ggenddate={end_date}&zhaobiaofangshi=&projectno=&hangye=&quyu="
@@ -74,6 +76,7 @@ crawler:
     # 中国政府采购网：HTTP 直连被 WAF 拦（403，2026-11-27 实测）；
     # 换 playwright 引擎（无头 Chromium）后 2026-11-28 实测通过，抓到 20 条真实公告
     - code: ccgp
+      region: "全国"
       name: 中国政府采购网
       base_url: https://www.ccgp.gov.cn
       # 时间窗必须塞进 URL：ccgp 的 bxsearch 不会按「查询里说的最近 N 天」自动过滤，
@@ -100,6 +103,7 @@ crawler:
     # 但 keyword 参数被忽略（2026-11-28 实测两种传参都返回无过滤的最新列表），
     # 关键词搜索不可用，暂保持停用；站内搜索接口摸清后再启用
     - code: ggzy
+      region: "全国"
       name: 全国公共资源交易平台
       base_url: https://www.ggzy.gov.cn
       list_url: "https://www.ggzy.gov.cn/deal/dealList.html?HEADER_DEAL_TYPE=02"

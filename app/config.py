@@ -62,6 +62,10 @@ def ensure_user_config() -> str:
     example = cfg_dir / "secrets.yaml.example"
     if not example.exists():
         shutil.copyfile(RESOURCE_ROOT / "config" / "secrets.yaml.example", example)
+    lex_target = cfg_dir / "intent_lexicon.yaml"
+    lex_src = RESOURCE_ROOT / "config" / "intent_lexicon.yaml"
+    if lex_src.exists() and not lex_target.exists():
+        shutil.copyfile(lex_src, lex_target)
     if msgs:
         print(*msgs, sep="\n")
     return "; ".join(msgs)
@@ -73,6 +77,9 @@ class SiteConfig(BaseModel):
     code: str
     name: str
     base_url: str
+    # 站点地域归属："合肥" 表示地域专属站（只覆盖该地域，输入其他地域时优先匹配地域专属站）；
+    # "全国" 或留空表示不区分地域的站点。仅用于地域一致性校验，不改变指纹与结果展示口径。
+    region: str = ""
     # 列表页模板，支持 {keyword} {page} {start_date} {end_date} 占位
     list_url: str
     needs_login: bool = False
@@ -131,6 +138,10 @@ class CrawlerConfig(BaseModel):
     detail_delay_seconds: float = 0.25
     # 单站详情补抓总时间预算（秒）：防止某站半死不活逐条卡满超时、拖垮整轮同步请求
     detail_site_budget_seconds: float = Field(default=45.0, gt=0)
+    # JSON 接口遇到网宿类 WAF 的 HTML 动态质询页时，用本机可用浏览器过一次质询取 Cookie 重试；
+    # 无浏览器（如纯 exe 离线包）自动跳过并保持中文失败提示 + 保留 partial，不静默当 0 命中。
+    waf_auto_cookie: bool = True
+    waf_cookie_wait_seconds: float = Field(default=3.5, ge=0.5, le=30.0)
 
 
 class AppSection(BaseModel):
@@ -475,6 +486,11 @@ def _deep_merge(base: dict, override: dict) -> dict:
 
 @lru_cache(maxsize=1)
 def load_config(path: Path | None = None) -> AppConfig:
+    if path is None:
+        # 支持通过环境变量指定配置文件（压测、多实例隔离、公网演示沙箱部署用，无需改动默认 config.yaml）
+        env_cfg = (os.environ.get("BIDAGENT_CONFIG_PATH") or "").strip()
+        if env_cfg:
+            path = Path(env_cfg)
     target = path or CONFIG_PATH
     if not target.exists():
         # 冻结模式下用户删了 exe 旁的配置时，退回内嵌只读模板

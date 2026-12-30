@@ -67,6 +67,54 @@ def _should_warn_clipped(fetched: int, cap: int, oldest: str | None, window_star
     return bool(oldest) and fetched >= cap and oldest > window_start.isoformat()
 
 
+# 地级市 → 省份（不含「省/市」后缀），用于「安徽省」查询匹配「合肥」地域站、以及反向包含判断
+_CITY_TO_PROVINCE = {
+    "合肥": "安徽", "芜湖": "安徽", "蚌埠": "安徽", "安庆": "安徽",
+    "南京": "江苏", "苏州": "江苏", "无锡": "江苏", "常州": "江苏", "南通": "江苏", "徐州": "江苏",
+    "杭州": "浙江", "宁波": "浙江", "温州": "浙江", "绍兴": "浙江", "嘉兴": "浙江", "金华": "浙江",
+    "南昌": "江西", "福州": "福建", "厦门": "福建", "泉州": "福建",
+    "济南": "山东", "青岛": "山东", "烟台": "山东", "郑州": "河南", "洛阳": "河南",
+    "武汉": "湖北", "长沙": "湖北", "石家庄": "河北", "唐山": "河北", "太原": "山西",
+    "沈阳": "辽宁", "大连": "辽宁", "长春": "吉林", "哈尔滨": "黑龙江",
+    "广州": "广东", "深圳": "广东", "珠海": "广东", "佛山": "广东", "东莞": "广东", "中山": "广东", "惠州": "广东",
+    "南宁": "广西", "桂林": "广西", "海口": "海南", "三亚": "海南",
+    "成都": "四川", "绵阳": "四川", "贵阳": "贵州", "昆明": "云南",
+    "西安": "陕西", "兰州": "甘肃", "西宁": "青海", "银川": "宁夏",
+    "乌鲁木齐": "新疆", "拉萨": "西藏", "呼和浩特": "内蒙古",
+    "北京": "北京", "上海": "上海", "天津": "天津", "重庆": "重庆",
+}
+
+
+def _norm_region(text: str) -> str:
+    r = (text or "").strip()
+    if r.endswith("省") or r.endswith("市"):
+        r = r[:-1]
+    return r
+
+
+def _site_region(site: SiteConfig) -> str:
+    """站点地域归属：优先读配置 region；老配置没写时按名称/域名推断（合肥站→合肥，ccgp/ggzy→全国）。"""
+    r = (site.region or "").strip()
+    if r:
+        return r if r == "全国" else _norm_region(r)
+    probe = f"{site.base_url} {site.name}".lower()
+    if "hefei" in probe or "合肥" in probe:
+        return "合肥"
+    if "ccgp" in probe or "ggzy" in probe or "全国" in probe:
+        return "全国"
+    return ""
+
+
+def _regions_overlap(site_reg: str, query_reg: str) -> bool:
+    """站点地域与查询地域是否相容（同市、省含市、市在省）。"""
+    s, q = _norm_region(site_reg), _norm_region(query_reg)
+    if not s or not q:
+        return False
+    if s == q:
+        return True
+    return _CITY_TO_PROVINCE.get(s) == q or _CITY_TO_PROVINCE.get(q) == s
+
+
 class PipelineService:
     # 进程内互斥：同一时间只跑一轮。锁放在这里而不是路由层，是因为定时入口（main._run_scheduled）
     # 和接口入口（routes.run_pipeline）都直接调 run()——只在路由层加锁，挡不住「定时任务 + 手动点一次」。
@@ -237,6 +285,7 @@ class PipelineService:
 
         result = PipelineResult(query=query, intent=intent)
         sites = self._pick_sites(intent)
+        self._apply_region_notes(intent, sites, result)
         self._set_progress("fetch", sites_total=len(sites), sites_done=0)
 
         all_notices: list[Notice] = []
@@ -311,6 +360,7 @@ class PipelineService:
         result.fresh = len(fresh)
         result.deduplicated = len(all_notices) - len(fresh)
         result.items = all_notices
+        result.query_stats = self._record_query_stats(intent, all_notices)
 
         # ---- 正文补抓：只对新增条目、只在本轮真出文档时做（没有落点就不白花时间）----
         if write_doc and fresh:
@@ -746,13 +796,77 @@ class PipelineService:
         enabled = self._config.enabled_sites()
         if not enabled:
             raise BizException("config.yaml 里没有启用任何站点")
-        if not intent.sites:
-            return enabled
+        if intent.sites:
+            picked = [s for s in enabled if s.code in intent.sites]
+            if not picked:
+                raise BizException(f"指定的站点不存在或未启用：{intent.sites}")
+            return picked
 
-        picked = [s for s in enabled if s.code in intent.sites]
-        if not picked:
-            raise BizException(f"指定的站点不存在或未启用：{intent.sites}")
-        return picked
+        # 区域一致性：用户没点名站点但写了区域词时，优先只用地域匹配的专属站（如「合肥」或「安徽省」→ 合肥站）。
+        # 若没有任何匹配的地域专属站：有全国通用站则交给全国站并在 notes 明示口径；
+        # 连全国通用站也没有（如离线包只开合肥两站）→ 直接拒绝抓站，不产出「标上海、出合肥公告」的错位结果。
+        if intent.region:
+            specific = [s for s in enabled if _site_region(s) not in ("", "全国")]
+            matched = [s for s in specific if _regions_overlap(_site_region(s), intent.region)]
+            if matched:
+                return matched
+            if specific:
+                nationwide = [s for s in enabled if s not in specific]
+                if nationwide:
+                    return nationwide
+                covered = sorted({_site_region(s) for s in specific if _site_region(s)})
+                example_region = covered[0] if covered else "合肥"
+                raise BizException(
+                    f"识别到区域「{intent.region}」，但当前启用站点（{'、'.join(s.name for s in specific)}）"
+                    f"仅覆盖「{'、'.join(covered)}」，没有覆盖该区域的站点。"
+                    "本轮未抓站、未写指纹。请改用已覆盖区域（例如："
+                    f"最近1个月的{example_region}服务器采购公告），或在 config.yaml 中为该区域启用对应站点。"
+                )
+        return enabled
+
+    @staticmethod
+    def _apply_region_notes(intent: ParsedIntent, sites: list[SiteConfig], result: PipelineResult) -> None:
+        """把区域词到底参与了过滤还是仅作标注写进 notes，不靠用户猜。"""
+        if not intent.region or not sites:
+            return
+        sregs = sorted({_site_region(s) for s in sites})
+        has_specific = any(r not in ("", "全国") for r in sregs)
+        if intent.sites:
+            if not all(r == "全国" or _regions_overlap(r, intent.region) for r in sregs):
+                result.notes.append(
+                    f"您指定了站点，区域「{intent.region}」仅作意图标注、未参与站点检索过滤，请核对公告地域"
+                )
+        elif has_specific:
+            matched_regs = [r for r in sregs if r not in ("", "全国")]
+            if _norm_region(matched_regs[0]) != _norm_region(intent.region):
+                result.notes.append(
+                    f"区域「{intent.region}」已匹配其下辖/所属地域专属站点（{'、'.join(matched_regs)}），仅抓取地域相符站点"
+                )
+        else:
+            result.notes.append(
+                f"当前启用站点为全国性站点（列表接口未按区域参数过滤），区域「{intent.region}」为意图标注，请核对公告地域"
+            )
+
+    def _record_query_stats(self, intent: ParsedIntent, matched_notices: list[Notice]) -> dict[str, int]:
+        """写按查询命中统计（读侧视图，不改全局指纹判新）；老假 dedup 无此方法时静默跳过。"""
+        fn = getattr(getattr(self, "_dedup", None), "record_query_hits", None)
+        if not callable(fn):
+            return {}
+        exclude_kws = sorted({re.sub(r"\s+", "", str(k)) for k in (intent.exclude_keywords or []) if str(k).strip()})
+        stage_wants = sorted({str(s).strip() for s in (intent.stage_filter or []) if str(s).strip()})
+        query_key = "|".join([
+            intent.keyword or "",
+            intent.region or "",
+            intent.time_range_text or "",
+            ",".join(exclude_kws),
+            ",".join(stage_wants),
+        ])
+        try:
+            stats = fn(query_key, [n.fingerprint for n in matched_notices])
+            return {**stats, "fresh_global": sum(1 for n in matched_notices if n.is_new)} if isinstance(stats, dict) else {}
+        except Exception:
+            log.exception("按查询命中统计写入失败（不影响主链路）")
+            return {}
 
     def _enrich_details(self, fresh: list[Notice], sites: list[SiteConfig], result: PipelineResult) -> None:
         """对新增条目补抓详情页正文：按站点分组、每站限量与总时间预算、失败只记一条汇总。"""
