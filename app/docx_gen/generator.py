@@ -17,7 +17,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from docx import Document
-from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_BREAK
 from docx.opc.constants import RELATIONSHIP_TYPE as RT
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
@@ -231,6 +231,7 @@ class WordDocGenerator:
             self._style_run(meta_run, size=9, color=_GREY)
             meta.paragraph_format.space_after = Pt(3)
             self._add_fields_table(doc, s.get("fields") or {})
+            self._add_judge_table(doc, s.get("judge"))
             body = doc.add_paragraph()
             body.paragraph_format.first_line_indent = Pt(21)
             body_run = body.add_run(s["content"])
@@ -254,6 +255,7 @@ class WordDocGenerator:
             sp.paragraph_format.space_before = Pt(4)
             sp.paragraph_format.space_after = Pt(2)
             self._add_fields_table(doc, s.get("fields") or {})
+            self._add_judge_table(doc, s.get("judge"))
             body = doc.add_paragraph()
             body.paragraph_format.first_line_indent = Pt(21)
             body_run = body.add_run(s["content"])
@@ -301,6 +303,70 @@ class WordDocGenerator:
         self._style_run(space_run, size=4)
         gap.paragraph_format.line_spacing = 1.0
         gap.paragraph_format.space_after = Pt(2)
+
+    def _add_judge_table(self, doc: Document, judge: dict | None) -> None:
+        """资格条件核对双栏表（路线 7.1.1 第四层：原文与系统理解强制并排，一眼核对有没有曲解）。
+
+        左栏是「公告原文」完整条款切片（带标包与小节标题），右栏是「系统理解」（三档结论+理由+五槽位摘要）。
+        未配置画像时只列招标要求清单，标题明示「不做判断」；阶段一没有模型，无「满足/稳过」徽章。
+        """
+        items = (judge or {}).get("items") or []
+        if not items:
+            return
+        has_profile = bool((judge or {}).get("profile_name"))
+        head = doc.add_paragraph()
+        head_text = (
+            f"资格条件核对（规则初筛，{len(items)} 条）"
+            if has_profile
+            else f"招标资格要求清单（未配置企业画像，只列要求不做判断，{len(items)} 条）"
+        )
+        hrun = head.add_run(head_text)
+        self._style_run(hrun, size=9, bold=True)
+        head.paragraph_format.space_before = Pt(4)
+        head.paragraph_format.space_after = Pt(2)
+
+        table = doc.add_table(rows=len(items) + 1, cols=2)
+        table.style = "Table Grid"
+        table.autofit = False
+        self._style_table_borders(table)
+        for cell, text in ((table.rows[0].cells[0], "公告原文"), (table.rows[0].cells[1], "系统理解")):
+            self._shade_cell(cell, _KEY_LABEL_SHADE)
+            p = cell.paragraphs[0]
+            p.paragraph_format.line_spacing = 1.15
+            run = p.add_run(text)
+            self._style_run(run, size=8.5, bold=True, color=_GREY)
+        for i, item in enumerate(items, start=1):
+            left_cell, right_cell = table.rows[i].cells
+            scope_parts = [p for p in (item.get("package_scope"), item.get("heading")) if p and p != "未标注"]
+            left_text = ("［" + " · ".join(scope_parts) + "］" if scope_parts else "") + str(item.get("clause") or "")
+            lp = left_cell.paragraphs[0]
+            lp.paragraph_format.line_spacing = 1.15
+            lrun = lp.add_run(left_text)
+            self._style_run(lrun, size=8.5)
+
+            rp = right_cell.paragraphs[0]
+            rp.paragraph_format.line_spacing = 1.15
+            vrun = rp.add_run(f"【{item.get('verdict') or '待人工核实'}】{item.get('reason') or ''}")
+            self._style_run(vrun, size=8.5)
+            slots = " ｜ ".join(
+                f"{label} {item.get(key, '')}"
+                for key, label in (
+                    ("subject", "对谁"),
+                    ("clause_type", "性质"),
+                    ("operator_value", "门槛"),
+                    ("precondition", "前提"),
+                )
+                if str(item.get(key, "")).strip() and item.get(key) != "无"
+            )
+            if slots:
+                rp.add_run().add_break(WD_BREAK.LINE)
+                srun = rp.add_run(slots)
+                self._style_run(srun, size=8, color=_GREY)
+
+        note = doc.add_paragraph()
+        nrun = note.add_run("规则初筛，不替代人工核对；引文命中不等于语义理解正确。")
+        self._style_run(nrun, size=8, color=_GREY)
+        note.paragraph_format.space_before = Pt(2)
 
     def _style_table_borders(self, table) -> None:
         """默认表格线是纯黑，改成浅灰直线，跟正文观感一致。"""

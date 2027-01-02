@@ -71,6 +71,9 @@ class Notice:
     is_new: bool = True
     # 规则抽取的关键字段：budget/deadline/open_time/buyer/method，抽不到就没有该键
     fields: dict[str, str] = field(default_factory=dict)
+    # 资格条件核对（judge.enabled 时在正文截断前跑的规则初筛结果，judge_text 返回值）；
+    # 未开启 / 未补到详情正文时为 None，界面与 Word 据此隐藏资格核对块
+    judge: dict[str, Any] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -110,6 +113,9 @@ class PipelineResult:
     # 按查询命中统计（读侧视图，不参与判新）：matched_now=本轮筛选后命中条数，query_total=该条件累计命中不同公告数。
     # 全局指纹「只提醒一次」语义不变，query_stats 只回答「这个词到底命中了多少条」。
     query_stats: dict[str, int] = field(default_factory=dict)
+    # 资格条件核对汇总（judge.enabled 时统计本轮补到正文的新增条目）：notices/clauses/pass/likely/risk/profile。
+    # 空字典表示本轮没跑初筛（未开启 / 没有新增正文），前端不渲染资格核对行。
+    judge_stats: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -130,4 +136,5 @@ class PipelineResult:
             "items": [n.to_dict() for n in self.items],
             "groups": self.groups,
             "query_stats": self.query_stats,
+            "judge_stats": self.judge_stats,
         }

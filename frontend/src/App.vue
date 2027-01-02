@@ -3,12 +3,14 @@ import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } 
 import echarts from './echarts'
 import type { EChartsType } from 'echarts/core'
 import { api } from './api'
+import JudgeTable from './components/JudgeTable.vue'
 import type {
   FileItem,
   Health,
   HistoryDaily,
   HistoryRecent,
   Job,
+  JudgeResult,
   ParsedIntent,
   PipelineProgress,
   PipelineResult,
@@ -45,6 +47,63 @@ const retryingDelivery = ref(false)
 const deliveryMsg = ref('')
 const deliveryOk = ref(false)
 const isDemoMode = computed(() => Boolean(health.value?.demo_mode))
+const judgeEnabled = computed(() => Boolean(health.value?.judge?.enabled))
+
+// 资格核对小工具（粘贴公告原文或已接入站点链接，只读不推送、不改动结果）
+const previewInput = ref('')
+const previewLoading = ref(false)
+const previewError = ref('')
+const previewJudge = ref<JudgeResult | null>(null)
+
+async function runJudgePreview() {
+  const raw = previewInput.value.trim()
+  previewError.value = ''
+  if (!raw) {
+    previewError.value = '请先粘贴公告正文或公告链接'
+    return
+  }
+  previewLoading.value = true
+  try {
+    const isUrl = /^https?:\/\/\S+$/i.test(raw) && !/\s/.test(raw)
+    const data = await api.judgePreview(isUrl ? { url: raw } : { text: raw })
+    previewJudge.value = data.judge
+  } catch (err) {
+    previewJudge.value = null
+    previewError.value = err instanceof Error ? err.message : '资格核对失败，请稍后重试'
+  } finally {
+    previewLoading.value = false
+  }
+}
+
+// 结果区整宽资格核对面板：按指纹选中某条公告，默认回退到第一条有资格条款的公告
+const activeJudgeFp = ref('')
+const judgePanelEl = ref<HTMLElement | null>(null)
+
+const judgeEntries = computed(() => {
+  const out: Array<{ key: string; label: string; sub: string; judge: JudgeResult }> = []
+  for (const g of result.value?.groups ?? []) {
+    for (const s of g.stages) {
+      if (s.judge && s.judge.total > 0) {
+        out.push({
+          key: s.fingerprint,
+          label: g.title,
+          sub: `${s.stage}${s.date ? ` · ${s.date.slice(5)}` : ''}`,
+          judge: s.judge,
+        })
+      }
+    }
+  }
+  return out
+})
+
+const activeJudgeEntry = computed(
+  () => judgeEntries.value.find((e) => e.key === activeJudgeFp.value) || judgeEntries.value[0] || null,
+)
+
+function openJudgeEntry(key: string) {
+  activeJudgeFp.value = key
+  nextTick(() => judgePanelEl.value?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+}
 const backendDown = ref(false)
 const query = ref('')
 const intent = ref<ParsedIntent | null>(null)
@@ -1241,6 +1300,23 @@ function docUrl(path: string | null): string {
         {{ liveStageText }}<template v-if="pipeProgress?.stage === 'fetch' && pipeProgress.sites_total">（{{ pipeProgress.sites_done }}/{{ pipeProgress.sites_total }} 个站点）</template> · 已耗时 {{ (pipeProgress?.elapsed_seconds ?? 0).toFixed(0) }}s
       </p>
       <p v-if="pipeNotice" class="pipe-notice" role="status" data-testid="pipe-notice">{{ pipeNotice }}</p>
+
+      <details v-if="judgeEnabled" class="judge-preview-box">
+        <summary><span class="chev" aria-hidden="true">▸</span>手上有公告？粘贴原文核对资格</summary>
+        <p class="judge-preview-tip">粘贴公告正文（含资格要求部分），或直接粘贴已接入站点的公告链接；只核对资格，不会推送或改动已看过的公告。</p>
+        <textarea
+          v-model="previewInput"
+          rows="4"
+          placeholder="例如：投标人须具备电子与智能化工程专业承包二级及以上资质，且近三年具有同类项目业绩……"
+        ></textarea>
+        <div class="judge-preview-actions">
+          <button class="btn btn-sm btn-primary" :disabled="previewLoading" @click="runJudgePreview">
+            {{ previewLoading ? '核对中…' : '核对资格' }}
+          </button>
+          <span v-if="previewError" class="judge-preview-error" role="alert">{{ previewError }}</span>
+        </div>
+        <JudgeTable v-if="previewJudge" :judge="previewJudge" />
+      </details>
     </section>
 
     <p v-if="error" ref="errorEl" class="error" role="alert">{{ error }}</p>
@@ -1318,6 +1394,13 @@ function docUrl(path: string | null): string {
         </p>
         <p v-if="result.query_stats && result.query_stats.query_total" class="note query-stats-note">
           这个条件累计找到过 {{ result.query_stats.query_total }} 条公告，本轮 {{ result.query_stats.matched_now }} 条。
+        </p>
+        <p v-if="result.judge_stats && result.judge_stats.clauses > 0" class="note judge-stats-note">
+          本轮新公告资格核对：{{ result.judge_stats.notices }} 条公告共 {{ result.judge_stats.clauses }} 条要求
+          （<span class="judge-c-pass">规则明确符合 {{ result.judge_stats.pass }}</span> ·
+          <span class="judge-c-likely">倾向符合 {{ result.judge_stats.likely }}</span> ·
+          <span class="judge-c-risk">风险或待核实 {{ result.judge_stats.risk }}</span>）
+          <span class="tag tag-muted">规则初筛</span>
         </p>
 
         <div class="charts" v-if="result.items.length" :class="{ 'charts-single': ringDegraded || sourceDegraded }">
@@ -1507,6 +1590,9 @@ function docUrl(path: string | null): string {
                         </span>
                         <span v-if="missingFieldText(s.fields)" class="field-chip is-empty">{{ missingFieldText(s.fields) }}</span>
                       </p>
+                      <p v-if="s.judge && s.judge.total" class="stage-judge-entry">
+                        <button type="button" class="btn btn-sm" @click="openJudgeEntry(s.fingerprint)">查看本条资格核对（{{ s.judge.total }} 条）→</button>
+                      </p>
                       <p class="content">{{ s.content }}</p>
                     </div>
                   </details>
@@ -1518,6 +1604,9 @@ function docUrl(path: string | null): string {
                       <i>{{ f.label }}</i>{{ f.value }}
                     </span>
                     <span v-if="missingFieldText(g.stages[0]?.fields)" class="field-chip is-empty">{{ missingFieldText(g.stages[0]?.fields) }}</span>
+                  </p>
+                  <p v-if="g.stages[0]?.judge && g.stages[0]?.judge?.total" class="stage-judge-entry">
+                    <button type="button" class="btn btn-sm" @click="openJudgeEntry(g.stages[0].fingerprint)">查看本条资格核对（{{ g.stages[0].judge.total }} 条）→</button>
                   </p>
                   <p class="content">{{ g.stages[0]?.content }}</p>
                 </details>
@@ -1549,6 +1638,26 @@ function docUrl(path: string | null): string {
           </button>
           <span class="muted-xs" v-if="!tableExpanded">当前显示前 {{ TABLE_PAGE }} 个项目（筛选后共 {{ filteredGroups.length }} 个项目）</span>
         </p>
+
+        <section v-if="activeJudgeEntry" ref="judgePanelEl" class="judge-panel" aria-label="资格核对">
+          <div class="judge-panel-head">
+            <h3>资格核对</h3>
+            <span class="tag tag-muted">规则初筛</span>
+            <span class="judge-panel-current">{{ activeJudgeEntry.label }}</span>
+          </div>
+          <div v-if="judgeEntries.length > 1" class="judge-switcher">
+            <button
+              v-for="e in judgeEntries"
+              :key="e.key"
+              type="button"
+              class="chip judge-switch-chip"
+              :class="{ active: activeJudgeEntry.key === e.key }"
+              :title="e.label"
+              @click="activeJudgeFp = e.key"
+            >{{ e.sub }} · {{ e.judge.total }} 条</button>
+          </div>
+          <JudgeTable :judge="activeJudgeEntry.judge" />
+        </section>
       </section>
     </div>
 

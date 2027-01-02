@@ -189,6 +189,8 @@ def group_notices(notices: list[Notice]) -> list[dict[str, Any]]:
                 "source_name": n.source_name,
                 "content": n.content,
                 "fields": dict(n.fields),
+                # 资格核对结果（judge.enabled 时才有值；未开启为 None，前端与 Word 据此隐藏）
+                "judge": n.judge,
                 "deadline": "",
                 "deadline_changed": False,
             }

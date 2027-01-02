@@ -57,6 +57,7 @@ class _FakePipeline:
 # 覆盖「写库 / 改删任务 / 发测试消息 / 触发真实推送抓取 / 落盘新文件」的全部非 GET 接口。
 _WRITE_CASES: dict[tuple[str, str], tuple[str, dict | None]] = {
     ("POST", "/api/intent/parse"): ("/api/intent/parse", {"query": "合肥充电桩招标"}),
+    ("POST", "/api/judge/preview"): ("/api/judge/preview", {"text": "投标人须具备电子与智能化工程专业承包一级资质。"}),
     ("POST", "/api/pipeline/run"): ("/api/pipeline/run", {"query": "合肥充电桩招标", "write_doc": True, "schedule": True}),
     ("POST", "/api/fingerprints/clear"): ("/api/fingerprints/clear", {}),
     ("POST", "/api/fingerprints/retry"): ("/api/fingerprints/retry", {}),
@@ -70,10 +71,16 @@ _WRITE_CASES: dict[tuple[str, str], tuple[str, dict | None]] = {
     ("DELETE", "/api/tasks/{job_id}"): ("/api/tasks/job-x", None),
 }
 
-# 显式豁免的两个 POST：
+# 显式豁免的三个 POST：
 # 1) /intent/parse 只解析不抓站、不写库、不发推送；
 # 2) /pipeline/run 是演示核心（docs/操作指南.md 明确「抓取照常、出文档照常」），但定时注册被强制关闭。
-_WRITE_EXEMPTIONS = {("POST", "/api/intent/parse"), ("POST", "/api/pipeline/run")}
+# 3) /judge/preview 资格核对预览（第七十八轮）：只读——不写指纹、不落文档、不推送，纯规则初筛零成本；
+#    judge.enabled=false 时接口自身 403，演示模式放行（评委可贴公告文本试用资格核对）。
+_WRITE_EXEMPTIONS = {
+    ("POST", "/api/intent/parse"),
+    ("POST", "/api/pipeline/run"),
+    ("POST", "/api/judge/preview"),
+}
 
 
 def _actual_write_routes() -> set[tuple[str, str]]:
@@ -129,6 +136,9 @@ def _bind_client(client: TestClient, ctx):
 def test_demo_mode_write_endpoints_forbidden_or_exempt(tmp_path: Path, client_for_ctx, key):
     ctx, fake_pipe, _ = _make_gate_ctx(tmp_path, demo=True)
     client = client_for_ctx(ctx)
+    if key == ("POST", "/api/judge/preview"):
+        # 本测试只验证演示门禁是否放行；judge.enabled 自身的 403 由 test_judge_integration 覆盖
+        ctx.config.judge.enabled = True
     url, body = _WRITE_CASES[key]
     resp = client.request(key[0], url, json=body) if body is not None else client.request(key[0], url)
     if key in _WRITE_EXEMPTIONS:

@@ -267,6 +267,18 @@ class SummarySection(BaseModel):
     model: str = ""  # 留空 = 沿用 intent.llm.model
 
 
+class JudgeSection(BaseModel):
+    """投标资格条件核对（AI 判断层）。阶段一为纯规则初筛：不调模型、零成本。
+
+    enabled 默认关：旧配置、评委离线包、公网沙箱的行为都不变，只有显式打开的实例才出资格核对。
+    profile_path 指向企业资质画像（已 gitignore）；文件不存在时只抽「招标资格要求清单」，不判断能否投标。
+    """
+
+    enabled: bool = False
+    profile_path: str = "config/company_profile.yaml"
+    max_items_per_notice: int = Field(default=40, ge=1, le=200)  # 单条公告最多保留多少条资格条款，防快照膨胀
+
+
 class AppConfig(BaseModel):
     app: AppSection = Field(default_factory=AppSection)
     crawler: CrawlerConfig = Field(default_factory=CrawlerConfig)
@@ -276,6 +288,7 @@ class AppConfig(BaseModel):
     push: PushSection = Field(default_factory=PushSection)
     reminder: ReminderSection = Field(default_factory=ReminderSection)
     summary: SummarySection = Field(default_factory=SummarySection)
+    judge: JudgeSection = Field(default_factory=JudgeSection)
 
     # ---- 路径解析：配置里写相对路径，统一落到项目根下 ----
     def output_path(self) -> Path:
@@ -283,6 +296,9 @@ class AppConfig(BaseModel):
 
     def db_path(self) -> Path:
         return self._resolve(self.app.db_path)
+
+    def judge_profile_path(self) -> Path:
+        return self._resolve(self.judge.profile_path)
 
     @staticmethod
     def _resolve(raw: str) -> Path:

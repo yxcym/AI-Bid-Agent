@@ -22,6 +22,7 @@ from app.crawler.base import CrawlerClient, CrawlError, LoginRequiredError, Play
 from app.crawler.extract import count_meta_markers
 from app.docx_gen.generator import WordDocGenerator
 from app.intent.base import IntentParser
+from app.judge import judge_text
 from app.models import Notice, ParsedIntent, PipelineResult, RawNotice
 from app.pipeline.cleaner import RuleCleaner
 from app.pipeline.aggregate import group_notices
@@ -134,6 +135,7 @@ class PipelineService:
         pushers: list[Any] | None = None,
         summarizer: Any | None = None,
         history: Any | None = None,
+        judge_profile: Any | None = None,
     ) -> None:
         self._config = config
         self._parser = parser
@@ -149,6 +151,9 @@ class PipelineService:
         self._summarizer = summarizer
         # 运行历史（.record），失败只记日志不阻断主链路
         self._history = history
+        # 判断层企业画像（judge.enabled 时由 AppContext 加载传入）；读取一律 getattr，
+        # 既有测试用 __new__ 绕过装配，不能因为缺属性挂掉
+        self._judge_profile = judge_profile
         # E1：进程内只读进度快照（纯内存，不落库、不加业务锁）。执行全链路期间由接口轮询读取。
         self._progress_lock = threading.Lock()
         self._progress: dict[str, Any] = self._empty_progress()
@@ -375,6 +380,9 @@ class PipelineService:
             result.notes.append(f"更正公告更新了 {extra}投标截止时间：{brief}")
         # 读侧聚合放在补正文与字段之后：否则页面展开详情只能看到列表摘要、字段全空
         result.groups = group_notices(all_notices)
+        # 资格核对汇总：只统计本轮真正跑过初筛的条目；没开启或没补到正文就是空字典
+        if self._judge_enabled():
+            result.judge_stats = self._judge_stats(all_notices)
 
         # ---- 出文档：只写增量，没有增量就不产空文档 ----
         if write_doc:
@@ -942,6 +950,8 @@ class PipelineService:
                         suspect += 1
                     # 字段抽取要在截断前做：预算/截止时间常靠前，但可能落在 600 字之后
                     notice.fields = merge_fields(notice.fields, extract_fields(notice.title, notice.content))
+                    # 资格条款初筛同样必须在截断前：资格要求常落在正文中后段，截完就没了
+                    self._apply_judge(notice, result)
                     # 正文同样过去广告与统一截断，保证文档与摘要口径一致
                     notice.content = self._cleaner.clean_block(notice.content)
             done += len(urls)
@@ -960,6 +970,53 @@ class PipelineService:
         missed = attempted - done
         if attempted and missed:
             result.warnings.append(f"详情页正文补全 {done}/{attempted} 条，其余沿用列表页摘要")
+
+    def _judge_enabled(self) -> bool:
+        cfg = getattr(self._config, "judge", None)
+        return bool(cfg is not None and getattr(cfg, "enabled", False))
+
+    def _apply_judge(self, notice: Notice, result: PipelineResult) -> None:
+        """资格条款规则初筛（阶段一，纯规则不调模型）：异常只警告一次，绝不阻断主链路。
+
+        画像缺失时 judge_text 自身就会退化为「只抽要求不判断」，无需在这里再分支。
+        """
+        if not self._judge_enabled() or notice.judge is not None or not (notice.content or "").strip():
+            return
+        try:
+            notice.judge = judge_text(
+                notice.content,
+                getattr(self, "_judge_profile", None),
+                limit=self._config.judge.max_items_per_notice,
+            )
+        except Exception as exc:
+            notice.judge = None
+            msg = f"资格核对未完成：{type(exc).__name__}: {exc}（不影响本次抓取与文档）"
+            if msg not in result.warnings:
+                result.warnings.append(msg)
+            log.exception("资格条款初筛失败（不影响主链路）")
+
+    def _judge_stats(self, notices: list[Notice]) -> dict[str, Any]:
+        """汇总资格初筛情况：核了几条公告、几条资格要求、三档结论各多少。"""
+        judged = clauses = passed = likely = risk = 0
+        for n in notices:
+            j = n.judge
+            if not j:
+                continue
+            judged += 1
+            clauses += int(j.get("total") or 0)
+            summary = j.get("summary") or {}
+            passed += int(summary.get("规则明确符合", 0) or 0)
+            likely += int(summary.get("倾向符合（需人工核对）", 0) or 0)
+            risk += int(summary.get("不满足风险或待人工核实", 0) or 0)
+        profile = getattr(self, "_judge_profile", None)
+        return {
+            "notices": judged,
+            "clauses": clauses,
+            "pass": passed,
+            "likely": likely,
+            "risk": risk,
+            "profile": profile.name if profile else "",
+        }
 
     def _safe_fetch(
         self, site: SiteConfig, intent: ParsedIntent, result: PipelineResult

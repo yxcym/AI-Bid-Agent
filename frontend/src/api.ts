@@ -6,6 +6,7 @@ import type {
   HistoryDaily,
   HistoryPage,
   Job,
+  JudgeResult,
   ParsedIntent,
   PipelineProgress,
   PipelineResult,
@@ -56,6 +57,12 @@ export const api = {
   health: () => request<Health>('/api/health'),
 
   parse: (query: string) => post<ParsedIntent>('/api/intent/parse', { query }),
+
+  judgePreview: (payload: { text?: string; url?: string }) =>
+    post<{ judge: JudgeResult; source: string; url: string | null; chars: number }>(
+      '/api/judge/preview',
+      payload,
+    ),
 
   run: (query: string, writeDoc: boolean, schedule: boolean) =>
     post<PipelineResult>('/api/pipeline/run', { query, write_doc: writeDoc, schedule }),

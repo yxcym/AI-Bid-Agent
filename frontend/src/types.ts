@@ -39,6 +39,7 @@ export interface Notice {
   fingerprint: string
   is_new: boolean
   fields?: Record<string, string>
+  judge?: JudgeResult | null
 }
 
 export interface SummaryPick {
@@ -66,7 +67,41 @@ export interface SummaryResult {
   truncated: boolean
 }
 
-/** 同一项目下的一条公告（读侧聚合用） */
+/** 资格初筛单条结论（七十八轮）：quote 恒为原文连续切片 */
+export interface JudgeItem {
+  index: number
+  clause_index: number
+  package_scope: string
+  heading: string
+  clause_type: string
+  subject: string
+  operator_value: string
+  precondition: string
+  clause: string
+  verdict: string
+  reason: string
+  start: number
+  end: number
+}
+
+export interface JudgeResult {
+  total: number
+  summary: Record<string, number>
+  profile_name: string
+  profile_hash: string
+  now_year: number
+  disclaimer: string
+  items: JudgeItem[]
+}
+
+export interface JudgeStats {
+  notices: number
+  clauses: number
+  pass: number
+  likely: number
+  risk: number
+}
+
 export interface StageItem {
   title: string
   stage: string
@@ -81,6 +116,7 @@ export interface StageItem {
   stage_kind?: string
   deadline?: string
   deadline_changed?: boolean
+  judge?: JudgeResult | null
 }
 
 export interface TimelinePoint {
@@ -140,6 +176,7 @@ export interface PipelineResult {
     query_total: number
     fresh_global?: number
   }
+  judge_stats?: JudgeStats | null
 }
 
 export interface SiteInfo {
@@ -181,6 +218,7 @@ export interface Health {
   push_webhook?: WebhookStatus[]
   /** 摘要模型是否启用；exe 未配密钥时为 { enabled: false, model: null } */
   summary?: { enabled: boolean; model: string | null }
+  judge?: { enabled: boolean; profile: string | null }
   reminder?: { enabled: boolean; hour: number; minute: number; days_before: number[] }
   /** 浏览器组件（ccgp 等 playwright 站点用）；exe 形态为 available: false */
   browsers?: { available: boolean; reason: string }

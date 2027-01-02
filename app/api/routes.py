@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Request
 from fastapi.responses import FileResponse
@@ -11,6 +12,9 @@ from pydantic import BaseModel, Field
 
 from app import __version__ as APP_VERSION
 from app.common.errors import BizException
+from app.config import SiteConfig
+from app.judge import judge_text
+from app.models import Notice
 from app.push.emailer import EmailPushError
 from app.push.webhook import WebhookPushError
 
@@ -103,6 +107,12 @@ def health(request: Request) -> dict:
         "browsers": _browser_status(),
         "log_file": _log_file(),
         "summary": {"enabled": ctx.summarizer.enabled(), "model": ctx.summarizer.model if ctx.summarizer.enabled() else None},
+        # 资格核对（judge.enabled）与其企业画像：前端据此区分「已逐条比对」与「只列资格要求」
+        # 壳 ctx（测试/外部装配）可能没有 judge_profile 属性，读取全程 getattr 容错
+        "judge": {
+            "enabled": cfg.judge.enabled,
+            "profile": getattr(getattr(ctx, "judge_profile", None), "name", None) or None,
+        },
         "reminder": {
             "enabled": cfg.reminder.enabled,
             "hour": cfg.reminder.hour,
@@ -153,6 +163,103 @@ def pipeline_progress(request: Request) -> dict:
     """E1：流程轨道真实进度（进程内只读快照，不碰库、不抢执行锁；前端仅在运行期间轮询）。"""
     ctx = _ctx(request)
     return {"success": True, "data": ctx.pipeline.progress()}
+
+
+class JudgePreviewRequest(BaseModel):
+    """资格核对预览入参：text（直接粘贴公告文本）与 url（已接入站点的公告网址）二选一，都给以 text 为准。"""
+
+    text: str = Field("", max_length=200_000, description="公告正文文本（含资格要求部分的全文最好）")
+    url: str = Field("", max_length=2_000, description="已接入站点的公告详情页网址")
+
+
+def _url_origin_and_path(raw: str) -> tuple[str, str, int, str] | None:
+    """解析出 (scheme, 小写主机名, 端口, 规范化路径)；带账号密码段、非 http(s) 或非法端口一律返回 None。"""
+    try:
+        parts = urlsplit((raw or "").strip())
+        if parts.username or parts.password:
+            return None
+        scheme = (parts.scheme or "").lower()
+        host = (parts.hostname or "").lower()
+        if scheme not in ("http", "https") or not host:
+            return None
+        port = parts.port if parts.port is not None else (443 if scheme == "https" else 80)
+    except ValueError:
+        return None
+    path = (parts.path or "/").rstrip("/") or "/"
+    return scheme, host, port, path
+
+
+def _match_site_for_url(raw_url: str, sites: list[SiteConfig]) -> SiteConfig | None:
+    """严格同源 + 路径段前缀匹配已接入站点，杜绝 startswith 造成的 `.evil.com` / `@evil.com` 绕过。
+
+    多个站点同域时取路径最长（最具体）的那个，例如 `/cg/detail/1` 优先匹配 `/cg` 子站。
+    """
+    parsed = _url_origin_and_path(raw_url)
+    if parsed is None:
+        return None
+    scheme, host, port, path = parsed
+    best: SiteConfig | None = None
+    best_len = -1
+    for site in sites:
+        base = _url_origin_and_path(site.base_url or "")
+        if base is None:
+            continue
+        if (scheme, host, port) != base[:3]:
+            continue
+        base_path = base[3]
+        ok = base_path == "/" or path == base_path or path.startswith(base_path + "/")
+        if ok and len(base_path) > best_len:
+            best = site
+            best_len = len(base_path)
+    return best
+
+
+@router.post("/judge/preview")
+def judge_preview(req: JudgePreviewRequest, request: Request) -> dict:
+    """资格核对预览（只读）：贴文本或给网址，返回逐条资格条款的三档结论，不写指纹、不落文档、不推送。
+
+    url 模式只接受已接入站点的同源网址——预览不是通用抓取器，也不允许被当成内网/外网任意代理。
+    纯规则初筛零成本，演示模式下放行（不属于 _forbid_demo 写操作名单）。
+    """
+    ctx = _ctx(request)
+    cfg = ctx.config
+    if not cfg.judge.enabled:
+        raise BizException("资格核对未开启（config.yaml 的 judge.enabled）", status_code=403)
+
+    text = (req.text or "").strip()
+    url = (req.url or "").strip()
+    source = "text"
+    if not text and url:
+        site = _match_site_for_url(url, cfg.enabled_sites())
+        if site is None:
+            raise BizException(
+                "只支持已接入站点的公告网址（当前启用站点："
+                + "、".join(s.name for s in cfg.enabled_sites()) + "）；也可以直接粘贴公告文本"
+            )
+        crawler = getattr(ctx, "crawler", None)
+        fetch_details = getattr(crawler, "fetch_details", None)
+        if fetch_details is None:
+            raise BizException("当前形态不支持按网址取正文，请直接粘贴公告文本")
+
+        probe = Notice(source_code=site.code, source_name=site.name, title="资格核对预览", url=url, publish_date="", content="")
+        try:
+            fetch_details(site, [probe], 1)
+        except Exception as exc:
+            short = getattr(exc, "short", None) or f"{type(exc).__name__}: {exc}"
+            raise BizException(f"公告正文取回失败：{short}；可以直接粘贴文本重试")
+        if not probe.content.strip():
+            raise BizException("没能取到公告正文（页面可能改版或需要登录），请直接粘贴文本重试")
+        text = probe.content
+        source = "url"
+    if not text:
+        raise BizException("请粘贴公告文本，或填写已接入站点的公告网址")
+
+    profile = getattr(ctx, "judge_profile", None)
+    try:
+        judge = judge_text(text, profile, limit=cfg.judge.max_items_per_notice)
+    except Exception as exc:
+        raise BizException(f"资格核对失败：{type(exc).__name__}: {exc}")
+    return {"success": True, "data": {"judge": judge, "source": source, "url": url or None, "chars": len(text)}}
 
 
 @router.post("/fingerprints/clear")

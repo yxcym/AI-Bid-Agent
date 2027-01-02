@@ -176,6 +176,7 @@ class AppContext:
         self.webhook = WebhookPusher(config)
         self.summarizer = NoticeSummarizer(config)
         self.history = SqliteRunHistory(config.db_path())
+        self.judge_profile = self._load_judge_profile(config)
         self.pipeline = PipelineService(
             config=config,
             parser=self.parser,
@@ -188,6 +189,7 @@ class AppContext:
             pushers=[self.webhook],
             summarizer=self.summarizer,
             history=self.history,
+            judge_profile=self.judge_profile,
         )
         self.scheduler.bind(self._run_scheduled)
         # days_before=[] 等价于「不提醒」：不注册定时提醒 job，避免空跑产生误导；demo 下不注册自动提醒 job
@@ -200,6 +202,21 @@ class AppContext:
             self.scheduler.add_reminder_job(
                 self._send_deadline_reminders, config.reminder.hour, config.reminder.minute
             )
+
+    @staticmethod
+    def _load_judge_profile(config: AppConfig):
+        """judge.enabled 时加载企业资质画像：文件不存在返回 None（只列要求不判断），不合法启动即抛中文错误。
+
+        ProfileError 不在这里吞掉——画像填错了还静默跑，用户会拿「待人工核实」当成「没这回事」。
+        """
+        if not config.judge.enabled:
+            return None
+        path = config.judge_profile_path()
+        if not path.exists():
+            return None
+        from app.judge import load_profile
+
+        return load_profile(path)
 
     @staticmethod
     def _build_parser(config: AppConfig) -> IntentParser:

@@ -203,3 +203,13 @@ summary:
   model: ""
 
 
+
+
+# ---------------- 投标资格条件核对（AI 判断层，阶段一：纯规则初筛） ----------------
+# 不调模型、零成本：把公告里的资格条款逐条切出来，与企业画像做确定性比对，结论三档（规则明确符合 / 倾向符合 / 需人工核实）。
+# 关闭后界面与 Word 与此前完全一致。画像文件不存在时只列「招标资格要求清单」，不判断能否投标；
+# 画像照 config/company_profile.yaml.example 填写（含真实资质，已 gitignore，不进仓库/镜像/源码包）。
+judge:
+  enabled: true
+  profile_path: config/company_profile.yaml   # 相对项目根；也可写绝对路径
+  max_items_per_notice: 40                    # 单条公告最多保留多少条资格条款

@@ -2020,3 +2020,93 @@ code {
   color: var(--ink-3);
   margin: 0 0 10px;
 }
+
+/* 资格初筛（七十八轮）：字号只用 token，配色沿用数据五色盘 */
+.judge-stats-note {
+  font-size: var(--fs-sm);
+}
+
+.judge-c-pass { color: var(--good); font-weight: 600; }
+.judge-c-likely { color: var(--teal); font-weight: 600; }
+.judge-c-risk { color: var(--warn); font-weight: 600; }
+
+.judge-preview-box {
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--line);
+}
+
+.judge-preview-box > summary {
+  cursor: pointer;
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
+  user-select: none;
+}
+
+.judge-preview-tip {
+  margin: 8px 0;
+  font-size: var(--fs-xs);
+  color: var(--ink-3);
+}
+
+.judge-preview-box textarea {
+  width: 100%;
+  font-size: var(--fs-sm);
+}
+
+.judge-preview-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.judge-preview-error {
+  font-size: var(--fs-xs);
+  color: var(--danger);
+}
+
+.judge-panel {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 2px solid var(--line);
+  scroll-margin-top: 80px;
+}
+
+.judge-panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.judge-panel-head h3 {
+  margin: 0;
+}
+
+.judge-panel-current {
+  font-size: var(--fs-xs);
+  color: var(--ink-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
+.judge-switcher {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.judge-switch-chip.active {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.stage-judge-entry {
+  margin: 6px 0;
+}
