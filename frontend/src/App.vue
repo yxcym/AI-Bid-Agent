@@ -163,7 +163,7 @@ const modelTag = computed<TagState>(() => {
   if (!h) return { cls: 'tag-muted', text: '模型 —', title: '' }
   const parseLlm = h.parser === 'hybrid'
   const summarize = !!h.summary?.enabled
-  const detail = `意图解析：${h.parser}；摘要：${summarize ? h.summary?.model || '已启用' : '未启用'}`
+  const detail = `意图解析：${parserLabel(h.parser)}；摘要：${summarize ? h.summary?.model || '已启用' : '未启用'}`
   if (parseLlm && summarize) return { cls: 'tag-ok', text: '模型已接入', title: detail }
   if (parseLlm || summarize) return { cls: 'tag-warn', text: '模型部分可用', title: detail }
   // 演示实例不配 key 是设计内的降级：规则解析兜底本身就是能力，别让它在首屏读成「功能没做完」
@@ -310,6 +310,15 @@ function groupHasBudget(g: ProjectGroup): boolean {
   return g.stages.some((s) => Boolean((s.fields?.budget || '').trim()))
 }
 
+// 「7 天内截止」口径：有效截止日在未来 7 天内（含今天），且项目还没出结果/终止；
+// 已出结果公示/终止/合同/意向的项目，不拿历史旧投标截止冒充「7 天内可投标」
+function isGroupDueIn7(g: ProjectGroup): boolean {
+  const latestKind = g.stages[0]?.stage_kind || ''
+  if (['结果公示', '终止废标', '合同公示', '意向公开'].includes(latestKind)) return false
+  const days = groupDeadlineDaysLeft(groupDeadlineRaw(g))
+  return days !== null && days >= 0 && days <= 7
+}
+
 // 预算换算成元：支持「1.2亿元 / 350万元 / 8000元」，多标包文本取最大单项金额作为排序代表值（无预算为 null）
 function groupBudgetAmount(g: ProjectGroup): number | null {
   let best: number | null = null
@@ -347,13 +356,7 @@ const filteredGroups = computed<ProjectGroup[]>(() => {
   const kept = base.filter((g) => {
     if (filterOpenOnly.value && !isGroupOpenTender(g)) return false
     if (filterHasBudget.value && !groupHasBudget(g)) return false
-    if (filterDueIn7.value) {
-      // 已出结果公示/终止/合同/意向的项目，不拿历史旧投标截止冒充「7 天内可投标」
-      const latestKind = g.stages[0]?.stage_kind || ''
-      if (['结果公示', '终止废标', '合同公示', '意向公开'].includes(latestKind)) return false
-      const days = groupDeadlineDaysLeft(groupDeadlineRaw(g))
-      if (days === null || days < 0 || days > 7) return false
-    }
+    if (filterDueIn7.value && !isGroupDueIn7(g)) return false
     if (filterPinnedOnly.value) {
       // S13 联动位：仅当组内出现已关注标记时保留；S13 落地前按钮不渲染
       if (!g.stages.some((s) => (s as StageItem & { pinned?: boolean }).pinned)) return false
@@ -385,11 +388,47 @@ const filteredGroups = computed<ProjectGroup[]>(() => {
 })
 const freshCount = computed(() => (result.value?.items ?? []).filter((n) => n.is_new).length)
 const dupCount = computed(() => (result.value?.items.length ?? 0) - freshCount.value)
-// 环图的两种退化：全是新增（重复 0）或全是重复（新增 0）——都是一整个圆，没有可读的分割
+// 环图的两种退化：全是新增（已看过 0）或全是已看过（新增 0）——都是一整个圆，没有可读的分割
 const ringDegraded = computed(() => freshCount.value === 0 || dupCount.value === 0)
-// 不生成 Word 时正文补抓根本不跑，此时 0 不是「补抓失败」，显示「—」才不误导（见 animateKpis）
+// 来源只有一个站点时，一根横条不如顶部数字里的一句「共找到 N 条」
+const sourceDegraded = computed(
+  () => new Set((result.value?.items ?? []).map((n) => shortSource(n.source_name))).size < 2,
+)
+const sourceLine = computed(() => {
+  const names = [...new Set((result.value?.items ?? []).map((n) => shortSource(n.source_name)))]
+  return names.join('、')
+})
+
+// 结果卡顶栏只回答投标人的四件事：有多少新公告、几个项目、最近哪个截止、文档在哪。
+// 抓取/去重/正文补抓是机器的工作量，不再当标题（需要时在 title 里说）。
+const openTenderCount = computed(() => resultGroups.value.filter(isGroupOpenTender).length)
+const dueSoonCount = computed(() => resultGroups.value.filter(isGroupDueIn7).length)
+// 同一项目前后公告的截止时间不一样：这正是「看见的都是最新版」要盯的那件事
+const deadlineChangedCount = computed(
+  () => resultGroups.value.filter((g) => g.deadline_changed || g.stages.some((s) => s.deadline_changed)).length,
+)
+// 还没过期里最早的那个截止（日期与时分分开给，日期才配当标题）；全过期或没抽到截止就为 null
+const earliestDeadline = computed<{ date: string; time: string; urgent: boolean } | null>(() => {
+  let best: { raw: string; date: string; time: string; urgent: boolean } | null = null
+  for (const g of resultGroups.value) {
+    const d = groupDeadline(g)
+    if (!d || d.expired) continue
+    const raw = groupDeadlineRaw(g)
+    if (best && raw >= best.raw) continue
+    const [date, time = ''] = d.text.split(' ')
+    best = { raw, date, time, urgent: d.urgent }
+  }
+  return best ? { date: best.date, time: best.time, urgent: best.urgent } : null
+})
+
+// 推送通道的内部键不上屏
+const CHANNEL_LABEL: Record<string, string> = { email: '邮件', feishu: '飞书群', dingtalk: '钉钉群', webhook: '群机器人' }
+const pushedLabel = computed(() => (result.value?.pushed_to ?? []).map((c) => CHANNEL_LABEL[c] || c).join('、'))
+// 演示模式沙箱那句话是说给运维听的（顶栏「演示模式」已经交代了状态），不进结果卡；其余备注照常
+const visibleNotes = computed(() => (result.value?.notes ?? []).filter((n) => !n.startsWith('演示模式沙箱')))
+
 // KPI 数字滚动：结果返回时从 0 滚到目标值；尊重系统的减少动态效果设置
-const kpi = reactive({ fetched: 0, fresh: 0, dedup: 0, detail: 0 as number | '—', groups: 0 })
+const kpi = reactive({ fresh: 0, groups: 0, openTenders: 0 })
 let kpiRafs: number[] = []
 const reduceMotion = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -412,17 +451,29 @@ function rollNumber(target: number, apply: (v: number) => void) {
 function animateKpis(r: ParsedResult) {
   for (const id of kpiRafs) cancelAnimationFrame(id)
   kpiRafs = []
-  kpi.fetched = 0
   kpi.fresh = 0
-  kpi.dedup = 0
   kpi.groups = 0
-  const detail = r.doc_path ? r.detail_fetched ?? 0 : '—'
-  kpi.detail = typeof detail === 'number' ? 0 : '—'
-  rollNumber(r.fetched, (v) => (kpi.fetched = v))
+  kpi.openTenders = 0
   rollNumber(r.fresh, (v) => (kpi.fresh = v))
-  rollNumber(r.deduplicated, (v) => (kpi.dedup = v))
   rollNumber(resultGroups.value.length, (v) => (kpi.groups = v))
-  if (typeof detail === 'number') rollNumber(detail, (v) => (kpi.detail = v))
+  rollNumber(openTenderCount.value, (v) => (kpi.openTenders = v))
+}
+
+// 执行中那一行字按后端真实阶段说人话（stage 键见后端 PIPELINE_STAGE_KEYS）
+const STAGE_TEXT: Record<string, string> = {
+  intent: '正在理解这句话',
+  fetch: '正在查找公告',
+  clean: '正在整理公告',
+  aggregate: '正在归并同一项目',
+  doc: '正在生成 Word',
+  push: '正在发送',
+}
+const liveStageText = computed(() => STAGE_TEXT[pipeProgress.value?.stage || 'intent'] || '正在处理')
+
+// 解析器枚举值不直接上屏：投标人只需要知道这句话是规则匹配的还是模型读懂的
+const PARSER_LABEL: Record<string, string> = { rule: '规则匹配', hybrid: '规则 + 模型', llm: '模型理解' }
+function parserLabel(p: string): string {
+  return PARSER_LABEL[p] || p
 }
 
 function pipeState(i: number): string {
@@ -585,7 +636,7 @@ function renderCharts() {
         itemStyle: { borderRadius: 4, borderColor: '#faf5ec', borderWidth: 2 },
         data: [
           { name: '新增', value: fresh, itemStyle: { color: '#b3412b' } },
-          { name: '重复', value: dup, itemStyle: { color: '#e0d7c6' } },
+          { name: '已看过', value: dup, itemStyle: { color: '#e0d7c6' } },
         ],
       }],
     })
@@ -1057,7 +1108,12 @@ function docUrl(path: string | null): string {
         class="tag"
         :class="[!c.on ? 'tag-muted' : c.ready ? 'tag-ok' : 'tag-warn', { lead: i === 0 }]"
       >{{ c.text }}</span>
-      <button class="btn btn-sm lead" :disabled="loading.push" @click="testPush">
+      <button
+        class="btn btn-sm lead"
+        :disabled="loading.push || isDemoMode"
+        :title="isDemoMode ? '演示模式不对外发送任何消息，自测不可用' : '向所有已启用通道各发一条测试消息'"
+        @click="testPush"
+      >
         {{ loading.push ? '发送中…' : '推送自测' }}
       </button>
       <button class="btn btn-sm" :disabled="reminderPreviewLoading" title="只读查看按当前规则会提醒的条目，不发送也不写提醒账本" @click="toggleReminderPreview">
@@ -1072,7 +1128,12 @@ function docUrl(path: string | null): string {
       <button class="btn btn-sm" :disabled="loading.meta" @click="refreshMeta">刷新</button>
       <!-- 不可恢复的操作：离开品牌区，放在面板末尾，且走自己的确认框 -->
       <span class="spacer"></span>
-      <button class="btn btn-sm btn-danger" @click="clearFingerprints">清空指纹</button>
+      <button
+        class="btn btn-sm btn-danger"
+        :disabled="isDemoMode"
+        :title="isDemoMode ? '演示沙箱每轮自动重置，无需手动清空' : '清空后，同一批公告会再次计为新增并重复推送，不可恢复'"
+        @click="clearFingerprints"
+      >清空指纹</button>
       <p v-if="pushMsg" class="settings-msg" :class="pushOk ? 'ok' : 'err'">{{ pushMsg }}</p>
       <p v-if="reminderMsg" class="settings-msg" :class="reminderOk ? 'ok' : 'err'">{{ reminderMsg }}</p>
       <div v-if="reminderPreviewOpen && reminderPreview" class="reminder-preview">
@@ -1156,16 +1217,16 @@ function docUrl(path: string | null): string {
         <button v-for="ex in EXAMPLES" :key="ex" class="chip" @click="query = ex">{{ ex }}</button>
       </div>
       <div class="actions">
-        <label class="opt" title="勾选：执行后生成 Word 文档并按推送配置发送；不勾：只在界面看结果，不落文档">
+        <label class="opt" title="勾上：找完生成 Word 文档；不勾：只在页面上看结果">
           <input type="checkbox" v-model="writeDoc" />生成 Word</label>
-        <label class="opt" title="勾选：话里带定时意图（如每天9点发给我）时真的注册定时任务；不勾：只提示不注册">
+        <label class="opt" title="勾上：你说「每天9点发我」这类话时会真的定时执行；不勾：只提示不注册">
           <input type="checkbox" v-model="schedule" />允许注册定时任务</label>
         <span class="spacer"></span>
-        <button class="btn" :disabled="loading.parse" @click="doParse" title="试算：只解析这句话表达了什么意图，不抓取、不生成、不记指纹，秒回。全链路本身就包含这一步，平时不用单独点">
+        <button class="btn" :disabled="loading.parse" @click="doParse" title="只拆解这句话，不去找公告，秒回">
           <span v-if="loading.parse" class="spinner"></span>
           {{ loading.parse ? '解析中…' : '预览解析（不抓取）' }}
         </button>
-        <button class="btn btn-primary" :disabled="loading.run" @click="doRun" title="完整跑一遍：解析意图 → 多源抓取 → 清洗去重 → 生成文档 → 定时推送">
+        <button class="btn btn-primary" :disabled="loading.run" @click="doRun" title="按这句话去找公告，去重后汇总成 Word">
           <span v-if="loading.run" class="spinner spinner-light"></span>
           {{ loading.run ? '执行中…' : '执行全链路' }}
         </button>
@@ -1177,8 +1238,7 @@ function docUrl(path: string | null): string {
         </div>
       </div>
       <p v-if="loading.run" class="pipe-live" data-testid="pipe-live">
-        <template v-if="pipeProgress?.stage === 'fetch' && pipeProgress.sites_total">正在抓取站点 {{ pipeProgress.sites_done }}/{{ pipeProgress.sites_total }} · </template>
-        已耗时 {{ (pipeProgress?.elapsed_seconds ?? 0).toFixed(0) }}s（同步后端真实进度）
+        {{ liveStageText }}<template v-if="pipeProgress?.stage === 'fetch' && pipeProgress.sites_total">（{{ pipeProgress.sites_done }}/{{ pipeProgress.sites_total }} 个站点）</template> · 已耗时 {{ (pipeProgress?.elapsed_seconds ?? 0).toFixed(0) }}s
       </p>
       <p v-if="pipeNotice" class="pipe-notice" role="status" data-testid="pipe-notice">{{ pipeNotice }}</p>
     </section>
@@ -1187,15 +1247,14 @@ function docUrl(path: string | null): string {
 
     <section class="panel">
       <h2>运行趋势</h2>
-      <p class="muted-xs" style="margin: 2px 0 8px">近 14 天每轮流水线的运行次数与新增条目（按天聚合，缺数日期补零）</p>
-      <!-- 活跃日少于 3 天时折线是一条贴地的线，占 500px 却没信息量：改一句话摘要 -->
+      <p class="muted-xs" style="margin: 2px 0 8px">近 14 天，每天跑了几轮、各自新增几条</p>
+      <!-- 活跃日少于 3 天时折线是一条贴地的线：改一句话摘要，不画空图 -->
       <div v-if="trendActiveDays >= 3" ref="trendEl" class="chart chart-trend"></div>
       <p v-else class="chart-note">
         <span v-if="trendTotals.runs">
-          近 14 天运行 <b>{{ trendTotals.runs }}</b> 轮、新增 <b>{{ trendTotals.fresh }}</b> 条；
+          近 14 天运行 <b>{{ trendTotals.runs }}</b> 轮、新增 <b>{{ trendTotals.fresh }}</b> 条。再跑几天，这里会长出趋势图。
         </span>
-        <span v-else>近 14 天还没有运行记录；</span>
-        活跃日期不足 3 天，折线暂时没有信息量，跑几轮后再回来看。
+        <span v-else>近 14 天还没有运行记录。跑一轮，这里就开始记录。</span>
       </p>
     </section>
 
@@ -1218,7 +1277,7 @@ function docUrl(path: string | null): string {
               <span v-else class="muted-xs">未要求定时</span>
             </dd>
           </div>
-          <div><dt>解析器</dt><dd><span class="tag tag-muted">{{ intent.parser }}</span></dd></div>
+          <div><dt>理解方式</dt><dd><span class="tag tag-muted">{{ parserLabel(intent.parser) }}</span></dd></div>
           <div v-if="intent.stage_filter?.length">
             <dt>阶段偏好</dt>
             <dd>
@@ -1246,42 +1305,44 @@ function docUrl(path: string | null): string {
           正在回看历史快照；结果卡、字段与文档链接都来自那一轮，不会重新抓取。
         </p>
         <div class="kpis">
-          <div class="kpi"><b>{{ kpi.fetched }}</b><span>抓取</span></div>
-          <div class="kpi kpi-good"><b>{{ kpi.fresh }}</b><span>新增</span></div>
-          <div class="kpi kpi-muted"><b>{{ kpi.dedup }}</b><span>去重</span></div>
-          <div class="kpi kpi-good" :title="result.doc_path ? '' : '本轮没有生成 Word，正文补抓不参与执行'">
-            <b>{{ kpi.detail }}</b><span>正文已补</span>
-          </div>
-          <div class="kpi kpi-accent" :title="`按条计 ${result.items.length} 条；同一项目的招标/更正/中标/见证书归并为一个项目`">
-            <b>{{ kpi.groups }}</b><span>项目（{{ result.items.length }} 条）</span>
+          <div class="kpi kpi-good"><b>{{ kpi.fresh }}</b><span>新公告</span></div>
+          <div class="kpi" :title="`共 ${result.items.length} 条公告；同一项目的招标、更正、中标并成一组`"><b>{{ kpi.groups }}</b><span>项目</span></div>
+          <div class="kpi" title="最新一条公告仍处于招标（采购）阶段、还能参与的项目数"><b>{{ kpi.openTenders }}</b><span>招标中</span></div>
+          <div class="kpi" title="有效投标截止在今天到 7 天内的项目数"><b>{{ dueSoonCount }}</b><span>7 天内截止</span></div>
+          <div class="kpi kpi-accent" :class="{ 'kpi-urgent': earliestDeadline?.urgent }" title="全部项目里还没过期、最近的那个投标截止">
+            <b>{{ earliestDeadline ? earliestDeadline.date : '—' }}</b><span>最近截止{{ earliestDeadline?.time ? ` ${earliestDeadline.time}` : '' }}</span>
           </div>
         </div>
+        <p v-if="deadlineChangedCount" class="note">
+          有 {{ deadlineChangedCount }} 个项目的截止时间发生过变更——以组内最新一条公告为准。
+        </p>
         <p v-if="result.query_stats && result.query_stats.query_total" class="note query-stats-note">
-          本查询命中 {{ result.query_stats.matched_now }} 条 · 该检索条件累计命中 {{ result.query_stats.query_total }} 条
-          （全局指纹去重口径不变：同一公告跨查询仍只提醒一次）
+          这个条件累计找到过 {{ result.query_stats.query_total }} 条公告，本轮 {{ result.query_stats.matched_now }} 条。
         </p>
 
-        <div class="charts" v-if="result.items.length" :class="{ 'charts-single': ringDegraded }">
-          <!-- 只有一类时环图是个整圆（新增全 0 或重复全 0），没有信息量：换成一行数字 -->
+        <div class="charts" v-if="result.items.length" :class="{ 'charts-single': ringDegraded || sourceDegraded }">
+          <!-- 只有一类时环图是个整圆：换成一行数字；只有一个来源时横条图同样退化成一句话 -->
           <div class="chart-box" v-if="!ringDegraded">
             <h3>新增占比</h3>
             <div ref="donutEl" class="chart"></div>
           </div>
           <div class="chart-note" v-else>
-            <div><b>{{ freshCount }}</b> 新增 · <b>{{ dupCount }}</b> 重复</div>
-            <span>本轮条目只有一类，占比图没有信息量，省掉。</span>
+            <div><b>{{ freshCount }}</b> 新公告 · <b>{{ dupCount }}</b> 已看过</div>
           </div>
-          <div class="chart-box">
+          <div class="chart-box" v-if="!sourceDegraded">
             <h3>来源站点分布</h3>
             <div ref="barEl" class="chart"></div>
+          </div>
+          <div class="chart-note" v-else>
+            <div>公告全部来自 <b>{{ sourceLine }}</b></div>
           </div>
         </div>
 
         <div v-if="result.summary" class="summary-box">
           <div class="summary-head">
-            <h3>{{ summaryIsRule ? '重点速览（规则整理）' : '重点速览' }}</h3>
+            <h3>重点速览</h3>
             <span class="tag" :class="summaryIsRule ? 'tag-muted' : 'tag-ok'">
-              {{ summaryIsRule ? '规则整理 · 未使用模型' : `模型摘要 · ${result.summary.model}` }}
+              {{ summaryIsRule ? '规则整理' : 'AI 摘要' }}
             </span>
           </div>
           <p v-if="result.summary.overview" class="summary-overview">{{ result.summary.overview }}</p>
@@ -1293,12 +1354,8 @@ function docUrl(path: string | null): string {
               <p v-if="!summaryIsRule" class="summary-risk"><span>风险提示</span>{{ p.risk }}</p>
             </li>
           </ol>
-          <p class="summary-note">
-            <template v-if="summaryIsRule">本卡由规则按字段完整度整理（未使用模型），不含模型判断与风险提示；事实与原文以下方条目为准。</template>
-            <template v-else>本卡由模型基于标题与正文节选生成，仅供参考；事实与原文以下方条目为准</template>
-            <template v-if="result.summary.truncated"
-              >（仅分析前 {{ result.summary.items_considered }} 条 / 共 {{ result.summary.items_total }} 条）</template
-            ><template v-if="!summaryIsRule">。</template>
+          <p v-if="result.summary.truncated" class="summary-note">
+            条目较多，仅分析前 {{ result.summary.items_considered }} 条（共 {{ result.summary.items_total }} 条）。
           </p>
         </div>
 
@@ -1307,7 +1364,7 @@ function docUrl(path: string | null): string {
         </p>
         <p v-if="result.doc_path" class="note">
           <template v-if="result.doc_exists === false">
-            原文档已不在产物目录 <code>{{ result.doc_path }}</code>（可能被清理或换了机器）
+            当时的 Word 文件已被清理或换了机器，不在产物目录里
             <button
               class="btn btn-sm"
               :disabled="loading.export || viewingRunId == null || isDemoMode"
@@ -1316,15 +1373,13 @@ function docUrl(path: string | null): string {
             >{{ loading.export ? '导出中…' : '重新导出' }}</button>
           </template>
           <template v-else>
-            文档已生成 <code>{{ result.doc_path }}</code>
-            <a class="btn btn-sm" :href="docUrl(result.doc_path)" target="_blank">下载 Word</a>
+            Word 已生成
+            <a class="btn btn-sm" :href="docUrl(result.doc_path)" target="_blank" :title="result.doc_path">下载 Word</a>
           </template>
         </p>
-        <p v-if="result.pushed_to?.length" class="note">
-          已推送至 <code>{{ result.pushed_to.join('、') }}</code>（邮件含 Word 附件，群机器人为条目标题速览）
-        </p>
-        <ul v-if="result.notes?.length" class="notes">
-          <li v-for="n in result.notes" :key="n">{{ n }}</li>
+        <p v-if="pushedLabel" class="note">已推送到 {{ pushedLabel }}（邮件带 Word 附件，群消息是标题速览）</p>
+        <ul v-if="visibleNotes.length" class="notes">
+          <li v-for="n in visibleNotes" :key="n">{{ n }}</li>
         </ul>
         <!-- 三档各一种颜色：红＝这一轮的结论不完整；橙＝功能降级但结果可用；灰＝中性说明 -->
         <ul v-if="result.failures?.length" class="failures">
@@ -1485,8 +1540,8 @@ function docUrl(path: string | null): string {
             <circle cx="24" cy="24" r="20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-dasharray="4 6" />
             <path d="M17 24l5 5 10-11" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
           </svg>
-          <b>本轮无新增条目</b>
-          <span>增量推送语义：见过的不再推，也不产空文档。</span>
+          <b>没有新公告</b>
+          <span>之前给过你的公告不会重复推送；站点上新发布的内容，下次会带给你。</span>
         </div>
         <p v-if="filteredGroups.length > TABLE_PAGE" class="more">
           <button class="btn btn-sm" @click="tableExpanded = !tableExpanded">
@@ -1500,7 +1555,7 @@ function docUrl(path: string | null): string {
     <section class="panel panel-recent">
       <div class="panel-head">
         <h2>最近运行</h2>
-        <span class="muted-xs">每轮结果落库保留最近 100 轮；点「回看」重新打开当轮结果卡</span>
+        <span class="muted-xs">点「回看」打开那一轮的完整结果</span>
       </div>
       <div class="recent-tools">
         <input
@@ -1630,7 +1685,7 @@ function docUrl(path: string | null): string {
       <p v-else class="empty-line">还没有文档 · 勾着「生成 Word」执行一次全链路就有了</p>
     </section>
 
-    <footer class="foot">AI-Bid-Agent v2 · Vue 3 ＋ ECharts · 设计与决策见 docs/</footer>
+    <footer class="foot">AI-Bid-Agent · 一句话进，结构化 Word 出</footer>
   </main>
 
   <dialog ref="confirmEl" class="confirm" aria-labelledby="confirm-title">

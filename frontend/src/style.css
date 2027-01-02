@@ -38,11 +38,13 @@
   --font-sans: "Segoe UI", "Microsoft YaHei", "Noto Sans SC", system-ui, -apple-system, sans-serif;
   --font-mono: "Cascadia Mono", "Consolas", ui-monospace, monospace;
 
+  --fs-2xs: 11px;
   --fs-xs: 12px;
   --fs-sm: 13px;
   --fs-md: 14px;
   --fs-lg: 18px;
   --fs-xl: 30px;
+  --fs-2xl: 22px;
 
   --r-sm: 3px;
   --r-md: 6px;
@@ -198,7 +200,7 @@ body {
   display: grid;
   place-items: center;
   font-family: var(--font-serif);
-  font-size: 21px;
+  font-size: var(--fs-2xl);
   font-weight: 700;
   line-height: 1;
   position: relative;
@@ -217,7 +219,7 @@ body {
 .brand h1 {
   margin: 0;
   font-family: var(--font-serif);
-  font-size: 23px;
+  font-size: var(--fs-2xl);
   font-weight: 700;
   line-height: 1.25;
   letter-spacing: 0.06em;
@@ -511,7 +513,7 @@ body {
 .side h2 {
   margin: 0 0 var(--s-2);
   font-family: var(--font-serif);
-  font-size: 20px;
+  font-size: var(--fs-2xl);
   font-weight: 700;
   letter-spacing: 0.05em;
   color: var(--ink);
@@ -535,14 +537,14 @@ body {
 
 .eyebrow {
   margin: 0 0 4px;
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   font-weight: 700;
   letter-spacing: 0.24em;
   color: var(--accent);
 }
 
 .card-input h2 {
-  font-size: 23px;
+  font-size: var(--fs-2xl);
   margin-bottom: 14px;
 }
 
@@ -556,7 +558,7 @@ textarea {
   border: 1px solid color-mix(in srgb, var(--ink-3) 55%, var(--surface));
   border-radius: var(--r-sm);
   font: inherit;
-  font-size: 15px;
+  font-size: var(--fs-md);
   color: inherit;
   resize: vertical;
   background: #fffefa;
@@ -734,13 +736,13 @@ textarea::placeholder {
 
 .pipe-live {
   margin: 8px 0 0;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: var(--muted, #6b7280);
 }
 
 .pipe-notice {
   margin: 8px 0 0;
-  font-size: 13px;
+  font-size: var(--fs-sm);
   color: #b45309;
   font-weight: 600;
 }
@@ -866,7 +868,7 @@ textarea::placeholder {
 .confirm h3 {
   margin: 0 0 var(--s-1);
   font-family: var(--font-serif);
-  font-size: 18px;
+  font-size: var(--fs-lg);
 }
 
 .confirm p {
@@ -984,7 +986,7 @@ textarea::placeholder {
   border: 1px solid var(--accent-deep);
   border-radius: 3px;
   font-family: var(--font-serif);
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   font-weight: 700;
   line-height: 1.15;
   letter-spacing: 0;
@@ -1044,6 +1046,11 @@ textarea::placeholder {
 
 .kpi-accent b {
   color: var(--indigo);
+}
+
+/* 最近截止只剩 3 天以内：和截止徽标同一套警示色 */
+.kpi-urgent b {
+  color: var(--warn);
 }
 
 .kpi:nth-child(4) b {
@@ -1174,7 +1181,7 @@ textarea::placeholder {
 .summary-head h3 {
   margin: 0;
   font-family: var(--font-serif);
-  font-size: 16px;
+  font-size: var(--fs-md);
   letter-spacing: 0.04em;
 }
 
@@ -1568,7 +1575,7 @@ code {
   border-radius: 2px;
   background: color-mix(in srgb, var(--warn) 12%, var(--surface));
   color: var(--warn);
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   line-height: 15px;
   font-weight: 600;
 }
@@ -1866,7 +1873,7 @@ code {
   }
 
   .brand h1 {
-    font-size: 20px;
+    font-size: var(--fs-lg);
   }
 
   .dateline {
